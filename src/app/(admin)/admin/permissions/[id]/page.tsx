@@ -1,0 +1,233 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { Check, Image as ImageIcon, X } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { FormField, TextArea } from "@/components/ui/FormControls";
+import { StatusBadge, leaveBadgeTone } from "@/components/ui/StatusBadge";
+import { useFlexMeet } from "@/context/FlexMeetContext";
+import {
+  formatLongDate,
+  formatShortDateYear,
+  formatTimeWib,
+  leaveStatusLabel,
+} from "@/lib/format";
+
+export default function AdminReviewPermissionPage() {
+  const params = useParams<{ id: string }>();
+  const { state, reviewLeaveRequest, showToast } = useFlexMeet();
+
+  const request =
+    state.leaveRequests.find((lr) => lr.id === params.id) ||
+    state.leaveRequests.find((lr) => lr.id === "lr-dimas-dec05") ||
+    state.leaveRequests[0];
+
+  const user = request
+    ? state.users.find((u) => u.id === request.userId)
+    : undefined;
+  const meeting = request
+    ? state.meetings.find((m) => m.id === request.meetingId)
+    : undefined;
+
+  const [reviewNote, setReviewNote] = useState(request?.reviewNote || "");
+  const [submitting, setSubmitting] = useState(false);
+
+  if (!request || !user || !meeting) {
+    return (
+      <Card className="p-6 text-center text-[14px] text-[#4a5d7a]">
+        Pengajuan izin tidak ditemukan.
+      </Card>
+    );
+  }
+
+  const isPending = request.status === "pending";
+  const hasUploadedDataUrl =
+    request.evidencePreviewUrl &&
+    request.evidencePreviewUrl.startsWith("data:image/");
+
+  const handleDecision = async (decision: "approved" | "rejected") => {
+    setSubmitting(true);
+    try {
+      await reviewLeaveRequest({
+        requestId: request.id,
+        decision,
+        reviewNote: reviewNote.trim() || undefined,
+      });
+      showToast(
+        decision === "approved"
+          ? "Pengajuan izin disetujui"
+          : "Pengajuan izin ditolak",
+        `${user.name} · ${meeting.title}`
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
+          Tinjau pengajuan izin
+        </h1>
+        <p className="mt-1 text-[14px] text-[#4a5d7a]">
+          {user.name} · {meeting.title} · {formatLongDate(meeting.startsAt)}
+        </p>
+      </div>
+
+      {/* Two-Column Review Layout — Figma 1:2944, 1:3012, 1:3077, 1:3138 */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_340px] lg:items-start">
+        {/* Left Card: Reason & Private Photo Evidence */}
+        <Card className="p-6">
+          <StatusBadge
+            tone={leaveBadgeTone(request.status)}
+            minWidth={false}
+            className="px-4"
+          >
+            {leaveStatusLabel(request.status, true)}
+          </StatusBadge>
+
+          <h2 className="mt-5 text-[18px] font-bold text-[#162644]">
+            Alasan pengajuan
+          </h2>
+          <p className="mt-3 text-[15px] font-bold text-[#162644]">
+            {request.reason}
+          </p>
+          {request.description && (
+            <p className="mt-1.5 text-[14px] leading-relaxed text-[#4a5d7a]">
+              {request.description}
+            </p>
+          )}
+
+          <hr className="my-6 border-[#d8e2f2]" />
+
+          <h3 className="text-[15px] font-bold text-[#162644]">Bukti foto</h3>
+
+          {request.evidenceName ? (
+            <>
+              <div className="mt-3.5 overflow-hidden rounded-[10px] border border-[#d8e2f2] bg-[#e8eff9]">
+                {hasUploadedDataUrl ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={request.evidencePreviewUrl!}
+                    alt={`Bukti izin ${user.name}`}
+                    className="max-h-[260px] w-full object-contain bg-[#e8eff9]"
+                  />
+                ) : (
+                  <div className="flex h-[176px] flex-col items-center justify-center gap-3 px-4 text-center">
+                    <ImageIcon
+                      className="h-[30px] w-[30px] text-[#2052a0]"
+                      strokeWidth={1.8}
+                    />
+                    <p className="text-[13px] text-[#4a5d7a]">
+                      {request.evidenceName} · lampiran contoh
+                    </p>
+                  </div>
+                )}
+              </div>
+              <p className="mt-3 text-[12px] text-[#4a5d7a]">
+                Akses terbatas untuk pemilik pengajuan dan admin.
+              </p>
+            </>
+          ) : (
+            <p className="mt-2.5 text-[13.5px] text-[#4a5d7a]">
+              Tidak ada foto yang dilampirkan.
+            </p>
+          )}
+        </Card>
+
+        {/* Right Card: Decision Controls or Recorded Decision */}
+        <Card className="p-6">
+          {isPending ? (
+            <>
+              <h2 className="text-[18px] font-bold text-[#162644]">
+                Beri keputusan
+              </h2>
+
+              <div className="mt-4">
+                <FormField
+                  label="Catatan admin (opsional)"
+                  htmlFor="admin-review-note"
+                >
+                  <TextArea
+                    id="admin-review-note"
+                    value={reviewNote}
+                    onChange={(e) => setReviewNote(e.target.value)}
+                    placeholder="Catatan untuk anggota"
+                    className="min-h-[86px]"
+                  />
+                </FormField>
+              </div>
+
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <Button
+                  variant="soft"
+                  fullWidth
+                  size="sm"
+                  disabled={submitting}
+                  onClick={() => handleDecision("rejected")}
+                  leftIcon={<X className="h-[15px] w-[15px]" strokeWidth={2} />}
+                >
+                  Tolak
+                </Button>
+                <Button
+                  fullWidth
+                  size="sm"
+                  disabled={submitting}
+                  onClick={() => handleDecision("approved")}
+                  leftIcon={
+                    <Check className="h-[15px] w-[15px]" strokeWidth={2.2} />
+                  }
+                >
+                  Setujui
+                </Button>
+              </div>
+
+              <p className="mt-5 text-[12.5px] leading-relaxed text-[#4a5d7a]">
+                Izin yang disetujui dicatat sebagai izin dan memutus streak
+                kehadiran.
+              </p>
+            </>
+          ) : (
+            <>
+              <h2 className="text-[18px] font-bold text-[#162644]">
+                Keputusan tercatat
+              </h2>
+              <p className="mt-3 text-[13px] text-[#4a5d7a]">
+                {request.reviewedByName || "Raka Wijaya"} ·{" "}
+                {request.reviewedAt
+                  ? `${formatShortDateYear(request.reviewedAt)}, ${formatTimeWib(request.reviewedAt)}`
+                  : "5 Des 2026, 09.30 WIB"}
+              </p>
+
+              <p className="mt-3 text-[14px] font-bold text-[#162644]">
+                {request.status === "approved"
+                  ? "Pengajuan disetujui."
+                  : request.status === "rejected"
+                    ? "Pengajuan ditolak."
+                    : "Pengajuan dibatalkan."}
+              </p>
+
+              {request.reviewNote && (
+                <p className="mt-2 text-[13px] text-[#4a5d7a]">
+                  Catatan: {request.reviewNote}
+                </p>
+              )}
+
+              <div className="mt-6">
+                <Link href="/admin/permissions" className="block">
+                  <Button variant="secondary" fullWidth size="sm">
+                    Kembali ke pengajuan
+                  </Button>
+                </Link>
+              </div>
+            </>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}
