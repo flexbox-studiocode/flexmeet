@@ -1,0 +1,222 @@
+"use client";
+
+import React, { Suspense, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Clock } from "lucide-react";
+import { MemberHeader } from "@/components/layout/MemberShell";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { InfoBanner } from "@/components/ui/InfoBanner";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { useFlexMeet } from "@/context/FlexMeetContext";
+import {
+  formatScheduleInline,
+  formatTimeWib,
+  formatTokenSpaced,
+} from "@/lib/format";
+
+function TokenCheckinContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialExpired = searchParams.get("state") === "expired";
+
+  const { activeMeeting, activeSession, checkinWithToken } = useFlexMeet();
+  const defaultToken = activeSession?.backupToken || "48271904";
+
+  const [rawDigits, setRawDigits] = useState(
+    initialExpired ? "60271904" : defaultToken
+  );
+  const [expiredMode, setExpiredMode] = useState(initialExpired);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const meetingTitle = activeMeeting?.title || "Sync Tim Mingguan";
+  const meetingSchedule = activeMeeting
+    ? formatScheduleInline(activeMeeting.startsAt)
+    : "5 Des · 09.00 WIB";
+  const closeLimit = activeMeeting
+    ? formatTimeWib(activeMeeting.checkinClosesAt)
+    : "09.20 WIB";
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const clean = e.target.value.replace(/\D/g, "").slice(0, 8);
+    setRawDigits(clean);
+    setExpiredMode(false);
+    setErrorMsg(null);
+  };
+
+  const handleConfirm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+
+    if (rawDigits.length !== 8) {
+      setErrorMsg("Masukkan 8 digit token cadangan dari admin.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await checkinWithToken(rawDigits, activeMeeting?.id);
+      router.push("/checkin/success?method=token");
+    } catch (err) {
+      const code = err instanceof Error ? err.message : "";
+      if (code === "TOKEN_EXPIRED") {
+        setExpiredMode(true);
+      } else if (code === "TOKEN_INVALID") {
+        setErrorMsg(
+          "Token tidak cocok. Periksa kembali kode 8 digit dari admin pertemuan."
+        );
+      } else if (code === "ALREADY_CHECKED_IN") {
+        router.push("/scan?state=already-checked-in");
+      } else if (code === "SESSION_CLOSED") {
+        router.push("/scan?state=closed");
+      } else if (code === "NOT_PARTICIPANT" || code === "SUSPENDED") {
+        router.push("/scan?state=restricted");
+      } else {
+        setErrorMsg("Gagal memproses token. Coba lagi.");
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleShowExpiredDemo = () => {
+    setRawDigits("60271904");
+    setExpiredMode(true);
+    setErrorMsg(null);
+  };
+
+  const handleResetToken = () => {
+    setRawDigits("");
+    setExpiredMode(false);
+    setErrorMsg(null);
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
+
+  return (
+    <div>
+      <MemberHeader
+        title={expiredMode ? "Token kedaluwarsa" : "Input token"}
+        backHref="/dashboard"
+      />
+
+      <main className="px-5 pt-6">
+        <h2 className="text-[29px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
+          Check-in pakai token
+        </h2>
+        <p className="mt-1.5 text-[14px] text-[#4a5d7a]">
+          Minta kode 8 digit dari admin pertemuan.
+        </p>
+
+        {/* Active Meeting Card */}
+        <Card className="mt-5 flex items-center justify-between gap-3 px-3.5 py-3.5">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-[39px] w-[39px] shrink-0 items-center justify-center rounded-[8px] bg-[#e8eff9] text-[#4a5d7a]">
+              <Clock className="h-[16px] w-[16px]" strokeWidth={1.9} />
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-[14px] font-bold text-[#162644]">
+                {meetingTitle}
+              </p>
+              <p className="mt-0.5 text-[12px] text-[#4a5d7a]">
+                {meetingSchedule}
+              </p>
+            </div>
+          </div>
+          <StatusBadge
+            tone={activeSession?.status === "open" ? "blue" : "neutral"}
+          >
+            {activeSession?.status === "open" ? "Dibuka" : "Ditutup"}
+          </StatusBadge>
+        </Card>
+
+        <form onSubmit={handleConfirm} noValidate className="mt-6">
+          <label
+            htmlFor="backup-token-input"
+            className="block text-[13px] font-bold text-[#162644]"
+          >
+            Token cadangan
+          </label>
+          <input
+            ref={inputRef}
+            id="backup-token-input"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            value={formatTokenSpaced(rawDigits)}
+            onChange={handleInputChange}
+            placeholder="0 0 0 0 0 0 0 0"
+            aria-label="Token cadangan 8 digit"
+            className={`mt-2 h-[64px] w-full rounded-[10px] border bg-white px-4 text-center text-[24px] font-bold tracking-[0.12em] text-[#162644] placeholder:text-[#c3d2ea] focus:outline-none ${
+              expiredMode
+                ? "border-[#4a5d7a]"
+                : "border-[#d8e2f2] focus:border-[#2052a0]"
+            }`}
+          />
+
+          {errorMsg && (
+            <p role="alert" className="mt-2.5 text-[12.5px] font-medium text-[#9f2d2d]">
+              {errorMsg}
+            </p>
+          )}
+
+          {expiredMode ? (
+            <>
+              <InfoBanner
+                tone="neutral"
+                className="mt-4"
+                title="Token ini sudah kedaluwarsa"
+                description="Minta token baru dari admin atau gunakan QR."
+              />
+
+              <div className="mt-6 space-y-3">
+                <Button fullWidth onClick={handleResetToken}>
+                  Masukkan token baru
+                </Button>
+                <Link href="/scan" className="block">
+                  <Button variant="secondary" fullWidth>
+                    Kembali ke Scan QR
+                  </Button>
+                </Link>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="mt-3 text-[12px] text-[#4a5d7a]">
+                Token contoh · berlaku sampai {closeLimit}
+              </p>
+
+              <div className="mt-6 space-y-3">
+                <Button type="submit" fullWidth disabled={submitting}>
+                  {submitting ? "Memverifikasi..." : "Konfirmasi check-in"}
+                </Button>
+                <Button
+                  variant="secondary"
+                  fullWidth
+                  onClick={handleShowExpiredDemo}
+                >
+                  Lihat kondisi token kedaluwarsa
+                </Button>
+              </div>
+            </>
+          )}
+        </form>
+      </main>
+    </div>
+  );
+}
+
+export default function TokenCheckinPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-[60vh] items-center justify-center">
+          <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#d8e2f2] border-t-[#183a71]" />
+        </div>
+      }
+    >
+      <TokenCheckinContent />
+    </Suspense>
+  );
+}
