@@ -1,0 +1,98 @@
+"use client";
+
+import React from "react";
+import { ChevronDown } from "lucide-react";
+
+export interface FieldProps {
+  label: string;
+  htmlFor?: string;
+  error?: string;
+  hint?: string;
+  children: React.ReactNode;
+  className?: string;
+}
+
+export function FormField({
+  label,
+  htmlFor,
+  error,
+  hint,
+  children,
+  className = "",
+}: FieldProps) {
+  return (
+    <div className={`space-y-2 ${className}`}>
+      <label
+        htmlFor={htmlFor}
+        className="block text-[13px] font-bold text-[#162644]"
+      >
+        {label}
+      </label>
+      {children}
+      {error && (
+        <p role="alert" className="text-[12px] font-medium text-[#9f2d2d]">
+          {error}
+        </p>
+      )}
+      {!error && hint && (
+        <p className="text-[12px] text-[#4a5d7a]">{hint}</p>
+      )}
+    </div>
+  );
+}
+
+export const TextInput = React.forwardRef<
+  HTMLInputElement,
+  React.InputHTMLAttributes<HTMLInputElement> & { rightIcon?: React.ReactNode }
+>(function TextInput({ className = "", rightIcon, ...props }, ref) {
+  return (
+    <div className="relative">
+      <input
+        ref={ref}
+        className={`h-[44px] w-full rounded-[8px] border border-[#d8e2f2] bg-white px-3.5 text-[14px] text-[#162644] placeholder:text-[#4a5d7a] transition-colors focus:border-[#2052a0] focus:outline-none disabled:bg-[#f3f6fc] disabled:text-[#4a5d7a] ${
+          rightIcon ? "pr-10" : ""
+        } ${className}`}
+        {...props}
+      />
+      {rightIcon && (
+        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#4a5d7a]">
+          {rightIcon}
+        </span>
+      )}
+    </div>
+  );
+});
+
+export const TextArea = React.forwardRef<
+  HTMLTextAreaElement,
+  React.TextareaHTMLAttributes<HTMLTextAreaElement>
+>(function TextArea({ className = "", ...props }, ref) {
+  return (
+    <textarea
+      ref={ref}
+      className={`min-h-[96px] w-full rounded-[8px] border border-[#d8e2f2] bg-white p-3.5 text-[14px] text-[#162644] placeholder:text-[#4a5d7a] transition-colors focus:border-[#2052a0] focus:outline-none ${className}`}
+      {...props}
+    />
+  );
+});
+
+export const SelectInput = React.forwardRef<
+  HTMLSelectElement,
+  React.SelectHTMLAttributes<HTMLSelectElement>
+>(function SelectInput({ className = "", children, ...props }, ref) {
+  return (
+    <div className="relative">
+      <select
+        ref={ref}
+        className={`h-[44px] w-full appearance-none rounded-[8px] border border-[#d8e2f2] bg-white pl-3.5 pr-10 text-[14px] text-[#162644] transition-colors focus:border-[#2052a0] focus:outline-none ${className}`}
+        {...props}
+      >
+        {children}
+      </select>
+      <ChevronDown
+        className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4a5d7a]"
+        strokeWidth={2}
+      />
+    </div>
+  );
+});

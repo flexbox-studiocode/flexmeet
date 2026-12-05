@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+:root {
+  /* Brand & Surface Palette — Extracted Directly from FlexBox Figma */
+  --fb-bg: #f3f6fc;
+  --fb-surface: #ffffff;
+  --fb-border: #d8e2f2;
+  --fb-border-strong: #c3d2ea;
+
+  --fb-navy: #183a71;
+  --fb-navy-hover: #122d59;
+  --fb-navy-active: #0e2347;
+  --fb-blue: #2052a0;
+  --fb-blue-soft: #deebff;
+  --fb-blue-light: #bedaff;
+  --fb-blue-mid: #e5edfc;
+
+  --fb-slate-soft: #e8eff9;
+  --fb-slate-muted: #eaf0f9;
+
+  --fb-ink: #162644;
+  --fb-ink-secondary: #4a5d7a;
+  --fb-ink-muted: #647794;
+
+  /* Radii */
+  --radius-badge: 5px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+
+  /* Typography */
+  --font-sans: var(--font-inter), "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+@theme inline {
+  --color-fb-bg: var(--fb-bg);
+  --color-fb-surface: var(--fb-surface);
+  --color-fb-border: var(--fb-border);
+  --color-fb-navy: var(--fb-navy);
+  --color-fb-navy-hover: var(--fb-navy-hover);
+  --color-fb-blue: var(--fb-blue);
+  --color-fb-blue-soft: var(--fb-blue-soft);
+  --color-fb-blue-light: var(--fb-blue-light);
+  --color-fb-blue-mid: var(--fb-blue-mid);
+  --color-fb-slate-soft: var(--fb-slate-soft);
+  --color-fb-slate-muted: var(--fb-slate-muted);
+  --color-fb-ink: var(--fb-ink);
+  --color-fb-ink-secondary: var(--fb-ink-secondary);
+  --font-sans: var(--font-inter), "Inter", system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--fb-bg);
+  color: var(--fb-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--fb-blue);
+  outline-offset: 2px;
+}
+
+@keyframes scan-line {
+  0%, 100% {
+    transform: translateY(-76px);
+  }
+  50% {
+    transform: translateY(76px);
+  }
+}
+
+.animate-scan-line {
+  animation: scan-line 2.6s ease-in-out infinite;
+}
