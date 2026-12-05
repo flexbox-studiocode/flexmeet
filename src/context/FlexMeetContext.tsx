@@ -1,0 +1,403 @@
+"use client";
+
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import type { FlexMeetStateSnapshot } from "@/lib/api/contracts";
+import { flexMeetService } from "@/lib/api/service";
+import { createInitialSeed } from "@/mocks/seed";
+import type {
+  AttendanceRecord,
+  AttendanceSession,
+  AuthSession,
+  CheckinResult,
+  LeaveRequest,
+  Meeting,
+  MemberStreak,
+  SystemSettings,
+  UserAccount,
+} from "@/lib/types";
+import { calculateMemberStreak } from "@/lib/streak";
+
+export interface ToastMessage {
+  id: string;
+  title: string;
+  description?: string;
+}
+
+interface FlexMeetContextValue {
+  state: FlexMeetStateSnapshot;
+  hydrated: boolean;
+  currentUser: UserAccount | null;
+  activeMeeting: Meeting | null;
+  activeSession: AttendanceSession | null;
+  memberStreak: MemberStreak | null;
+  lastCheckinResult: CheckinResult | null;
+  setLastCheckinResult: (res: CheckinResult | null) => void;
+  toast: ToastMessage | null;
+  showToast: (title: string, description?: string) => void;
+  dismissToast: () => void;
+  refresh: () => Promise<void>;
+
+  // Auth actions
+  login: (email: string, password: string) => Promise<AuthSession>;
+  loginDemoAdmin: () => Promise<AuthSession>;
+  loginDemoMember: () => Promise<AuthSession>;
+  activateAccount: (
+    email: string,
+    password: string,
+    token?: string
+  ) => Promise<AuthSession>;
+  logout: () => Promise<void>;
+  updateProfile: (name: string, email: string) => Promise<UserAccount>;
+  changePassword: (
+    currentPassword: string,
+    newPassword: string
+  ) => Promise<void>;
+
+  // Member actions
+  checkinWithQr: (
+    qrCredential: string,
+    meetingId?: string
+  ) => Promise<CheckinResult>;
+  checkinWithToken: (
+    token: string,
+    meetingId?: string
+  ) => Promise<CheckinResult>;
+  submitLeaveRequest: (input: {
+    meetingId: string;
+    reason: string;
+    description?: string;
+    evidenceName?: string | null;
+    evidencePreviewUrl?: string | null;
+  }) => Promise<LeaveRequest>;
+  withdrawLeaveRequest: (requestId: string) => Promise<LeaveRequest>;
+
+  // Admin actions
+  createMember: (input: {
+    name: string;
+    email: string;
+    memberCode?: string;
+  }) => Promise<UserAccount>;
+  updateMember: (input: {
+    memberId: string;
+    name: string;
+    email: string;
+    memberCode?: string;
+  }) => Promise<UserAccount>;
+  setMemberStatus: (
+    memberId: string,
+    status: "active" | "suspended"
+  ) => Promise<UserAccount>;
+  createOneTimeMeeting: Parameters<
+    typeof flexMeetService.createOneTimeMeeting
+  >[0] extends infer P
+    ? (dto: P) => Promise<Meeting>
+    : never;
+  createRecurringSeries: Parameters<
+    typeof flexMeetService.createRecurringSeries
+  >[0] extends infer P
+    ? (dto: P) => Promise<{ meetings: Meeting[] }>
+    : never;
+  updateMeetingParticipants: (
+    meetingId: string,
+    participantIds: string[]
+  ) => Promise<Meeting>;
+  openAttendanceSession: Parameters<
+    typeof flexMeetService.openAttendanceSession
+  >[0] extends infer P
+    ? (dto: P) => Promise<AttendanceSession>
+    : never;
+  closeAttendanceSession: (meetingId: string) => Promise<AttendanceSession>;
+  regenerateSessionQr: (meetingId: string) => Promise<AttendanceSession>;
+  generateBackupToken: (meetingId: string) => Promise<AttendanceSession>;
+  toggleBackupTokenVisibility: (
+    meetingId: string
+  ) => Promise<AttendanceSession>;
+  correctAttendance: Parameters<
+    typeof flexMeetService.correctAttendance
+  >[0] extends infer P
+    ? (dto: P) => Promise<AttendanceRecord>
+    : never;
+  reviewLeaveRequest: Parameters<
+    typeof flexMeetService.reviewLeaveRequest
+  >[0] extends infer P
+    ? (dto: P) => Promise<LeaveRequest>
+    : never;
+  updateSettings: (settings: SystemSettings) => Promise<SystemSettings>;
+}
+
+const FlexMeetContext = createContext<FlexMeetContextValue | null>(null);
+
+export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
+  const [state, setState] = useState<FlexMeetStateSnapshot>(() =>
+    createInitialSeed()
+  );
+  const [hydrated, setHydrated] = useState(false);
+  const [lastCheckinResult, setLastCheckinResult] =
+    useState<CheckinResult | null>(null);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+
+  const refresh = useCallback(async () => {
+    const snap = await flexMeetService.getSnapshot();
+    setState(snap);
+  }, []);
+
+  useEffect(() => {
+    refresh().finally(() => setHydrated(true));
+  }, [refresh]);
+
+  const showToast = useCallback((title: string, description?: string) => {
+    const id = String(Date.now());
+    setToast({ id, title, description });
+    window.setTimeout(() => {
+      setToast((prev) => (prev?.id === id ? null : prev));
+    }, 3600);
+  }, []);
+
+  const dismissToast = useCallback(() => setToast(null), []);
+
+  const currentUser = state.session?.user ?? null;
+
+  const activeSession = useMemo(() => {
+    return (
+      state.attendanceSessions.find((s) => s.status === "open") ||
+      state.attendanceSessions.find((s) => s.meetingId === "mtg-dec05") ||
+      state.attendanceSessions[0] ||
+      null
+    );
+  }, [state.attendanceSessions]);
+
+  const activeMeeting = useMemo(() => {
+    if (activeSession) {
+      const m = state.meetings.find((mt) => mt.id === activeSession.meetingId);
+      if (m) return m;
+    }
+    return (
+      state.meetings.find((m) => m.status === "ongoing") ||
+      state.meetings.find((m) => m.status === "scheduled") ||
+      null
+    );
+  }, [activeSession, state.meetings]);
+
+  const memberStreak = useMemo(() => {
+    const uid = currentUser?.role === "member" ? currentUser.id : "usr-nara";
+    return calculateMemberStreak(uid, state.meetings, state.attendanceRecords);
+  }, [currentUser, state.meetings, state.attendanceRecords]);
+
+  const value = useMemo<FlexMeetContextValue>(
+    () => ({
+      state,
+      hydrated,
+      currentUser,
+      activeMeeting,
+      activeSession,
+      memberStreak,
+      lastCheckinResult,
+      setLastCheckinResult,
+      toast,
+      showToast,
+      dismissToast,
+      refresh,
+
+      login: async (email, password) => {
+        const res = await flexMeetService.login({ email, password });
+        await refresh();
+        return res;
+      },
+      loginDemoAdmin: async () => {
+        const res = await flexMeetService.loginDemoAdmin();
+        await refresh();
+        return res;
+      },
+      loginDemoMember: async () => {
+        const res = await flexMeetService.loginDemoMember();
+        await refresh();
+        return res;
+      },
+      activateAccount: async (email, password, token) => {
+        const res = await flexMeetService.activateAccount({
+          email,
+          password,
+          token,
+        });
+        await refresh();
+        return res;
+      },
+      logout: async () => {
+        await flexMeetService.logout();
+        await refresh();
+      },
+      updateProfile: async (name, email) => {
+        const res = await flexMeetService.updateProfile({ name, email });
+        await refresh();
+        return res;
+      },
+      changePassword: async (currentPassword, newPassword) => {
+        await flexMeetService.changePassword({ currentPassword, newPassword });
+      },
+
+      checkinWithQr: async (qrCredential, meetingId) => {
+        const res = await flexMeetService.checkinWithQr({
+          qrCredential,
+          meetingId,
+        });
+        setLastCheckinResult(res);
+        await refresh();
+        return res;
+      },
+      checkinWithToken: async (token, meetingId) => {
+        const res = await flexMeetService.checkinWithToken({
+          token,
+          meetingId,
+        });
+        setLastCheckinResult(res);
+        await refresh();
+        return res;
+      },
+      submitLeaveRequest: async (input) => {
+        const res = await flexMeetService.submitLeaveRequest(input);
+        await refresh();
+        return res;
+      },
+      withdrawLeaveRequest: async (requestId) => {
+        const res = await flexMeetService.withdrawLeaveRequest(requestId);
+        await refresh();
+        return res;
+      },
+
+      createMember: async (input) => {
+        const res = await flexMeetService.createMember(input);
+        await refresh();
+        return res;
+      },
+      updateMember: async (input) => {
+        const res = await flexMeetService.updateMember(input);
+        await refresh();
+        return res;
+      },
+      setMemberStatus: async (memberId, status) => {
+        const res = await flexMeetService.setMemberStatus(memberId, status);
+        await refresh();
+        return res;
+      },
+      createOneTimeMeeting: async (dto) => {
+        const res = await flexMeetService.createOneTimeMeeting(dto);
+        await refresh();
+        return res;
+      },
+      createRecurringSeries: async (dto) => {
+        const res = await flexMeetService.createRecurringSeries(dto);
+        await refresh();
+        return res;
+      },
+      updateMeetingParticipants: async (meetingId, participantIds) => {
+        const res = await flexMeetService.updateMeetingParticipants(
+          meetingId,
+          participantIds
+        );
+        await refresh();
+        return res;
+      },
+      openAttendanceSession: async (dto) => {
+        const res = await flexMeetService.openAttendanceSession(dto);
+        await refresh();
+        return res;
+      },
+      closeAttendanceSession: async (meetingId) => {
+        const res = await flexMeetService.closeAttendanceSession(meetingId);
+        await refresh();
+        return res;
+      },
+      regenerateSessionQr: async (meetingId) => {
+        const res = await flexMeetService.regenerateSessionQr(meetingId);
+        await refresh();
+        return res;
+      },
+      generateBackupToken: async (meetingId) => {
+        const res = await flexMeetService.generateBackupToken(meetingId);
+        await refresh();
+        return res;
+      },
+      toggleBackupTokenVisibility: async (meetingId) => {
+        const res =
+          await flexMeetService.toggleBackupTokenVisibility(meetingId);
+        await refresh();
+        return res;
+      },
+      correctAttendance: async (dto) => {
+        const res = await flexMeetService.correctAttendance(dto);
+        await refresh();
+        return res;
+      },
+      reviewLeaveRequest: async (dto) => {
+        const res = await flexMeetService.reviewLeaveRequest(dto);
+        await refresh();
+        return res;
+      },
+      updateSettings: async (settings) => {
+        const res = await flexMeetService.updateSettings(settings);
+        await refresh();
+        return res;
+      },
+    }),
+    [
+      state,
+      hydrated,
+      currentUser,
+      activeMeeting,
+      activeSession,
+      memberStreak,
+      lastCheckinResult,
+      toast,
+      showToast,
+      dismissToast,
+      refresh,
+    ]
+  );
+
+  return (
+    <FlexMeetContext.Provider value={value}>
+      {children}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-24 right-4 z-50 max-w-sm rounded-[12px] border border-[#d8e2f2] bg-[#183a71] px-4 py-3 text-white shadow-lg md:bottom-6 md:right-6"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-[13px] font-bold leading-snug">{toast.title}</p>
+              {toast.description && (
+                <p className="mt-0.5 text-[12px] text-[#bedaff]">
+                  {toast.description}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={dismissToast}
+              aria-label="Tutup notifikasi"
+              className="text-xs font-bold text-[#bedaff] hover:text-white"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      )}
+    </FlexMeetContext.Provider>
+  );
+}
+
+export function useFlexMeet(): FlexMeetContextValue {
+  const ctx = useContext(FlexMeetContext);
+  if (!ctx) {
+    throw new Error("useFlexMeet must be used inside FlexMeetProvider");
+  }
+  return ctx;
+}

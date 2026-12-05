@@ -1,0 +1,184 @@
+import type {
+  AttendanceRecord,
+  AttendanceSession,
+  AttendanceStatus,
+  AuditLog,
+  AuthSession,
+  CheckinResult,
+  LeaveRequest,
+  Meeting,
+  MeetingSeries,
+  RecurrenceFrequency,
+  SystemSettings,
+  UserAccount,
+} from "../types";
+
+export interface LoginDto {
+  email: string;
+  password: string;
+}
+
+export interface ActivateAccountDto {
+  email: string;
+  password: string;
+  token?: string;
+}
+
+export interface UpdateProfileDto {
+  name: string;
+  email: string;
+}
+
+export interface ChangePasswordDto {
+  currentPassword: string;
+  newPassword: string;
+}
+
+export interface CheckinQrDto {
+  qrCredential: string;
+  meetingId?: string;
+}
+
+export interface CheckinTokenDto {
+  token: string;
+  meetingId?: string;
+}
+
+export interface SubmitLeaveRequestDto {
+  meetingId: string;
+  reason: string;
+  description?: string;
+  evidenceName?: string | null;
+  evidencePreviewUrl?: string | null;
+}
+
+export interface ReviewLeaveRequestDto {
+  requestId: string;
+  decision: "approved" | "rejected";
+  reviewNote?: string;
+}
+
+export interface CreateMemberDto {
+  name: string;
+  email: string;
+  memberCode?: string;
+}
+
+export interface UpdateMemberDto {
+  memberId: string;
+  name: string;
+  email: string;
+  memberCode?: string;
+}
+
+export interface CreateOneTimeMeetingDto {
+  title: string;
+  description?: string;
+  location?: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  checkinOpenTime: string;
+  checkinCloseTime: string;
+  lateAfterTime: string;
+  countsForStreak: boolean;
+  participantIds: string[];
+}
+
+export interface CreateRecurringSeriesDto {
+  title: string;
+  description?: string;
+  location?: string;
+  frequency: RecurrenceFrequency;
+  interval: number;
+  startDate: string;
+  endDate?: string;
+  startTime: string;
+  endTime: string;
+  checkinOpenTime: string;
+  checkinCloseTime: string;
+  lateAfterTime: string;
+  countsForStreak: boolean;
+  participantIds: string[];
+}
+
+export interface OpenAttendanceSessionDto {
+  meetingId: string;
+  checkinOpensAt: string;
+  checkinClosesAt: string;
+  lateAfter: string;
+  qrExpiresAt: string;
+}
+
+export interface CorrectAttendanceDto {
+  recordId: string;
+  status: AttendanceStatus;
+  reason: string;
+}
+
+export interface FlexMeetStateSnapshot {
+  session: AuthSession | null;
+  users: UserAccount[];
+  series: MeetingSeries[];
+  meetings: Meeting[];
+  attendanceSessions: AttendanceSession[];
+  attendanceRecords: AttendanceRecord[];
+  leaveRequests: LeaveRequest[];
+  auditLogs: AuditLog[];
+  settings: SystemSettings;
+}
+
+export interface FlexMeetService {
+  getSnapshot(): Promise<FlexMeetStateSnapshot>;
+  resetDemoData(): Promise<FlexMeetStateSnapshot>;
+
+  // Auth
+  login(dto: LoginDto): Promise<AuthSession>;
+  loginDemoAdmin(): Promise<AuthSession>;
+  loginDemoMember(): Promise<AuthSession>;
+  activateAccount(dto: ActivateAccountDto): Promise<AuthSession>;
+  logout(): Promise<void>;
+  updateProfile(dto: UpdateProfileDto): Promise<UserAccount>;
+  changePassword(dto: ChangePasswordDto): Promise<void>;
+
+  // Member check-in & permissions
+  checkinWithQr(dto: CheckinQrDto): Promise<CheckinResult>;
+  checkinWithToken(dto: CheckinTokenDto): Promise<CheckinResult>;
+  submitLeaveRequest(dto: SubmitLeaveRequestDto): Promise<LeaveRequest>;
+  withdrawLeaveRequest(requestId: string): Promise<LeaveRequest>;
+
+  // Admin: Members
+  createMember(dto: CreateMemberDto): Promise<UserAccount>;
+  updateMember(dto: UpdateMemberDto): Promise<UserAccount>;
+  setMemberStatus(
+    memberId: string,
+    status: "active" | "suspended"
+  ): Promise<UserAccount>;
+
+  // Admin: Meetings & Participants
+  createOneTimeMeeting(dto: CreateOneTimeMeetingDto): Promise<Meeting>;
+  createRecurringSeries(dto: CreateRecurringSeriesDto): Promise<{
+    series: MeetingSeries;
+    meetings: Meeting[];
+  }>;
+  updateMeetingParticipants(
+    meetingId: string,
+    participantIds: string[]
+  ): Promise<Meeting>;
+
+  // Admin: Attendance Session Control
+  openAttendanceSession(
+    dto: OpenAttendanceSessionDto
+  ): Promise<AttendanceSession>;
+  closeAttendanceSession(meetingId: string): Promise<AttendanceSession>;
+  regenerateSessionQr(meetingId: string): Promise<AttendanceSession>;
+  generateBackupToken(meetingId: string): Promise<AttendanceSession>;
+  toggleBackupTokenVisibility(meetingId: string): Promise<AttendanceSession>;
+
+  // Admin: Attendance Corrections & Permissions
+  correctAttendance(dto: CorrectAttendanceDto): Promise<AttendanceRecord>;
+  reviewLeaveRequest(dto: ReviewLeaveRequestDto): Promise<LeaveRequest>;
+
+  // Admin: Settings
+  updateSettings(dto: SystemSettings): Promise<SystemSettings>;
+}
