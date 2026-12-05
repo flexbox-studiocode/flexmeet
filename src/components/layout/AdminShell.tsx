@@ -1,0 +1,189 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  BarChart2,
+  Calendar,
+  Clock,
+  FileText,
+  Home,
+  LogOut,
+  Menu,
+  ScanLine,
+  Settings,
+  Users,
+  X,
+} from "lucide-react";
+import { BrandLogo } from "@/components/ui/BrandLogo";
+import { Avatar } from "@/components/ui/Card";
+import { useFlexMeet } from "@/context/FlexMeetContext";
+
+const ADMIN_NAV = [
+  { label: "Ringkasan", href: "/admin/dashboard", icon: Home, crumb: "Ringkasan" },
+  { label: "Pertemuan", href: "/admin/meetings", icon: Calendar, crumb: "Pertemuan" },
+  { label: "Kontrol absensi", href: "/admin/attendance", icon: ScanLine, crumb: "Kontrol absensi" },
+  { label: "Anggota", href: "/admin/members", icon: Users, crumb: "Anggota" },
+  { label: "Rekap kehadiran", href: "/admin/records", icon: FileText, crumb: "Rekap kehadiran" },
+  { label: "Pengajuan izin", href: "/admin/permissions", icon: Clock, crumb: "Pengajuan izin" },
+  { label: "Laporan", href: "/admin/reports", icon: BarChart2, crumb: "Laporan" },
+  { label: "Pengaturan", href: "/admin/settings", icon: Settings, crumb: "Pengaturan" },
+];
+
+export function AdminShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { currentUser, state, logout } = useFlexMeet();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const adminUser =
+    currentUser?.role === "admin"
+      ? currentUser
+      : state.users.find((u) => u.role === "admin") || {
+          name: "Raka Wijaya",
+          initials: "RW",
+        };
+
+  const currentNav =
+    ADMIN_NAV.find(
+      (item) => pathname === item.href || pathname.startsWith(`${item.href}/`)
+    ) || ADMIN_NAV[0];
+
+  const handleLogout = async () => {
+    await logout();
+    router.push("/login");
+  };
+
+  const sidebarContent = (
+    <div className="flex h-full flex-col bg-white">
+      <div className="flex h-[68px] items-center justify-between px-5">
+        <Link
+          href="/admin/dashboard"
+          onClick={() => setDrawerOpen(false)}
+          aria-label="Dashboard Admin FlexBox"
+        >
+          <BrandLogo size="sm" />
+        </Link>
+        <button
+          type="button"
+          onClick={() => setDrawerOpen(false)}
+          aria-label="Tutup menu"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#4a5d7a] hover:bg-[#f3f6fc] md:hidden"
+        >
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+
+      <div className="mt-4 px-5">
+        <p className="text-[11px] font-bold tracking-[0.04em] text-[#4a5d7a]">
+          RUANG ADMIN
+        </p>
+      </div>
+
+      <nav aria-label="Navigasi admin" className="mt-3 flex-1 space-y-1 px-3">
+        {ADMIN_NAV.map((item) => {
+          const active =
+            pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={() => setDrawerOpen(false)}
+              aria-current={active ? "page" : undefined}
+              className={`flex h-[43px] items-center gap-3 rounded-[8px] px-3 text-[14px] transition-colors ${
+                active
+                  ? "bg-[#deebff] font-bold text-[#2052a0]"
+                  : "font-normal text-[#162644] hover:bg-[#f3f6fc]"
+              }`}
+            >
+              <Icon
+                className={`h-[16px] w-[16px] shrink-0 ${
+                  active ? "text-[#2052a0]" : "text-[#4a5d7a]"
+                }`}
+                strokeWidth={1.9}
+              />
+              <span className="truncate">{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+
+      <div className="border-t border-[#d8e2f2] p-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Avatar initials={adminUser.initials} size="sm" />
+            <div className="min-w-0">
+              <p className="truncate text-[13px] font-bold text-[#162644]">
+                {adminUser.name}
+              </p>
+              <p className="truncate text-[11px] text-[#4a5d7a]">
+                Admin FlexBox
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            title="Keluar"
+            aria-label="Keluar dari akun admin"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-[#4a5d7a] transition-colors hover:bg-[#e8eff9] hover:text-[#162644] cursor-pointer"
+          >
+            <LogOut className="h-4 w-4" strokeWidth={1.9} />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex min-h-screen w-full bg-[#f3f6fc]">
+      {/* Desktop & Tablet Sidebar */}
+      <aside className="hidden md:sticky md:top-0 md:block md:h-screen md:w-[208px] lg:w-[228px] shrink-0 border-r border-[#d8e2f2] bg-white">
+        {sidebarContent}
+      </aside>
+
+      {/* Mobile Drawer Sidebar */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-50 flex md:hidden">
+          <div
+            className="fixed inset-0 bg-[#162644]/40"
+            onClick={() => setDrawerOpen(false)}
+          />
+          <aside className="relative z-10 h-full w-[256px] border-r border-[#d8e2f2] bg-white shadow-xl">
+            {sidebarContent}
+          </aside>
+        </div>
+      )}
+
+      {/* Main Column */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 flex h-[68px] items-center justify-between border-b border-[#d8e2f2] bg-white px-4 md:px-7">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Buka menu navigasi"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-[8px] bg-[#e8eff9] text-[#162644] md:hidden cursor-pointer"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <p className="truncate text-[13px] text-[#4a5d7a]">
+              FlexBox / {currentNav.crumb}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2 text-[13px] text-[#4a5d7a]">
+            <Calendar className="h-[15px] w-[15px] text-[#4a5d7a]" strokeWidth={1.8} />
+            <span className="hidden lg:inline">Sab, 5 Des 2026 · WIB</span>
+            <span className="lg:hidden">5 Des 2026 · WIB</span>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-[1160px] flex-1 px-4 py-6 md:px-7 md:py-7">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}

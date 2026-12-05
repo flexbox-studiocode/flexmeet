@@ -1,0 +1,197 @@
+"use client";
+
+import React, { Suspense, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Clock, ScanLine, Users } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { FormField, TextInput } from "@/components/ui/FormControls";
+import { useFlexMeet } from "@/context/FlexMeetContext";
+import { formatDayLongDateNoYear, formatTimeRangeWib } from "@/lib/format";
+
+function OpenAttendanceContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const meetingIdParam = searchParams.get("meetingId");
+  const { state, openAttendanceSession, showToast } = useFlexMeet();
+
+  const meeting = useMemo(() => {
+    if (meetingIdParam) {
+      const m = state.meetings.find((x) => x.id === meetingIdParam);
+      if (m) return m;
+    }
+    return (
+      state.meetings.find((m) => m.status === "scheduled") ||
+      state.meetings.find((m) => m.id === "mtg-dec05") ||
+      state.meetings[0]
+    );
+  }, [meetingIdParam, state.meetings]);
+
+  const datePrefix = meeting
+    ? meeting.startsAt.slice(0, 10)
+    : "2026-12-05";
+
+  const [openTime, setOpenTime] = useState("08:55");
+  const [closeTime, setCloseTime] = useState("09:20");
+  const [lateTime, setLateTime] = useState("09:10");
+  const [qrExpiryTime, setQrExpiryTime] = useState("09:20");
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  if (!meeting) {
+    return (
+      <Card className="p-6 text-center text-[14px] text-[#4a5d7a]">
+        Pertemuan tidak ditemukan.
+      </Card>
+    );
+  }
+
+  const handleOpenSession = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (closeTime <= openTime) {
+      setError("Waktu tutup harus lebih lambat dari waktu buka.");
+      return;
+    }
+    setError(null);
+    setSubmitting(true);
+    try {
+      await openAttendanceSession({
+        meetingId: meeting.id,
+        checkinOpensAt: `${datePrefix}T${openTime}:00+07:00`,
+        checkinClosesAt: `${datePrefix}T${closeTime}:00+07:00`,
+        lateAfter: `${datePrefix}T${lateTime}:00+07:00`,
+        qrExpiresAt: `${datePrefix}T${qrExpiryTime}:00+07:00`,
+      });
+      showToast("Sesi absensi dibuka", `QR aktif untuk ${meeting.title}`);
+      router.push(`/admin/attendance?meetingId=${meeting.id}`);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
+          Buka absensi
+        </h1>
+        <p className="mt-1 text-[14px] text-[#4a5d7a]">
+          {meeting.title} · {formatDayLongDateNoYear(meeting.startsAt)} ·{" "}
+          {formatTimeRangeWib(meeting.startsAt, meeting.endsAt)}
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_310px] lg:items-start">
+        <Card className="p-6">
+          <h2 className="text-[18px] font-bold text-[#162644]">
+            Jendela dan kode check-in
+          </h2>
+
+          {error && (
+            <div
+              role="alert"
+              className="mt-4 rounded-[8px] border border-[#d8e2f2] bg-[#eaf0f9] px-4 py-3 text-[13px] text-[#162644]"
+            >
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleOpenSession} className="mt-5 space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <FormField label="Buka pukul" htmlFor="open-time">
+                <TextInput
+                  id="open-time"
+                  type="time"
+                  value={openTime}
+                  onChange={(e) => setOpenTime(e.target.value)}
+                  rightIcon={<Clock className="h-4 w-4" />}
+                />
+              </FormField>
+
+              <FormField label="Tutup pukul" htmlFor="close-time">
+                <TextInput
+                  id="close-time"
+                  type="time"
+                  value={closeTime}
+                  onChange={(e) => setCloseTime(e.target.value)}
+                  rightIcon={<Clock className="h-4 w-4" />}
+                />
+              </FormField>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <FormField label="Terlambat mulai" htmlFor="late-time">
+                <TextInput
+                  id="late-time"
+                  type="time"
+                  value={lateTime}
+                  onChange={(e) => setLateTime(e.target.value)}
+                  rightIcon={<Clock className="h-4 w-4" />}
+                />
+              </FormField>
+
+              <FormField label="QR berlaku hingga" htmlFor="qr-expiry">
+                <TextInput
+                  id="qr-expiry"
+                  type="time"
+                  value={qrExpiryTime}
+                  onChange={(e) => setQrExpiryTime(e.target.value)}
+                  rightIcon={<Clock className="h-4 w-4" />}
+                />
+              </FormField>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
+              <Link href="/admin/meetings">
+                <Button variant="secondary" size="sm">
+                  Kembali
+                </Button>
+              </Link>
+              <Button
+                type="submit"
+                disabled={submitting}
+                leftIcon={<ScanLine className="h-[15px] w-[15px]" />}
+              >
+                {submitting ? "Membuka..." : "Buka absensi"}
+              </Button>
+            </div>
+          </form>
+        </Card>
+
+        <Card className="p-6">
+          <h2 className="text-[18px] font-bold text-[#162644]">
+            Daftar peserta
+          </h2>
+          <p className="mt-3 text-[13.5px] text-[#4a5d7a]">
+            {meeting.participantIds.length} peserta diundang
+          </p>
+          <Link
+            href={`/admin/meetings/${meeting.id}/participants`}
+            className="relative mt-4 flex h-[42px] w-full items-center justify-center rounded-[8px] border border-[#d8e2f2] bg-white px-4 text-[13.5px] font-bold text-[#162644] transition-colors hover:bg-[#f7faff]"
+          >
+            <Users
+              className="absolute left-3.5 h-[15px] w-[15px]"
+              strokeWidth={1.9}
+            />
+            <span>Tinjau peserta</span>
+          </Link>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+export default function AdminOpenAttendancePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-[40vh] items-center justify-center">
+          <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#d8e2f2] border-t-[#183a71]" />
+        </div>
+      }
+    >
+      <OpenAttendanceContent />
+    </Suspense>
+  );
+}

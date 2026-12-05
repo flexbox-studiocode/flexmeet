@@ -1,0 +1,151 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { StatusBadge, accountBadgeTone } from "@/components/ui/StatusBadge";
+import { useFlexMeet } from "@/context/FlexMeetContext";
+import { accountStatusLabel } from "@/lib/format";
+
+export default function AdminMeetingParticipantsPage() {
+  const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const { state, updateMeetingParticipants, showToast } = useFlexMeet();
+
+  const meeting =
+    state.meetings.find((m) => m.id === params.id) ||
+    state.meetings.find((m) => m.id === "mtg-dec12") ||
+    state.meetings[0];
+
+  const members = useMemo(
+    () => state.users.filter((u) => u.role === "member").slice(0, 24),
+    [state.users]
+  );
+
+  const [selectedIds, setSelectedIds] = useState<string[]>(
+    () => meeting?.participantIds || []
+  );
+  const [saving, setSaving] = useState(false);
+
+  const toggleMember = (userId: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(userId)
+        ? prev.filter((id) => id !== userId)
+        : [...prev, userId]
+    );
+  };
+
+  const handleSave = async () => {
+    if (!meeting) return;
+    setSaving(true);
+    try {
+      await updateMeetingParticipants(meeting.id, selectedIds);
+      showToast(
+        "Daftar peserta disimpan",
+        `${selectedIds.length} peserta untuk ${meeting.title}.`
+      );
+      router.push("/admin/meetings");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
+            Daftar peserta
+          </h1>
+          <p className="mt-1 text-[14px] text-[#4a5d7a]">
+            Kelola peserta {meeting?.title || "Review Desain"} sebelum pertemuan
+            dimulai.
+          </p>
+        </div>
+
+        <Button
+          onClick={handleSave}
+          disabled={saving}
+          className="self-start sm:self-auto"
+        >
+          {saving ? "Menyimpan..." : "Simpan peserta"}
+        </Button>
+      </div>
+
+      <div>
+        <Link
+          href="/admin/meetings"
+          className="inline-flex h-[40px] items-center gap-2 rounded-[8px] border border-[#d8e2f2] bg-white px-4 text-[13px] font-bold text-[#162644] transition-colors hover:bg-[#f7faff]"
+        >
+          <ArrowLeft className="h-[15px] w-[15px]" strokeWidth={2} />
+          <span>Kembali ke jadwal</span>
+        </Link>
+      </div>
+
+      <Card className="overflow-hidden">
+        <div className="px-6 py-4">
+          <h2 className="text-[18px] font-bold text-[#162644]">
+            {selectedIds.length} dari {members.length} anggota dipilih
+          </h2>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[600px] border-collapse text-left">
+            <thead>
+              <tr className="h-[41px] bg-[#e8eff9] text-[12px] font-bold text-[#4a5d7a]">
+                <th className="px-6 font-bold">Nama anggota</th>
+                <th className="px-4 font-bold">Kode</th>
+                <th className="px-4 font-bold">Akun</th>
+                <th className="px-6 font-bold">Keikutsertaan</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#d8e2f2] text-[13.5px]">
+              {members.map((member) => {
+                const included = selectedIds.includes(member.id);
+                return (
+                  <tr
+                    key={member.id}
+                    className="h-[60px] bg-white transition-colors hover:bg-[#f8fbff]"
+                  >
+                    <td className="px-6 font-bold text-[#162644]">
+                      {member.name}
+                    </td>
+                    <td className="px-4 text-[#4a5d7a]">
+                      {member.memberCode || "—"}
+                    </td>
+                    <td className="px-4">
+                      <StatusBadge tone={accountBadgeTone(member.accountStatus)}>
+                        {accountStatusLabel(member.accountStatus)}
+                      </StatusBadge>
+                    </td>
+                    <td className="px-6">
+                      <button
+                        type="button"
+                        onClick={() => toggleMember(member.id)}
+                        aria-pressed={included}
+                        className={`inline-flex h-[25px] min-w-[103px] items-center justify-center rounded-[5px] px-3 text-[11px] font-bold transition-colors cursor-pointer ${
+                          included
+                            ? "bg-[#deebff] text-[#2052a0] hover:bg-[#cde0ff]"
+                            : "bg-[#e8eff9] text-[#4a5d7a] hover:bg-[#dce7f7]"
+                        }`}
+                      >
+                        {included ? "Disertakan" : "Dikecualikan"}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <p className="text-[12.5px] text-[#4a5d7a]">
+        Perubahan peserta berlaku untuk pertemuan ini.
+      </p>
+    </div>
+  );
+}

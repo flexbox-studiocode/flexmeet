@@ -1,0 +1,150 @@
+"use client";
+
+import React, { Suspense, useMemo, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
+import { Card } from "@/components/ui/Card";
+import { useFlexMeet } from "@/context/FlexMeetContext";
+import {
+  attendanceStatusLabel,
+  formatLongDate,
+  formatShortDate,
+  formatTimeWib,
+} from "@/lib/format";
+
+function AdminCorrectionLogsContent() {
+  const searchParams = useSearchParams();
+  const meetingId = searchParams.get("meetingId") || "mtg-dec05";
+  const { state } = useFlexMeet();
+
+  const meeting =
+    state.meetings.find((m) => m.id === meetingId) ||
+    state.meetings.find((m) => m.id === "mtg-dec05");
+
+  const logs = useMemo(() => {
+    const correctionLogs = state.auditLogs.filter(
+      (l) => l.action === "attendance.corrected"
+    );
+    return correctionLogs;
+  }, [state.auditLogs]);
+
+  const [selectedId, setSelectedId] = useState<string>(logs[0]?.id || "");
+  const activeLog =
+    logs.find((l) => l.id === selectedId) || logs[0] || null;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
+            Log koreksi kehadiran
+          </h1>
+          <p className="mt-1 text-[14px] text-[#4a5d7a]">
+            Riwayat koreksi untuk {meeting?.title || "Sync Tim Mingguan"},{" "}
+            {meeting ? formatLongDate(meeting.startsAt) : "5 Desember 2026"}.
+          </p>
+        </div>
+
+        <Link
+          href={`/admin/records?meetingId=${meetingId}`}
+          className="inline-flex h-[42px] items-center gap-2 rounded-[8px] border border-[#d8e2f2] bg-white px-4 text-[13.5px] font-bold text-[#162644] transition-colors hover:bg-[#f7faff] self-start sm:self-auto"
+        >
+          <ArrowLeft className="h-[15px] w-[15px]" strokeWidth={2} />
+          <span>Kembali ke rekap</span>
+        </Link>
+      </div>
+
+      {/* Audit Table — Figma 1:2793 */}
+      <Card className="overflow-hidden">
+        <div className="px-6 py-4">
+          <h2 className="text-[18px] font-bold text-[#162644]">
+            Perubahan status
+          </h2>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] border-collapse text-left">
+            <thead>
+              <tr className="h-[41px] bg-[#e8eff9] text-[12px] font-bold text-[#4a5d7a]">
+                <th className="px-6 font-bold">Waktu</th>
+                <th className="px-4 font-bold">Anggota</th>
+                <th className="px-4 font-bold">Perubahan</th>
+                <th className="px-4 font-bold">Admin</th>
+                <th className="px-6 font-bold">Metode</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#d8e2f2] text-[13.5px]">
+              {logs.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={5}
+                    className="px-6 py-8 text-center text-[#4a5d7a]"
+                  >
+                    Belum ada koreksi kehadiran yang tercatat.
+                  </td>
+                </tr>
+              ) : (
+                logs.map((log) => {
+                  const selected = activeLog?.id === log.id;
+                  const changeText =
+                    log.previousStatus && log.newStatus
+                      ? `${attendanceStatusLabel(log.previousStatus, "admin")} → ${attendanceStatusLabel(log.newStatus, "admin")}`
+                      : "Status diperbarui";
+                  return (
+                    <tr
+                      key={log.id}
+                      onClick={() => setSelectedId(log.id)}
+                      className={`h-[60px] cursor-pointer transition-colors ${
+                        selected ? "bg-[#f4f8ff]" : "bg-white hover:bg-[#f8fbff]"
+                      }`}
+                    >
+                      <td className="px-6 font-bold text-[#162644]">
+                        {formatShortDate(log.createdAt)} ·{" "}
+                        {formatTimeWib(log.createdAt)}
+                      </td>
+                      <td className="px-4 text-[#162644]">
+                        {log.targetUserName || "Anggota"}
+                      </td>
+                      <td className="px-4 text-[#162644]">{changeText}</td>
+                      <td className="px-4 text-[#162644]">{log.actorName}</td>
+                      <td className="px-6 font-bold text-[#2052a0]">
+                        {log.methodLabel || "Koreksi manual"}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      {/* Reason Card */}
+      {activeLog && (
+        <Card className="p-6">
+          <h2 className="text-[18px] font-bold text-[#162644]">
+            Alasan koreksi
+          </h2>
+          <p className="mt-2.5 text-[14px] text-[#4a5d7a]">
+            {activeLog.reason}
+          </p>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+export default function AdminCorrectionLogsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-[40vh] items-center justify-center">
+          <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#d8e2f2] border-t-[#183a71]" />
+        </div>
+      }
+    >
+      <AdminCorrectionLogsContent />
+    </Suspense>
+  );
+}

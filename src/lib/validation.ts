@@ -1,0 +1,81 @@
+import { z } from "zod";
+
+export const loginSchema = z.object({
+  email: z.string().trim().email("Masukkan alamat email yang valid."),
+  password: z.string().min(6, "Kata sandi minimal 6 karakter."),
+});
+
+export const activateSchema = z
+  .object({
+    email: z.string().trim().email("Email tidak valid."),
+    password: z.string().min(8, "Kata sandi baru minimal 8 karakter."),
+    confirmPassword: z.string().min(1, "Konfirmasi kata sandi wajib diisi."),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Konfirmasi kata sandi tidak cocok.",
+    path: ["confirmPassword"],
+  });
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, "Kata sandi saat ini wajib diisi."),
+    newPassword: z.string().min(8, "Kata sandi baru minimal 8 karakter."),
+    confirmNewPassword: z.string().min(1, "Ulangi kata sandi baru."),
+  })
+  .refine((data) => data.newPassword === data.confirmNewPassword, {
+    message: "Konfirmasi kata sandi baru tidak cocok.",
+    path: ["confirmNewPassword"],
+  });
+
+export const profileSchema = z.object({
+  name: z.string().trim().min(2, "Nama lengkap minimal 2 karakter."),
+  email: z.string().trim().email("Format email tidak valid."),
+});
+
+export const tokenCheckinSchema = z.object({
+  token: z
+    .string()
+    .transform((v) => v.replace(/\D/g, ""))
+    .refine((v) => v.length === 8, "Masukkan 8 digit token cadangan."),
+});
+
+export const leaveRequestSchema = z.object({
+  meetingId: z.string().min(1, "Pilih pertemuan terlebih dahulu."),
+  reason: z.string().trim().min(4, "Alasan wajib diisi (minimal 4 karakter)."),
+  description: z.string().trim().max(500, "Maksimal 500 karakter.").optional(),
+});
+
+export const createMemberSchema = z.object({
+  name: z.string().trim().min(2, "Nama lengkap wajib diisi."),
+  email: z.string().trim().email("Masukkan alamat email yang valid."),
+  memberCode: z.string().trim().max(24, "Maksimal 24 karakter.").optional(),
+});
+
+export const createMeetingSchema = z.object({
+  title: z.string().trim().min(3, "Nama pertemuan minimal 3 karakter."),
+  description: z.string().trim().max(400).optional(),
+  location: z.string().trim().max(120).optional(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pilih tanggal pertemuan."),
+  startTime: z.string().regex(/^\d{2}:\d{2}$/, "Format waktu HH:MM."),
+  endTime: z.string().regex(/^\d{2}:\d{2}$/, "Format waktu HH:MM."),
+  checkinOpenTime: z.string().regex(/^\d{2}:\d{2}$/, "Format waktu HH:MM."),
+  checkinCloseTime: z.string().regex(/^\d{2}:\d{2}$/, "Format waktu HH:MM."),
+  lateAfterTime: z.string().regex(/^\d{2}:\d{2}$/, "Format waktu HH:MM."),
+  countsForStreak: z.boolean(),
+});
+
+export const correctionSchema = z.object({
+  status: z.enum(["present", "late", "excused", "pending_review", "absent"]),
+  reason: z
+    .string()
+    .trim()
+    .min(5, "Alasan koreksi wajib diisi (minimal 5 karakter)."),
+});
+
+export const settingsSchema = z.object({
+  timezone: z.string().min(1, "Zona waktu wajib dipilih."),
+  checkinLeadMinutes: z.coerce.number().int().min(0).max(120),
+  checkinCloseMinutes: z.coerce.number().int().min(5).max(180),
+  lateAfterMinutes: z.coerce.number().int().min(0).max(120),
+  backupTokenLength: z.coerce.number().int().min(6).max(12),
+});

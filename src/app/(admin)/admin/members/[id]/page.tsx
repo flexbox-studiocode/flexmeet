@@ -1,0 +1,242 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { FormField, TextInput } from "@/components/ui/FormControls";
+import { StatusBadge, accountBadgeTone } from "@/components/ui/StatusBadge";
+import { createMemberSchema } from "@/lib/validation";
+import { useFlexMeet } from "@/context/FlexMeetContext";
+import { accountStatusLabel } from "@/lib/format";
+import type { z } from "zod";
+
+type EditMemberValues = z.infer<typeof createMemberSchema>;
+
+export default function AdminManageMemberPage() {
+  const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const { state, updateMember, setMemberStatus, showToast } = useFlexMeet();
+
+  const member =
+    state.users.find((u) => u.id === params.id) ||
+    state.users.find((u) => u.id === "usr-nara");
+
+  const [justSuspended, setJustSuspended] = useState(false);
+  const [statusBusy, setStatusBusy] = useState(false);
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<EditMemberValues>({
+    resolver: zodResolver(createMemberSchema),
+    defaultValues: {
+      name: member?.name || "",
+      email: member?.email || "",
+      memberCode: member?.memberCode || "",
+    },
+  });
+
+  useEffect(() => {
+    if (member) {
+      reset({
+        name: member.name,
+        email: member.email,
+        memberCode: member.memberCode || "",
+      });
+    }
+  }, [member, reset]);
+
+  if (!member) {
+    return (
+      <Card className="p-6 text-center text-[14px] text-[#4a5d7a]">
+        Anggota tidak ditemukan.
+      </Card>
+    );
+  }
+
+  const onSubmit = async (values: EditMemberValues) => {
+    await updateMember({
+      memberId: member.id,
+      name: values.name,
+      email: values.email,
+      memberCode: values.memberCode || undefined,
+    });
+    showToast("Data anggota diperbarui", values.name);
+    router.push("/admin/members");
+  };
+
+  const handleSuspend = async () => {
+    setStatusBusy(true);
+    try {
+      await setMemberStatus(member.id, "suspended");
+      setJustSuspended(true);
+      showToast("Akun ditangguhkan", `Akses ${member.name} telah dicabut.`);
+    } finally {
+      setStatusBusy(false);
+    }
+  };
+
+  const handleReactivate = async () => {
+    setStatusBusy(true);
+    try {
+      await setMemberStatus(member.id, "active");
+      setJustSuspended(false);
+      showToast("Akun diaktifkan kembali", `${member.name} dapat masuk kembali.`);
+    } finally {
+      setStatusBusy(false);
+    }
+  };
+
+  // Figma 1:2528 — Akun ditangguhkan
+  if (member.accountStatus === "suspended" || justSuspended) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
+            Akun ditangguhkan
+          </h1>
+          <p className="mt-1 text-[14px] text-[#4a5d7a]">
+            Akses {member.name} sudah ditangguhkan.
+          </p>
+        </div>
+
+        <Card className="max-w-[540px] p-6">
+          <StatusBadge tone="muted">Ditangguhkan</StatusBadge>
+          <h2 className="mt-4 text-[22px] font-bold text-[#162644]">
+            {member.name}
+            {member.memberCode ? ` · ${member.memberCode}` : ""}
+          </h2>
+          <p className="mt-2 text-[13.5px] text-[#4a5d7a]">
+            Akun dapat digunakan kembali setelah diaktifkan oleh admin.
+          </p>
+
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <Link href="/admin/members">
+              <Button variant="secondary" size="sm">
+                Kembali
+              </Button>
+            </Link>
+            <Button
+              size="sm"
+              disabled={statusBusy}
+              onClick={handleReactivate}
+            >
+              {statusBusy ? "Mengaktifkan..." : "Aktifkan kembali"}
+            </Button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  // Figma 1:2463 — Kelola anggota · Aktif
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
+          Kelola anggota
+        </h1>
+        <p className="mt-1 text-[14px] text-[#4a5d7a]">
+          Kelola data akun dan akses {member.name}.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_310px] lg:items-start">
+        <Card className="p-6">
+          <h2 className="text-[18px] font-bold text-[#162644]">Data anggota</h2>
+
+          <form
+            onSubmit={handleSubmit(onSubmit)}
+            noValidate
+            className="mt-5 space-y-5"
+          >
+            <FormField
+              label="Nama lengkap"
+              htmlFor="edit-member-name"
+              error={errors.name?.message}
+            >
+              <TextInput id="edit-member-name" {...register("name")} />
+            </FormField>
+
+            <FormField
+              label="Email"
+              htmlFor="edit-member-email"
+              error={errors.email?.message}
+            >
+              <TextInput
+                id="edit-member-email"
+                type="email"
+                {...register("email")}
+              />
+            </FormField>
+
+            <FormField
+              label="Kode anggota (opsional)"
+              htmlFor="edit-member-code"
+              error={errors.memberCode?.message}
+            >
+              <TextInput id="edit-member-code" {...register("memberCode")} />
+            </FormField>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-3">
+              <Link href="/admin/members">
+                <Button variant="secondary" size="sm">
+                  Batal
+                </Button>
+              </Link>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? "Menyimpan..." : "Simpan perubahan"}
+              </Button>
+            </div>
+          </form>
+        </Card>
+
+        <Card className="p-6">
+          <h2 className="text-[18px] font-bold text-[#162644]">Status akun</h2>
+          <div className="mt-3">
+            <StatusBadge
+              tone={accountBadgeTone(member.accountStatus)}
+              minWidth={false}
+              className="px-4"
+            >
+              {accountStatusLabel(member.accountStatus)}
+            </StatusBadge>
+          </div>
+          <p className="mt-3 text-[13px] text-[#4a5d7a]">
+            {member.accountStatus === "active"
+              ? "Akun dapat masuk dan melakukan check-in."
+              : "Anggota belum menyelesaikan aktivasi akun."}
+          </p>
+
+          <div className="mt-5 space-y-2.5">
+            {member.accountStatus === "invited" && (
+              <Button
+                fullWidth
+                size="sm"
+                disabled={statusBusy}
+                onClick={handleReactivate}
+              >
+                Aktifkan akun
+              </Button>
+            )}
+            <Button
+              variant="soft"
+              fullWidth
+              size="sm"
+              disabled={statusBusy}
+              onClick={handleSuspend}
+            >
+              Tangguhkan akun
+            </Button>
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+}
