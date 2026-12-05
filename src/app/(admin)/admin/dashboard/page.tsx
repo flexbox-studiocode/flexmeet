@@ -98,11 +98,11 @@ export default function AdminDashboardPage() {
         aria-label="Ringkasan metrik"
         className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
       >
-        <Link href="/admin/members" className="block group">
-          <Card className="p-5 transition-colors group-hover:border-[#2052a0]/40">
-            <div className="flex items-center justify-between">
+        <Link href="/admin/members" className="block h-full group">
+          <Card className="flex h-full flex-col justify-between p-5 transition-colors group-hover:border-[#2052a0]/40">
+            <div className="flex items-center justify-between gap-2">
               <p className="text-[13px] text-[#4a5d7a]">Anggota aktif</p>
-              <Users className="h-[17px] w-[17px] text-[#2052a0]" strokeWidth={1.9} />
+              <Users className="h-[17px] w-[17px] shrink-0 text-[#2052a0]" strokeWidth={1.9} />
             </div>
             <p className="mt-2.5 text-[28px] font-bold leading-none text-[#162644]">
               {activeMembersCount}
@@ -113,11 +113,11 @@ export default function AdminDashboardPage() {
           </Card>
         </Link>
 
-        <Link href="/admin/attendance" className="block group">
-          <Card className="p-5 transition-colors group-hover:border-[#2052a0]/40">
-            <div className="flex items-center justify-between">
+        <Link href="/admin/attendance" className="block h-full group">
+          <Card className="flex h-full flex-col justify-between p-5 transition-colors group-hover:border-[#2052a0]/40">
+            <div className="flex items-center justify-between gap-2">
               <p className="text-[13px] text-[#4a5d7a]">Check-in hari ini</p>
-              <ScanLine className="h-[17px] w-[17px] text-[#2052a0]" strokeWidth={1.9} />
+              <ScanLine className="h-[17px] w-[17px] shrink-0 text-[#2052a0]" strokeWidth={1.9} />
             </div>
             <p className="mt-2.5 text-[28px] font-bold leading-none text-[#162644]">
               {checkedInToday} / {totalParticipantsToday}
@@ -128,11 +128,11 @@ export default function AdminDashboardPage() {
           </Card>
         </Link>
 
-        <Link href="/admin/permissions" className="block group">
-          <Card className="p-5 transition-colors group-hover:border-[#2052a0]/40">
-            <div className="flex items-center justify-between">
+        <Link href="/admin/permissions" className="block h-full group">
+          <Card className="flex h-full flex-col justify-between p-5 transition-colors group-hover:border-[#2052a0]/40">
+            <div className="flex items-center justify-between gap-2">
               <p className="text-[13px] text-[#4a5d7a]">Izin menunggu</p>
-              <FileText className="h-[17px] w-[17px] text-[#2052a0]" strokeWidth={1.9} />
+              <FileText className="h-[17px] w-[17px] shrink-0 text-[#2052a0]" strokeWidth={1.9} />
             </div>
             <p className="mt-2.5 text-[28px] font-bold leading-none text-[#162644]">
               {pendingPermissionsCount}
@@ -143,11 +143,11 @@ export default function AdminDashboardPage() {
           </Card>
         </Link>
 
-        <Link href="/admin/reports" className="block group">
-          <Card className="p-5 transition-colors group-hover:border-[#2052a0]/40">
-            <div className="flex items-center justify-between">
+        <Link href="/admin/reports" className="block h-full group">
+          <Card className="flex h-full flex-col justify-between p-5 transition-colors group-hover:border-[#2052a0]/40">
+            <div className="flex items-center justify-between gap-2">
               <p className="text-[13px] text-[#4a5d7a]">Kehadiran bulan ini</p>
-              <BarChart2 className="h-[17px] w-[17px] text-[#2052a0]" strokeWidth={1.9} />
+              <BarChart2 className="h-[17px] w-[17px] shrink-0 text-[#2052a0]" strokeWidth={1.9} />
             </div>
             <p className="mt-2.5 text-[28px] font-bold leading-none text-[#162644]">
               {monthlyRate}%
@@ -186,8 +186,8 @@ export default function AdminDashboardPage() {
             className="inline-flex h-[44px] shrink-0 items-center justify-center gap-2.5 rounded-[8px] bg-[#bedaff] px-5 text-[14px] font-bold text-[#162644] transition-colors hover:bg-[#a9ceff] self-start sm:self-auto"
           >
             <ScanLine className="h-[16px] w-[16px]" strokeWidth={2} />
-            <span className="hidden lg:inline">Buka kontrol absensi</span>
-            <span className="lg:hidden">Kontrol absensi</span>
+            <span className="hidden xl:inline">Buka kontrol absensi</span>
+            <span className="xl:hidden">Kontrol absensi</span>
           </Link>
         </section>
       )}
@@ -222,24 +222,24 @@ export default function AdminDashboardPage() {
                     key={meeting.id}
                     className="h-[64px] bg-white transition-colors hover:bg-[#f8fbff]"
                   >
-                    <td className="px-6 font-bold text-[#162644]">
+                    <td className="px-6 font-bold text-[#162644] whitespace-nowrap">
                       {meeting.title}
                     </td>
-                    <td className="px-4 text-[#4a5d7a]">
+                    <td className="px-4 text-[#4a5d7a] whitespace-nowrap">
                       {formatScheduleInline(meeting.startsAt)}
                     </td>
-                    <td className="px-4 text-[#162644]">
+                    <td className="px-4 text-[#162644] whitespace-nowrap">
                       {meeting.recurrenceLabel}
                     </td>
-                    <td className="px-4 text-[#162644]">
+                    <td className="px-4 text-[#162644] whitespace-nowrap">
                       {meeting.participantIds.length}
                     </td>
-                    <td className="px-4">
+                    <td className="px-4 whitespace-nowrap">
                       <StatusBadge tone={isOpen ? "blue" : "neutral"}>
                         {label}
                       </StatusBadge>
                     </td>
-                    <td className="px-6">
+                    <td className="px-6 whitespace-nowrap">
                       {isOpen ? (
                         <Link
                           href={`/admin/attendance?meetingId=${meeting.id}`}
