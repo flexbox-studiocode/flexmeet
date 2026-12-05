@@ -171,43 +171,55 @@ export default function AdminReportsPage() {
 
           {/* Accessible Bar Chart matching Figma exact palette (#deebff & #183a71) */}
           <div className="mt-6">
-            <div className="relative flex h-[230px] items-end gap-3 pl-10 pt-6">
-              {/* Horizontal Y-Axis Gridlines */}
-              {[100, 75, 50, 25, 0].map((tick) => (
-                <div
-                  key={tick}
-                  className="pointer-events-none absolute inset-x-0 flex items-center"
-                  style={{ bottom: `${(tick / 100) * 185 + 24}px` }}
-                >
-                  <span className="w-9 text-right text-[11px] text-[#4a5d7a] pr-2">
-                    {tick}%
-                  </span>
-                  <div className="h-px flex-1 bg-[#e8eff9]" />
-                </div>
-              ))}
-
-              {/* Bars */}
-              <div className="relative z-10 flex h-full w-full items-end justify-around gap-3 px-2 pb-6">
-                {bars.map((bar) => (
+            <div className="relative pl-10">
+              {/* Plot area (185px exact scale for 0%-100%) */}
+              <div className="relative h-[212px] pt-[27px]">
+                {/* Horizontal Y-Axis Gridlines */}
+                {[100, 75, 50, 25, 0].map((tick) => (
                   <div
-                    key={bar.label}
-                    className="flex h-full flex-1 max-w-[74px] flex-col items-center justify-end"
+                    key={tick}
+                    className="pointer-events-none absolute inset-x-0 -left-10 flex items-center"
+                    style={{ bottom: `${(tick / 100) * 185}px` }}
                   >
-                    <span className="mb-1.5 text-[11.5px] font-bold text-[#2052a0]">
-                      {bar.pct}%
+                    <span className="w-9 pr-2 text-right text-[11px] text-[#4a5d7a]">
+                      {tick}%
                     </span>
-                    <div
-                      className={`w-full rounded-t-[6px] transition-all duration-300 ${
-                        bar.highlight ? "bg-[#183a71]" : "bg-[#deebff]"
-                      }`}
-                      style={{ height: `${(bar.pct / 100) * 185}px` }}
-                      role="img"
-                      aria-label={`${bar.label}: ${bar.pct}%`}
-                    />
-                    <span className="mt-2.5 text-[11.5px] text-[#4a5d7a] whitespace-nowrap">
-                      {bar.label}
-                    </span>
+                    <div className="h-px flex-1 bg-[#e8eff9]" />
                   </div>
+                ))}
+
+                {/* Bars aligned strictly to bottom=0px baseline */}
+                <div className="relative z-10 flex h-[185px] w-full items-end justify-around gap-3 px-2">
+                  {bars.map((bar) => (
+                    <div
+                      key={bar.label}
+                      className="flex flex-1 max-w-[74px] flex-col items-center justify-end"
+                    >
+                      <span className="mb-1.5 text-[11.5px] font-bold leading-none text-[#2052a0]">
+                        {bar.pct}%
+                      </span>
+                      <div
+                        className={`w-full shrink-0 rounded-t-[6px] transition-all duration-300 ${
+                          bar.highlight ? "bg-[#183a71]" : "bg-[#deebff]"
+                        }`}
+                        style={{ height: `${Math.round((bar.pct / 100) * 185)}px` }}
+                        role="img"
+                        aria-label={`${bar.label}: ${bar.pct}%`}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* X-Axis Labels */}
+              <div className="mt-3 flex w-full items-center justify-around gap-3 px-2">
+                {bars.map((bar) => (
+                  <span
+                    key={bar.label}
+                    className="flex-1 max-w-[74px] text-center text-[11.5px] text-[#4a5d7a] whitespace-nowrap"
+                  >
+                    {bar.label}
+                  </span>
                 ))}
               </div>
             </div>

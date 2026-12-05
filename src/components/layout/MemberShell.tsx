@@ -57,9 +57,9 @@ export function MemberHeader({
           >
             <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={2} />
           </button>
-          <h1 className="truncate text-[17px] font-bold text-[#162644]">
+          <span className="truncate text-[17px] font-bold text-[#162644]">
             {title}
-          </h1>
+          </span>
         </div>
       )}
     </header>
