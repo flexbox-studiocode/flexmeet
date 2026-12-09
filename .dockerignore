@@ -1,0 +1,15 @@
+node_modules
+.next
+.git
+.gitignore
+.env
+.env.local
+.env*.local
+.data
+coverage
+playwright-report
+test-results
+tests
+.docs
+*.log
+README.md

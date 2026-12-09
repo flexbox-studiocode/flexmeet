@@ -619,6 +619,38 @@ Dokumen perencanaan adalah **spesifikasi**, bukan kode yang sudah dieksekusi. Pi
 
 ---
 
+## Backend (Next.js + PostgreSQL)
+
+Backend asli sudah tersedia di repo ini (Better Auth + Drizzle ORM + PostgreSQL 18).
+Frontend tetap utuh; mock mode masih default. Untuk memakai backend asli set
+`NEXT_PUBLIC_USE_MOCK_API=false` dan isi variabel di `.env.local` (lihat `.env.example`).
+
+```bash
+# 1. Siapkan PostgreSQL lokal (sekali, PowerShell sebagai Administrator)
+.\scripts\setup-postgres.ps1 -AppPassword '<app-pw>' -MigratorPassword '<migrator-pw>'
+
+# 2. Terapkan migrasi + seed admin & anggota demo
+npm run db:migrate
+npm run db:seed
+
+# 3. Jalankan
+npm run dev
+```
+
+Panduan lengkap:
+
+| Dokumen | Isi |
+|---|---|
+| `.docs/POSTGRESQL_LOCAL_SETUP.md` | Setup lokal, peran least-privilege, verifikasi |
+| `.docs/DEPLOYMENT.md` | Deploy Coolify, env, volume, migrasi |
+| `.docs/BACKUP_RESTORE.md` | Backup/restore database + bukti izin |
+| `.docs/SECURITY.md` | Kontrol keamanan & model ancaman |
+
+Akun seed default: `admin@flexbox.local` / `FlexMeetAdmin123!` dan
+`nara@flexbox.local` / `FlexMeetMember123!` — ganti setelah login pertama.
+
+---
+
 ## Lisensi
 
 MIT © 2026 FlexBox. Lihat `LICENSE`.
