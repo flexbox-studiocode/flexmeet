@@ -17,6 +17,9 @@ test-results/
 .env
 .env*.local
 
+# Private uploads (leave-request evidence)
+.data/
+
 # Logs & misc
 *.log
 .DS_Store

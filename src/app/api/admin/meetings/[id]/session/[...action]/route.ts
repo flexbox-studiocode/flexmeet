@@ -1,0 +1,55 @@
+import "server-only";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { requireAdmin, errorResponse, readJson, Errors } from "@/server/http";
+import {
+  closeSession,
+  generateToken,
+  openSession,
+  regenerateQr,
+  toggleTokenVisibility,
+} from "@/server/sessions";
+
+const openSchema = z.object({
+  checkinOpensAt: z.string().min(1),
+  checkinClosesAt: z.string().min(1),
+  lateAfter: z.string().min(1),
+  qrExpiresAt: z.string().min(1),
+});
+
+export async function POST(
+  request: Request,
+  ctx: { params: Promise<{ id: string; action: string[] }> }
+): Promise<Response> {
+  try {
+    const actor = await requireAdmin(request);
+    const { id, action } = await ctx.params;
+    const route = action.join("/");
+
+    switch (route) {
+      case "open": {
+        const dto = await readJson(request, openSchema);
+        const session = await openSession(actor, {
+          meetingId: id,
+          checkinOpensAt: new Date(dto.checkinOpensAt),
+          checkinClosesAt: new Date(dto.checkinClosesAt),
+          lateAfter: new Date(dto.lateAfter),
+          qrExpiresAt: new Date(dto.qrExpiresAt),
+        });
+        return NextResponse.json(session);
+      }
+      case "close":
+        return NextResponse.json(await closeSession(actor, id));
+      case "qr/regenerate":
+        return NextResponse.json(await regenerateQr(actor, id));
+      case "token":
+        return NextResponse.json(await generateToken(actor, id));
+      case "token/visibility":
+        return NextResponse.json(await toggleTokenVisibility(actor, id));
+      default:
+        throw Errors.notFound("Aksi sesi tidak dikenal.");
+    }
+  } catch (err) {
+    return errorResponse(err);
+  }
+}

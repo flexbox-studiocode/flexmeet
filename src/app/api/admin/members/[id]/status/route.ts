@@ -1,0 +1,80 @@
+import "server-only";
+import { NextResponse } from "next/server";
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+import { getDb } from "@/lib/db";
+import { memberProfiles, session, user } from "@/lib/db/schema";
+import { getInitials } from "@/lib/format";
+import type { UserAccount } from "@/lib/types";
+import { requireAdmin, errorResponse, readJson, Errors } from "@/server/http";
+import { logAudit } from "@/server/audit";
+
+const schema = z.object({
+  status: z.enum(["active", "suspended"]),
+});
+
+export async function PATCH(
+  request: Request,
+  ctx: { params: Promise<{ id: string }> }
+): Promise<Response> {
+  try {
+    const actor = await requireAdmin(request);
+    const { id } = await ctx.params;
+    const { status } = await readJson(request, schema);
+    const db = getDb();
+
+    const [target] = await db.select().from(user).where(eq(user.id, id)).limit(1);
+    if (!target) throw Errors.notFound("Anggota tidak ditemukan.");
+
+    const now = new Date();
+    const suspended = status === "suspended";
+
+    await db
+      .update(memberProfiles)
+      .set({ accountStatus: status, updatedAt: now })
+      .where(eq(memberProfiles.userId, id));
+
+    await db
+      .update(user)
+      .set({ banned: suspended, banReason: suspended ? "Ditangguhkan oleh admin." : null, updatedAt: now })
+      .where(eq(user.id, id));
+
+    if (suspended) {
+      // Force the member out of any active session.
+      await db.delete(session).where(eq(session.userId, id));
+    }
+
+    await logAudit({
+      actorId: actor.userId,
+      action: suspended ? "member.suspended" : "member.reactivated",
+      entityType: "member",
+      entityId: id,
+      targetUserName: target.name,
+      reason: suspended
+        ? "Akun ditangguhkan oleh admin."
+        : "Akun diaktifkan kembali oleh admin.",
+    });
+
+    const [profile] = await db
+      .select()
+      .from(memberProfiles)
+      .where(eq(memberProfiles.userId, id))
+      .limit(1);
+
+    const account: UserAccount = {
+      id: target.id,
+      name: target.name,
+      email: target.email,
+      role: target.role === "admin" ? "admin" : "member",
+      memberCode: profile?.memberCode ?? null,
+      accountStatus: profile?.accountStatus ?? status,
+      initials: getInitials(target.name),
+      createdAt: target.createdAt.toISOString(),
+      updatedAt: target.updatedAt.toISOString(),
+    };
+
+    return NextResponse.json(account);
+  } catch (err) {
+    return errorResponse(err);
+  }
+}
