@@ -1,78 +1,43 @@
-# FlexMeet — FlexBox Attendance
+# FlexMeet — Absensi Internal FlexBox
 
-Aplikasi web absensi internal tim **FlexBox**. Menyediakan dua pengalaman berbasis peran:
+Aplikasi web absensi pertemuan internal tim **FlexBox**. Satu aplikasi Next.js
+(App Router) dengan dua pengalaman berbasis peran:
 
-- **Member** — check-in lewat QR / token cadangan, melihat rekap kehadiran, streak, mengajukan izin, dan mengelola profil.
-- **Admin** — mengelola anggota, pertemuan sekali/bulanan, sesi absensi (QR + token), koreksi kehadiran, persetujuan izin, laporan, dan pengaturan.
+- **Member** — check-in lewat QR statis / token cadangan 8 digit, rekap kehadiran,
+  streak, pengajuan izin, dan profil.
+- **Admin** — kelola anggota, pertemuan sekali & seri berulang, sesi absensi
+  (QR + token), koreksi kehadiran, persetujuan izin, laporan, dan pengaturan.
 
-> **Status repo:** ini adalah **frontend prototype/demo yang sudah berjalan penuh dengan mock service**. Backend nyata (Next.js API routes, Better Auth, Drizzle, PostgreSQL, upload evidence) **belum ada di repo ini**. Lihat [Status & Batasan](#status--batasan).
+> **Status repo:** sudah **full-stack**. Frontend lengkap + backend nyata
+> (Next.js API routes, Better Auth, Drizzle ORM, PostgreSQL 18). Lapisan data
+> frontend bisa diganti antara **mock** (tanpa backend) dan **HTTP** (backend
+> asli di repo ini).
+
+Stack produksi menurut dokumen perencanaan: **tanpa Supabase/Firebase/Vercel**.
+PostgreSQL dikelola sendiri (VPS + Coolify), upload bukti disimpan di volume
+privat, bukan `public/`.
 
 ---
 
 ## Daftar Isi
 
-1. [Ringkasan](#ringkasan)
-2. [Status & Batasan](#status--batasan)
-3. [Fitur](#fitur)
-4. [Tech Stack](#tech-stack)
-5. [Arsitektur](#arsitektur)
-6. [Struktur Folder](#struktur-folder)
-7. [Routing & Halaman](#routing--halaman)
+1. [Fitur](#fitur)
+2. [Tech Stack](#tech-stack)
+3. [Arsitektur](#arsitektur)
+4. [Struktur Folder](#struktur-folder)
+5. [Routing & Halaman](#routing--halaman)
+6. [API Endpoint](#api-endpoint)
+7. [Model Data](#model-data)
 8. [Alur Bisnis](#alur-bisnis)
-9. [Model Data](#model-data)
-10. [Akun Demo & Data Seed](#akun-demo--data-seed)
-11. [Cara Menjalankan Proyek](#cara-menjalankan-proyek)
+9. [Keamanan](#keamanan)
+10. [Cara Menjalankan Proyek](#cara-menjalankan-proyek)
+11. [Environment Variables](#environment-variables)
 12. [Script npm](#script-npm)
 13. [Testing](#testing)
-14. [Mode Mock vs Integrasi Backend](#mode-mock-vs-integrasi-backend)
-15. [Desain & Responsivitas](#desain--responsivitas)
-16. [Troubleshooting](#troubleshooting)
-17. [Dokumentasi Perencanaan](#dokumentasi-perencanaan)
-18. [Lisensi](#lisensi)
-
----
-
-## Ringkasan
-
-FlexMeet adalah sistem manajemen kehadiran pertemuan internal. Fokus MVP:
-
-- Satu sumber kebenaran untuk akun anggota, jadwal pertemuan, kehadiran, izin, dan streak.
-- Check-in cepat memakai QR statis per sesi atau token cadangan 8 digit.
-- Izin wajib beralasan dan wajib disetujui admin.
-- Streak hanya menghitung kehadiran nyata (`present` / `late`).
-- Koreksi manual kehadiran wajib beralasan dan tercatat di audit log.
-
-Repo ini berisi implementasi UI lengkap untuk seluruh alur Member dan Admin, dengan lapisan data yang bisa diganti antara **mock** dan **HTTP**.
-
----
-
-## Status & Batasan
-
-### Sudah ada di repo
-
-- Next.js App Router + React 19 + TypeScript strict.
-- Seluruh halaman Member dan Admin (lihat [Routing](#routing--halaman)).
-- `FlexMeetService` sebagai satu kontrak layanan + dua implementasi:
-  - `MockFlexMeetService` (default, persistensi `localStorage`).
-  - `HttpFlexMeetService` (scaffold untuk backend nyata).
-- Seed data demo: 1 admin, 27 anggota, 10 pertemuan, sesi absensi, record kehadiran, izin, audit log, pengaturan.
-- Logika domain murni: streak, recurrence, format WIB, validasi Zod.
-- Unit test (Vitest) dan E2E test (Playwright), termasuk audit overflow responsif.
-- Kontrak API backend terdokumentasi di `.docs/FRONTEND_API_CONTRACTS.md`.
-
-### Belum ada di repo
-
-| Bagian | Keterangan |
-|---|---|
-| API routes (`src/app/api/**`) | Belum dibuat. Endpoint hanya kontrak di dokumen. |
-| Database & migrasi | Tidak ada Drizzle schema/migration. Rancangan ada di `.FlexMeet_planning/DATABASE_DESIGN.md`. |
-| Autentikasi nyata | Tidak ada Better Auth. Mock tidak memverifikasi password. |
-| Upload evidence | Hanya preview client-side (`evidencePreviewUrl`), belum ada penyimpanan privat. |
-| Dockerfile & deployment | Belum ada Dockerfile; panduan Coolify masih rencana. |
-| Scheduler finalisasi sesi | Belum ada job/cron. Penutupan sesi dilakukan manual dari UI. |
-| Guard otorisasi route | Halaman admin/member bisa dibuka langsung; data fallback diambil dari seed. |
-
-> **Jangan pakai mock mode untuk produksi.** Token, password, dan otorisasi di mock hanya simulasi. Semua aturan keamanan produksi ada di dokumen perencanaan.
+14. [Deployment](#deployment)
+15. [Troubleshooting](#troubleshooting)
+16. [Dokumentasi](#dokumentasi)
+17. [Lisensi](#lisensi)
 
 ---
 
@@ -80,25 +45,37 @@ Repo ini berisi implementasi UI lengkap untuk seluruh alur Member dan Admin, den
 
 ### Member
 
-- **Beranda** — sapaan, pertemuan aktif, status sesi, streak saat ini, persentase kehadiran, aksi cepat.
-- **Scan QR** — aktivasi kamera (`getUserMedia`), tombol simulasi scan, tampilan error khusus: kamera ditolak, sudah check-in, sesi ditutup, akses terbatas.
-- **Input Token** — input 8 digit, validasi inline, state token kedaluwarsa, redirect ke halaman sukses.
-- **Rekap Absensi** — riwayat pertemuan, status, waktu, dan metode check-in.
+- **Beranda** — sapaan, pertemuan aktif, status sesi, streak saat ini, persentase
+  kehadiran, aksi cepat.
+- **Scan QR** — aktivasi kamera (`getUserMedia`), tombol simulasi scan, state
+  error khusus: kamera ditolak, sudah check-in, sesi ditutup, akses terbatas.
+- **Input Token** — input token cadangan, validasi inline, state token
+  kedaluwarsa, redirect ke halaman sukses.
+- **Rekap Absensi** — riwayat pertemuan, status, waktu, metode check-in.
 - **Streak** — current streak, longest streak, dan riwayat pertemuan terakhir.
-- **Izin & Riwayat** — daftar pengajuan, detail, form pengajuan baru (alasan wajib, deskripsi opsional, bukti foto opsional), pembatalan.
+- **Izin & Riwayat** — daftar pengajuan, detail, form pengajuan baru (alasan
+  wajib, deskripsi opsional, bukti foto opsional), pembatalan.
 - **Profil** — edit nama/email, ubah kata sandi, logout.
-- **Check-in sukses** — status, waktu, metode, dan streak baru.
+- **Check-in sukses** — status, waktu, metode, streak baru.
 
 ### Admin
 
-- **Dashboard** — KPI anggota, kehadiran hari ini, pertemuan mendatang, izin menunggu.
-- **Pertemuan** — daftar pertemuan, buat pertemuan sekali, buat seri berulang dengan pratinjau occurrence, kelola peserta.
-- **Kontrol Absensi** — buka/tutup sesi, QR asli yang bisa dipindai, regenerate QR, generate/sembunyikan token cadangan, statistik check-in, modal konfirmasi tutup sesi + hasil akhir.
-- **Anggota** — daftar/filter anggota, buat akun (status `invited`), detail anggota, tangguhkan/aktifkan kembali.
-- **Rekap Kehadiran** — tabel record per pertemuan, koreksi status dengan alasan wajib, log audit koreksi.
-- **Pengajuan Izin** — antrean izin, detail alasan + bukti, setujui/tolak dengan catatan.
+- **Dashboard** — KPI anggota, kehadiran hari ini, pertemuan mendatang, izin
+  menunggu.
+- **Pertemuan** — daftar pertemuan, buat pertemuan sekali, buat seri berulang
+  dengan pratinjau occurrence, kelola peserta.
+- **Kontrol Absensi** — buka/tutup sesi, QR asli yang bisa dipindai, regenerate
+  QR, generate/sembunyikan token cadangan, statistik check-in, modal konfirmasi
+  tutup sesi + hasil akhir.
+- **Anggota** — daftar/filter anggota, buat akun (status `invited`), detail
+  anggota, tangguhkan/aktifkan kembali.
+- **Rekap Kehadiran** — tabel record per pertemuan, koreksi status dengan alasan
+  wajib, log audit koreksi.
+- **Pengajuan Izin** — antrean izin, detail alasan + bukti, setujui/tolak dengan
+  catatan.
 - **Laporan** — ringkasan kehadiran, tren per rentang, laporan per anggota.
-- **Pengaturan** — zona waktu, default jendela check-in, batas terlambat, panjang token.
+- **Pengaturan** — zona waktu, default jendela check-in, batas terlambat,
+  panjang token.
 
 ---
 
@@ -112,6 +89,9 @@ Repo ini berisi implementasi UI lengkap untuk seluruh alur Member dan Admin, den
 | Form & validasi | `react-hook-form` `^7.56.3`, `zod` `^3.24.4`, `@hookform/resolvers` |
 | Ikon | `lucide-react` `^0.511.0` |
 | QR | `qrcode` `^1.5.4` (SVG, warna navy) |
+| Auth | Better Auth `^1.7.30` (email+password, Admin plugin) |
+| ORM | Drizzle ORM `^0.45.4` + `drizzle-kit` `^0.31.11` |
+| Database | PostgreSQL 18 (`postgres` driver `^4.3.0`) |
 | Unit test | Vitest `^3.1.3` |
 | E2E test | Playwright `^1.52.0` |
 | Lint | ESLint 9 + `eslint-config-next` |
@@ -122,26 +102,41 @@ Repo ini berisi implementasi UI lengkap untuk seluruh alur Member dan Admin, den
 
 ```mermaid
 flowchart TD
-    P[app/**/page.tsx] --> C[FlexMeetContext]
+    P["app/**/page.tsx (UI)"] --> C[FlexMeetContext]
     C --> F[flexMeetService facade]
-    F -->|NEXT_PUBLIC_USE_MOCK_API != false| M[MockFlexMeetService]
-    F -->|NEXT_PUBLIC_USE_MOCK_API = false| H[HttpFlexMeetService]
+    F -->|NEXT_PUBLIC_USE_MOCK_API != "false"| M[MockFlexMeetService]
+    F -->|NEXT_PUBLIC_USE_MOCK_API = "false"| H[HttpFlexMeetService]
     M --> L[(localStorage)]
-    H --> A[/api/* backend/]
-    C --> D[lib: streak, recurrence, format, validation]
-    M --> D
-    P --> U[components/ui + layout]
+    H --> R["/api/* Next.js routes"]
+    R --> SV["server/* service layer"]
+    SV --> DB[("PostgreSQL 18")]
+    R --> BA[Better Auth]
+    SV --> EV[("UPLOAD_DIR evidence")]
 ```
 
-- **Satu kontrak layanan** di `src/lib/api/contracts.ts` (`FlexMeetService` + semua DTO). UI tidak tahu apakah data berasal dari mock atau HTTP.
-- **Facade** di `src/lib/api/service.ts` memilih implementasi saat module dimuat.
-- **Mock** menyimpan seluruh snapshot state ke `localStorage` dan memakai seed saat pertama kali dibuka.
-- **Context** (`src/context/FlexMeetContext.tsx`) memegang snapshot, sesi aktif, toast, dan membungkus semua aksi layanan dengan `refresh()`.
-- **Logika domain** tidak bergantung pada React:
-  - `src/lib/streak.ts` — perhitungan streak.
-  - `src/lib/recurrence.ts` — pembuatan occurrence mingguan/bulanan.
-  - `src/lib/format.ts` — format tanggal/waktu WIB deterministik.
-  - `src/lib/validation.ts` — schema Zod.
+- **Satu kontrak layanan** di `src/lib/api/contracts.ts` (`FlexMeetService` + semua
+  DTO). UI tidak tahu apakah data berasal dari mock atau HTTP.
+- **Facade** di `src/lib/api/service.ts` memilih implementasi saat module dimuat:
+  `useMock = NEXT_PUBLIC_USE_MOCK_API !== "false"` — hanya string `"false"` yang
+  mengaktifkan HTTP.
+- **Mock** menyimpan snapshot state ke `localStorage` (key
+  `flexmeet_frontend_mock_state_v1`) dan memakai seed saat pertama dibuka.
+- **Context** (`src/context/FlexMeetContext.tsx`) memegang snapshot, sesi aktif,
+  toast, dan membungkus aksi layanan dengan `refresh()`.
+- **Backend nyata**:
+  - `src/app/api/**` — route handler Next.js (Zod → service → Drizzle).
+  - `src/server/**` — service layer (auth, sessions, check-in, streak, evidence,
+    audit, serialize, rate-limit).
+  - `src/lib/db/**` — koneksi Drizzle + schema + migrasi.
+  - `src/lib/auth.ts` — instans Better Auth.
+- **Logika domain murni** (tidak bergantung React, dipakai frontend & backend):
+  `src/lib/streak.ts`, `src/lib/recurrence.ts`, `src/lib/format.ts`,
+  `src/lib/validation.ts`.
+
+Aturan otorisasi: setiap mutasi me-resolve aktor dari cookie sesi di server
+(`getActor` / `requireAdmin`). Klien tidak pernah dipercaya untuk role/scope.
+Tidak ada `middleware.ts`; proteksi halaman bersifat client-side redirect,
+proteksi data bersifat server-side.
 
 ---
 
@@ -149,40 +144,53 @@ flowchart TD
 
 ```text
 flexmeet/
-├── public/images/                  # Logo FlexBox (wordmark + mark)
+├── public/images/                     # Logo FlexBox (wordmark + mark)
+├── scripts/
+│   ├── setup-postgres.ps1             # Provisioning role + DB lokal (Windows)
+│   └── seed.ts                        # Seed admin + member + settings (idempoten)
 ├── src/
 │   ├── app/
-│   │   ├── layout.tsx              # Root layout + FlexMeetProvider + font Inter
-│   │   ├── page.tsx                # Redirect berbasis sesi & role
-│   │   ├── globals.css             # Tailwind + design token FlexBox
-│   │   ├── (auth)/                 # login, activate
-│   │   ├── (member)/               # dashboard, scan, token, attendance, streak,
-│   │   │                           # permissions, profile, checkin/success
-│   │   └── (admin)/admin/          # dashboard, meetings, attendance, members,
-│   │                               # records, permissions, reports, settings
+│   │   ├── layout.tsx                 # Root layout + FlexMeetProvider + font Inter
+│   │   ├── page.tsx                   # Redirect berbasis sesi & role
+│   │   ├── globals.css                # Tailwind + design token FlexBox
+│   │   ├── (auth)/                    # login, activate
+│   │   ├── (member)/                  # dashboard, scan, token, attendance, streak,
+│   │   │                              # permissions, profile, checkin/success
+│   │   ├── (admin)/admin/             # dashboard, meetings, attendance, members,
+│   │   │                              # records, permissions, reports, settings
+│   │   └── api/                       # Route handler backend (lihat tabel API)
 │   ├── components/
-│   │   ├── layout/                 # AdminShell, MemberShell
-│   │   └── ui/                     # Button, Card, Modal, QrCodeBox, StatusBadge, dll.
-│   ├── context/FlexMeetContext.tsx # State global + aksi + toast
+│   │   ├── layout/                    # AdminShell, MemberShell
+│   │   └── ui/                        # Button, Card, Modal, QrCodeBox, StatusBadge, dll.
+│   ├── context/FlexMeetContext.tsx    # State global + aksi + toast
 │   ├── lib/
-│   │   ├── api/                    # contracts, service facade, HTTP client
-│   │   ├── format.ts               # Formatter tanggal/waktu/label (WIB)
-│   │   ├── recurrence.ts           # Generator jadwal berulang
-│   │   ├── streak.ts               # Kalkulasi streak
-│   │   ├── types.ts                # Tipe domain
-│   │   └── validation.ts           # Schema Zod
-│   └── mocks/
-│       ├── mockService.ts          # Implementasi mock + localStorage
-│       └── seed.ts                 # Data demo lengkap
+│   │   ├── api/                       # contracts, service facade, HTTP client
+│   │   ├── db/                        # index (koneksi), schema/, migrations/
+│   │   ├── auth.ts                    # Better Auth server instance
+│   │   ├── format.ts                  # Formatter tanggal/waktu/label (WIB)
+│   │   ├── recurrence.ts              # Generator jadwal berulang
+│   │   ├── streak.ts                  # Kalkulasi streak
+│   │   ├── types.ts                   # Tipe domain
+│   │   └── validation.ts              # Schema Zod
+│   ├── mocks/
+│   │   ├── mockService.ts             # Implementasi mock + localStorage
+│   │   └── seed.ts                    # Data demo lengkap (mode mock)
+│   └── server/                        # Service layer backend (server-only)
+│       ├── audit.ts crypto.ts errors.ts evidence.ts http.ts meetings.ts
+│       ├── rate-limit.ts serialize.ts sessions.ts snapshot.ts streak.ts time.ts
 ├── tests/
-│   ├── unit/                       # streak, recurrence, validation
-│   └── e2e/flexmeet.spec.ts        # Journey Member, Admin, responsive audit
-├── .docs/                          # Dokumentasi integrasi frontend-backend
-├── .FlexMeet_planning/             # PRD, arsitektur, DB, user flow, deployment
-├── .env.example
-├── next.config.ts                  # images.unoptimized = true
-├── playwright.config.ts
-├── vitest.config.ts
+│   ├── unit/                          # streak, recurrence, crypto, serialize, validation
+│   ├── integration/db.test.ts         # uji akses DB (butuh DATABASE_URL)
+│   ├── stubs/server-only.ts           # stub untuk Vitest
+│   └── e2e/flexmeet.spec.ts           # Journey Member, Admin, audit responsive
+├── .docs/                             # Dokumentasi operasional & integrasi
+├── .FlexMeet_planning/                # PRD, arsitektur, DB, user flow, deployment
+├── Dockerfile                         # Image produksi (node:22-alpine)
+├── drizzle.config.ts                  # Konfigurasi Drizzle Kit
+├── .env.example                       # Template environment
+├── next.config.ts                     # images.unoptimized = true
+├── playwright.config.ts               # E2E (memaksa mock mode untuk dev server)
+├── vitest.config.ts                   # Unit + integration
 └── package.json
 ```
 
@@ -204,7 +212,7 @@ flexmeet/
 |---|---|
 | `/dashboard` | Beranda member |
 | `/scan` | Scan QR kamera / simulasi |
-| `/token` | Input token 8 digit |
+| `/token` | Input token cadangan |
 | `/checkin/success` | Hasil check-in |
 | `/attendance` | Rekap kehadiran |
 | `/streak` | Streak & riwayat |
@@ -239,62 +247,159 @@ flexmeet/
 
 ---
 
+## API Endpoint
+
+Semua body divalidasi Zod. Error dikembalikan sebagai `{ code, message }`.
+
+### Auth & profil
+
+| Method | Endpoint | Catatan |
+|---|---|---|
+| `GET` | `/api/bootstrap` | Snapshot sesi + data sesuai role (member hanya data miliknya) |
+| `POST` | `/api/bootstrap` | No-op reset demo (admin only, tidak menghapus data) |
+| `POST` | `/api/auth/sign-in/email` | `{ email, password }` → `AuthSession`; tolak `suspended`/`invited` |
+| `POST` | `/api/auth/activate` | `{ email, password, token? }` → aktivasi satu kali + sesi |
+| `POST` | `/api/auth/sign-out` | Revoke sesi & hapus cookie |
+| `PATCH` | `/api/member/profile` | `{ name, email }` → update profil sendiri |
+| `POST` | `/api/auth/change-password` | `{ currentPassword, newPassword }` |
+| `POST` | `/api/auth/demo/admin` | Login demo admin (butuh `ALLOW_DEMO_LOGIN=true`, non-produksi) |
+| `POST` | `/api/auth/demo/member` | Login demo member (idem) |
+| `*` | `/api/auth/[...all]` | Handler native Better Auth |
+| `GET` | `/api/health` | Liveness/readiness DB (`{ status, database }`) |
+
+### Member: check-in & izin
+
+| Method | Endpoint | Catatan |
+|---|---|---|
+| `POST` | `/api/attendance/check-in/qr` | `{ qrCredential, meetingId? }` → `CheckinResult` |
+| `POST` | `/api/attendance/check-in/token` | `{ token, meetingId? }` → `CheckinResult` |
+| `POST` | `/api/permissions` | `{ meetingId, reason, description?, evidencePreviewUrl? }` (bukti base64 data URL) |
+| `POST` | `/api/permissions/[id]/withdraw` | Batalkan pengajuan `pending` milik sendiri |
+| `GET` | `/api/evidence/[id]` | Stream bukti (hanya pemilik atau admin) |
+
+### Admin
+
+| Method | Endpoint | Catatan |
+|---|---|---|
+| `POST` | `/api/admin/members` | Buat user + profil + token aktivasi (7 hari, sekali pakai) |
+| `PATCH` | `/api/admin/members/[id]` | Update nama/email/kode anggota |
+| `PATCH` | `/api/admin/members/[id]/status` | `{ status: "active" \| "suspended" }`, hapus sesi saat suspend |
+| `POST` | `/api/admin/meetings` | Pertemuan sekali + peserta + sesi `not_open` |
+| `POST` | `/api/admin/meeting-series` | Seri + occurrence (maks 8 per pembuatan) + roster |
+| `PUT` | `/api/admin/meetings/[id]/participants` | `{ participantIds }` |
+| `*` | `/api/admin/meetings/[id]/session/[...action]` | `open`, `close`, `qr/regenerate`, `token`, `token/visibility` |
+| `POST` | `/api/admin/attendance/[id]/correct` | `{ status, reason }` → audit + recompute streak |
+| `POST` | `/api/admin/permissions/[id]/review` | `{ decision, reviewNote? }` → update izin + outcome + streak |
+| `PUT` | `/api/admin/settings` | `{ timezone, checkinLeadMinutes, checkinCloseMinutes, lateAfterMinutes, backupTokenLength }` |
+
+### Error code check-in yang dipetakan UI
+
+`SESSION_CLOSED`, `SESSION_NOT_OPEN`, `ALREADY_CHECKED_IN`, `NOT_PARTICIPANT`,
+`TOKEN_EXPIRED`, `TOKEN_INVALID`, `SUSPENDED`, `RATE_LIMITED`,
+`ACCOUNT_NOT_ACTIVE`.
+
+---
+
+## Model Data
+
+### Tabel domain (`src/lib/db/schema/app.ts`)
+
+| Tabel | Ringkasan |
+|---|---|
+| `member_profiles` | Profil member: `member_code`, `account_status` (`invited`/`active`/`suspended`), `avatar_path` |
+| `account_activation_tokens` | Token aktivasi sekali pakai (hash HMAC, 7 hari) |
+| `meeting_series` | Template seri: recurrence rule, default time, durasi, default jendela check-in |
+| `meetings` | Occurrence: `starts_at`, `ends_at`, `checkin_opens_at`, `checkin_closes_at`, `late_after`, status |
+| `meeting_participants` | Roster per pertemuan (unik per meeting+user) |
+| `attendance_sessions` | Satu sesi per pertemuan: status (`not_open`/`open`/`closed`), `backup_token_visible` |
+| `attendance_codes` | QR & backup token: `secret_hash` (HMAC) + `secret_ciphertext` (AES-GCM), expiry, revoke |
+| `attendance_code_attempts` | Audit percobaan check-in (sukses/gagal) |
+| `attendance_records` | Satu record per meeting+user: status, metode, waktu, admin note |
+| `leave_requests` | Izin: alasan, deskripsi, bukti, status workflow, reviewer |
+| `member_streaks` | Snapshot streak per member |
+| `audit_logs` | Jejak audit aksi admin |
+| `system_settings` | Zona waktu, default jendela check-in, batas terlambat, panjang token |
+
+### Tabel auth (`src/lib/db/schema/auth.ts`) — Better Auth
+
+`user`, `session`, `account`, `verification` (skema Admin plugin).
+
+### Tipe domain (`src/lib/types.ts`)
+
+`UserAccount`, `MeetingSeries`, `Meeting`, `AttendanceSession`,
+`AttendanceRecord`, `LeaveRequest`, `MemberStreak`, `AuditLog`,
+`SystemSettings`, `AuthSession`, `CheckinResult`. Snapshot lengkap:
+`FlexMeetStateSnapshot` (`src/lib/api/contracts.ts`).
+
+Catatan:
+
+- Status **izin** (`pending`/`approved`/`rejected`/`withdrawn`) terpisah dari
+  status **kehadiran** (`present`/`late`/`pending_review`/`excused`/`absent`).
+- `MemberStreak` **tidak** ada di snapshot HTTP; selalu dihitung dari meetings +
+  records (dan dipersist di tabel `member_streaks` server-side).
+- Semua timestamp `timestamptz` (UTC); zona aplikasi `Asia/Jakarta (WIB)`.
+
+---
+
 ## Alur Bisnis
 
 ### 1. Autentikasi & aktivasi
 
-- Admin membuat akun anggota → status `invited`.
+- Admin membuat akun anggota → status `invited`, token aktivasi diterbitkan.
+  Endpoint mengembalikan `activationUrl` + `activationToken` (belum ada SMTP).
 - Anggota membuka tautan aktivasi, membuat password → status `active`.
 - Login menolak akun `suspended` dan `invited`.
-- Logout menghapus sesi.
-
-> Di mock: password **tidak diverifikasi**. Email yang tidak dikenal akan jatuh ke akun admin jika mengandung `admin` atau `raka@flexbox.id`, selain itu ke `usr-nara`.
+- Suspend menghapus seluruh sesi aktif member.
+- Public self-registration **dinonaktifkan** (`disableSignUp = true`).
 
 ### 2. Pertemuan
 
 - Pertemuan sekali disimpan sebagai satu `Meeting`.
-- Seri berulang menghasilkan occurrence individual (default maksimum **8 occurrence** per pembuatan).
-- Setiap occurrence punya peserta, sesi absensi, QR, dan token sendiri.
-- Recurrence mendukung `weekly` dan `monthly`; tanggal akhir bulan di-clamp dengan aman (31 Jan → 28/29 Feb).
+- Seri berulang menghasilkan occurrence individual (default maksimum **8** per
+  pembuatan) dengan roster & sesi masing-masing.
+- Recurrence `weekly`/`monthly`; tanggal akhir bulan di-clamp (31 Jan → 28/29 Feb).
 
 ### 3. Sesi absensi
 
-1. Admin membuka sesi → status sesi `open`, pertemuan `ongoing`.
-2. QR statis dibuat; token cadangan 8 digit tersedia.
-3. Admin dapat regenerate QR atau menampilkan/menyembunyikan token.
-4. Admin menutup sesi → QR & token dicabut, pertemuan `completed`, status akhir peserta ditetapkan:
+1. Admin membuka sesi → sesi `open`, pertemuan `ongoing`, jendela check-in diatur.
+2. QR statis dibuat + backup token 8 digit diterbitkan (keduanya disimpan sebagai
+   hash + ciphertext).
+3. Admin dapat regenerate QR, generate/toggle token, atau memperbarui jendela.
+4. Admin menutup sesi → QR & token dicabut, pertemuan `completed`, status akhir
+   peserta ditetapkan otomatis:
    - sudah check-in → tetap `present` / `late`
    - izin `approved` → `excused`
    - izin `pending` → `pending_review`
    - tanpa check-in/izin → `absent`
+5. Streak member yang terdampak dihitung ulang.
 
 ### 4. Check-in QR / token
 
-Validasi mock:
+Validasi server (berurutan):
 
-1. Akun tidak `suspended`.
-2. Sesi ada dan `open`.
-3. Pertemuan ada.
-4. User ada di `participantIds`.
-5. Token cocok (untuk metode token).
-6. Belum ada record `present`/`late` untuk pertemuan itu.
-7. Izin `pending` milik user otomatis di-`withdrawn` jika check-in berhasil.
-8. QR → `present`; token → `late` (simulasi demo).
-9. Streak dihitung ulang dan dikembalikan.
-
-Kode error yang dipetakan ke UI: `SESSION_CLOSED`, `ALREADY_CHECKED_IN`, `NOT_PARTICIPANT`, `SUSPENDED`, `TOKEN_EXPIRED`, `TOKEN_INVALID`.
+1. Rate limit per member (10 percobaan/menit).
+2. Credential cocok dengan kode aktif, belum dicabut, belum kedaluwarsa.
+3. Sesi ada dan status `open`.
+4. `meetingId` (jika dikirim) cocok dengan sesi.
+5. Waktu server dalam jendela check-in.
+6. User ada di `meeting_participants`.
+7. Belum ada record `present`/`late` untuk pertemuan itu.
+8. Server menentukan `present` vs `late` berdasarkan `late_after`.
+9. Izin `pending` milik user otomatis di-`withdrawn` bila check-in berhasil.
+10. Streak dihitung ulang dan dikembalikan (`newStreak`).
 
 ### 5. Izin
 
-- Alasan wajib (minimal 4 karakter), deskripsi maksimal 500 karakter.
-- Tidak boleh mengajukan izin jika sudah check-in pada pertemuan tersebut.
+- Alasan wajib (min 4 karakter), deskripsi maks 500 karakter, bukti opsional
+  (JPEG/PNG/WebP, maks 5 MB).
+- Tidak boleh mengajukan izin bila sudah check-in pada pertemuan tersebut.
 - Admin menyetujui → record kehadiran menjadi `excused`.
-- Admin menolak setelah sesi ditutup → record menjadi `absent` jika ada.
+- Admin menolak setelah sesi ditutup → record menjadi `absent` (bila ada).
 - Keputusan menyimpan reviewer, waktu, catatan, dan audit log.
 
 ### 6. Streak
 
-Definisi: jumlah **pertemuan yang dihitung** dan benar-benar dihadiri secara berurutan.
+Definisi: jumlah **pertemuan terhitung** yang dihadiri berurutan.
 
 | Status kehadiran | Hitung streak? | Efek |
 |---|---|---|
@@ -304,85 +409,39 @@ Definisi: jumlah **pertemuan yang dihitung** dan benar-benar dihadiri secara ber
 | `pending_review` | Tidak | Reset ke 0 |
 | `absent` | Tidak | Reset ke 0 |
 
-Aturan tambahan:
-
-- Pertemuan `cancelled` diabaikan.
-- Pertemuan `countsForStreak = false` diabaikan.
-- Hanya pertemuan yang user-nya ada di `participantIds` yang dihitung.
-- Pertemuan tanpa record final diabaikan (belum terjadi/belum final).
-- Check-in sukses langsung menaikkan streak.
+Aturan tambahan: pertemuan `cancelled` diabaikan, `countsForStreak = false`
+diabaikan, hanya pertemuan dengan user di `participantIds` yang dihitung,
+pertemuan tanpa record final diabaikan.
 
 ### 7. Koreksi & audit
 
-- Koreksi status wajib menyertakan alasan (minimal 5 karakter).
-- Setiap koreksi membuat entri `AuditLog` (`attendance.corrected`) berisi status lama/baru, aktor, dan alasan.
-- Aksi admin lain yang diaudit: pembuatan/suspend/reactivate anggota, approve/reject izin, buka/tutup sesi, regenerate QR, generate token.
+- Koreksi status wajib menyertakan alasan (min 5 karakter, BR-18).
+- Setiap koreksi membuat entri `audit_logs` (`attendance.corrected`) berisi
+  status lama/baru, aktor, dan alasan; streak dihitung ulang.
+- Aksi lain yang diaudit: buat/suspend/reactivate anggota, approve/reject izin,
+  buka/tutup sesi, regenerate QR, generate token.
 
 ---
 
-## Model Data
+## Keamanan
 
-Tipe domain ada di `src/lib/types.ts`; snapshot layanan di `src/lib/api/contracts.ts`.
+Ringkasan (detail lengkap: `.docs/SECURITY.md`):
 
-| Entitas | Ringkasan |
-|---|---|
-| `UserAccount` | `id`, `name`, `email`, `role` (`admin`/`member`), `memberCode`, `accountStatus` (`invited`/`active`/`suspended`), `initials` |
-| `MeetingSeries` | Template seri: recurrence rule, default time, durasi, default jendela check-in, `countsForStreak`, status |
-| `Meeting` | Occurrence: `startsAt`, `endsAt`, `checkinOpensAt`, `checkinClosesAt`, `lateAfter`, `participantIds`, status |
-| `AttendanceSession` | Satu sesi per pertemuan: status (`not_open`/`open`/`closed`), QR value, expiry, backup token + visibility |
-| `AttendanceRecord` | Satu record per user per pertemuan: status, metode, waktu, admin note |
-| `LeaveRequest` | Izin: alasan, deskripsi, bukti, status workflow (`pending`/`approved`/`rejected`/`withdrawn`), reviewer |
-| `MemberStreak` | `currentStreak`, `longestStreak`, 4 pertemuan terakhir (dihitung, bukan disimpan di state) |
-| `AuditLog` | Aktor, aksi, entitas, status lama/baru, alasan, waktu |
-| `SystemSettings` | Zona waktu, default jendela check-in, batas terlambat, panjang token |
-| `FlexMeetStateSnapshot` | Seluruh state: session, users, series, meetings, sessions, records, leave requests, audit logs, settings |
-
-Catatan penting:
-
-- Status **izin** (`pending` dll.) terpisah dari status **kehadiran** (`excused` dll.).
-- `MemberStreak` **tidak** ada di snapshot; selalu dihitung dari meetings + records.
-- `resetDemoData()` tersedia di service, tetapi belum diekspos ke UI.
-
----
-
-## Akun Demo & Data Seed
-
-Semua data berasal dari `src/mocks/seed.ts`.
-
-| Akun | Email | Status | Peran |
-|---|---|---|---|
-| Raka Wijaya | `raka@flexbox.id` | active | Admin |
-| Nara Putri | `nara@example.com` | active | Member (persona utama) |
-| Bayu Pratama | `bayu@example.com` | active | Member |
-| Ayu Lestari | `ayu@example.com` | active | Member |
-| Dimas Prakoso | `dimas@example.com` | invited | Member |
-| Intan Sari | `intan@example.com` | suspended | Member |
-| Wulan Maharani | `wulan@example.com` | invited | Member |
-| 21 anggota lain | `*@example.com` | active | Member |
-
-Catatan login mock:
-
-- **Password apa pun diterima** selama lolos validasi form (minimal 6 karakter).
-- Tombol **“Lihat demo admin”** langsung masuk sebagai Raka Wijaya.
-- Akun `invited` dan `suspended` tetap ditolak dengan pesan yang sesuai.
-
-Data penting untuk demo:
-
-- Pertemuan aktif: `mtg-dec05` — **Sync Tim Mingguan**, 5 Des 2026, sesi `open`.
-- QR seed: `FLEXBOX-QR-SYNC-DEC05-A9F3K2`.
-- Token cadangan seed: **`48271904`**.
-- Token untuk menguji state kedaluwarsa: **`60271904`**.
-- Nara belum check-in pada `mtg-dec05`, jadi alur QR/token bisa dicoba langsung.
-- Setelah check-in, streak Nara menjadi **5**.
-- Pertemuan berikutnya: `mtg-dec12`, `mtg-dec19`.
-- Riwayat: 14, 18, 21, 25, 28, 30 Nov dan 2 Des 2026.
-
-Reset data demo:
-
-```js
-// DevTools Console, lalu reload
-localStorage.removeItem("flexmeet_frontend_mock_state_v1");
-```
+- **Auth**: Better Auth email+password, sesi cookie DB-backed (`httpOnly`,
+  `sameSite=lax`, `secure` di produksi). Password di-hash scrypt.
+- **Otorisasi**: aktor selalu di-resolve server-side; route admin digrup di
+  `/api/admin/*` dan dijaga `requireAdmin`. Member hanya akses datanya sendiri.
+- **QR & token**: high-entropy, tidak pernah disimpan plaintext. HMAC-SHA256
+  untuk verifikasi + AES-256-GCM untuk re-display admin, keduanya dari
+  `BETTER_AUTH_SECRET`. Member selalu menerima `null`.
+- **Validasi**: semua body via Zod; semua akses DB via Drizzle (parameterized).
+- **Rate limit**: limiter in-memory fixed-window pada sign-in, activation,
+  change-password, check-in (single-instance; lihat catatan `ponytail`).
+- **Evidence**: disimpan di luar `public/` (`UPLOAD_DIR`), nama UUID acak,
+  dicek MIME + magic bytes + batas 5 MB, disajikan lewat route terautentikasi.
+- **Database**: role runtime `flexmeet_app` DML-only; role migrasi
+  `flexmeet_migrator` pemilik skema. Autentikasi `scram-sha-256` lokalhost.
+- **Transport**: hanya origin terpercaya (`TRUSTED_ORIGINS`) yang diizinkan.
 
 ---
 
@@ -390,54 +449,130 @@ localStorage.removeItem("flexmeet_frontend_mock_state_v1");
 
 ### Prasyarat
 
-- **Node.js 20 LTS** atau lebih baru (Next.js 15 minimal Node 18.18; Node 20 LTS disarankan).
-- npm (sudah termasuk Node.js).
-- Koneksi internet saat `npm install` dan saat build/dev pertama (font Inter diambil via `next/font/google`).
-- Opsional: browser Chromium untuk E2E via Playwright.
+- **Node.js 20 LTS** atau lebih baru (Dockerfile pakai Node 22).
+- npm.
+- Koneksi internet saat `npm install` (font Inter via `next/font/google`).
+- Untuk mode backend: **PostgreSQL 18** lokal (atau via Docker).
+- Opsional: Chromium untuk E2E (`npx playwright install chromium`).
 
-### Langkah (Windows PowerShell)
+### Pilihan A — Mode Mock (paling cepat, tanpa database)
+
+Cocok untuk melihat UI tanpa backend. Hanya butuh Node.
 
 ```powershell
-# 1. Masuk ke folder proyek
 cd "D:\Kiandra Gagah\Projek Gabut\flexmeet"
-
-# 2. Install dependency
 npm install
-
-# 3. Buat file environment lokal
-Copy-Item .env.example .env.local
-
-# 4. Jalankan development server
+# Set mock mode (default benar, tetapi .env.local bisa berbeda)
+Set-Content .env.local "NEXT_PUBLIC_USE_MOCK_API=true`nNEXT_PUBLIC_API_BASE_URL=/api`nNEXT_PUBLIC_DEFAULT_TIMEZONE=Asia/Jakarta"
 npm run dev
 ```
 
-Buka **http://localhost:3000**.
+Buka **http://localhost:3000**. Tombol **“Lihat demo admin”** dan login member
+(mis. `nara@example.com` + password bebas) bekerja tanpa database. Lihat
+[Akun & data demo mock](#akun--data-demo-mode-mock).
 
-### Langkah (bash / macOS / Linux / Git Bash)
+### Pilihan B — Full Backend (Better Auth + PostgreSQL)
 
-```bash
-cd flexmeet
-npm install
-cp .env.example .env.local
-npm run dev
-```
+1. **Siapkan PostgreSQL lokal** (PowerShell **Administrator**, sekali). Script
+   membuat role least-privilege, database, dan konfigurasi `pg_hba`:
 
-### Login pertama
+   ```powershell
+   $env:PGPASSWORD = '<postgres superuser password>'
+   .\scripts\setup-postgres.ps1 -AppPassword '<app-pw>' -MigratorPassword '<migrator-pw>'
+   Remove-Item Env:\PGPASSWORD
+   ```
 
-1. Buka `http://localhost:3000` → otomatis diarahkan ke `/login`.
-2. Pilih salah satu:
-   - Klik **“Lihat demo admin”** untuk masuk sebagai admin, atau
-   - Isi email `nara@example.com` + password bebas (minimal 6 karakter), lalu **Masuk**.
-3. Alternatif: buka langsung `/login`, lalu `/activate?email=dimas@example.com` untuk mencoba aktivasi akun `invited`.
+   Detail & matriks privilege: `.docs/POSTGRESQL_LOCAL_SETUP.md`.
 
-### Build produksi
+2. **Isi `.env.local`** (salin dari `.env.example`). Yang wajib:
 
-```bash
+   ```dotenv
+   NEXT_PUBLIC_USE_MOCK_API=false
+   NEXT_PUBLIC_API_BASE_URL=/api
+   NEXT_PUBLIC_DEFAULT_TIMEZONE=Asia/Jakarta
+   BETTER_AUTH_SECRET=<32+ byte random string>
+   BETTER_AUTH_URL=http://localhost:3000
+   APP_URL=http://localhost:3000
+   DATABASE_URL=postgres://flexmeet_app:<pw>@127.0.0.1:5432/flexmeet_db
+   MIGRATION_DATABASE_URL=postgres://flexmeet_migrator:<pw>@127.0.0.1:5432/flexmeet_db
+   UPLOAD_DIR=.data/evidence
+   ```
+
+   Generate secret:
+
+   ```powershell
+   node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+   ```
+
+   > `.env.local` sudah ada di working tree ini dan **gitignored**. Jangan commit.
+   > Jika nilainya bocor, rotasi `BETTER_AUTH_SECRET` dan kedua password role.
+
+3. **Migrasi + seed**:
+
+   ```powershell
+   npm run db:migrate   # menerapkan src/lib/db/migrations (pakai MIGRATION_DATABASE_URL)
+   npm run db:seed      # membuat admin + member demo + settings
+   ```
+
+4. **Jalankan**:
+
+   ```powershell
+   npm run dev
+   ```
+
+5. **Login** dengan akun seed default:
+
+   | Role | Email | Password |
+   |---|---|---|
+   | Admin | `admin@flexbox.local` | `FlexMeetAdmin123!` |
+   | Member | `nara@flexbox.local` | `FlexMeetMember123!` |
+
+   Ganti keduanya setelah login pertama di lingkungan bersama.
+
+### Build produksi (lokal)
+
+```powershell
 npm run build
-npm start
+npm start   # default port 3000
 ```
 
-`next.config.ts` memakai `images.unoptimized = true`, jadi tidak perlu konfigurasi image loader tambahan.
+`next.config.ts` memakai `images.unoptimized = true`. Build tidak butuh database
+hidup: `getDb()` lazy dan Better Auth memakai placeholder secret saat kompilasi.
+
+### Docker
+
+```powershell
+docker build -t flexmeet .
+docker run --rm -p 3000:3000 --env-file .env.local flexmeet
+```
+
+Image menyimpan `node_modules` agar migrasi/seed bisa dijalankan sebagai task
+satu kali di container yang sama (`npm run db:migrate`).
+
+---
+
+## Environment Variables
+
+Lihat `.env.example`. Ringkasan:
+
+| Variable | Default | Fungsi |
+|---|---|---|
+| `NEXT_PUBLIC_USE_MOCK_API` | `true` | Hanya string `"false"` mengaktifkan backend nyata |
+| `NEXT_PUBLIC_API_BASE_URL` | `/api` | Prefix endpoint API |
+| `NEXT_PUBLIC_DEFAULT_TIMEZONE` | `Asia/Jakarta` | Zona tampilan default |
+| `BETTER_AUTH_SECRET` | — | **Wajib.** Signing sesi + kunci HMAC/AES QR & token |
+| `BETTER_AUTH_URL` | `http://localhost:3000` | URL Better Auth (cookie/origin) |
+| `APP_URL` | `http://localhost:3000` | URL publik (tautan aktivasi) |
+| `TRUSTED_ORIGINS` | — | Origin tambahan yang diizinkan (koma) |
+| `DATABASE_URL` | — | Role runtime (`flexmeet_app`), DML-only |
+| `MIGRATION_DATABASE_URL` | — | Role migrasi (`flexmeet_migrator`), DDL |
+| `UPLOAD_DIR` | `.data/evidence` | Penyimpanan bukti privat (di luar `public/`) |
+| `ALLOW_DEMO_LOGIN` | `false` | Endpoint `/api/auth/demo/*` (dev saja) |
+| `ALLOW_EMAIL_ONLY_ACTIVATION` | `false` | Aktivasi tanpa token (dev saja, non-produksi) |
+| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | `admin@flexbox.local` / `FlexMeetAdmin123!` | Override seed admin |
+| `SEED_MEMBER_EMAIL` / `SEED_MEMBER_PASSWORD` | `nara@flexbox.local` / `FlexMeetMember123!` | Override seed member |
+
+**Jangan** set `ALLOW_DEMO_LOGIN` atau `ALLOW_EMAIL_ONLY_ACTIVATION` di produksi.
 
 ---
 
@@ -445,135 +580,113 @@ npm start
 
 | Script | Perintah | Fungsi |
 |---|---|---|
-| `dev` | `next dev` | Development server (default port 3000) |
+| `dev` | `next dev` | Development server (port 3000) |
 | `build` | `next build` | Build produksi |
-| `start` | `next start` | Menjalankan hasil build |
+| `start` | `next start` | Jalankan hasil build |
 | `lint` | `eslint .` | Lint seluruh proyek |
 | `typecheck` | `tsc --noEmit` | Cek tipe tanpa emit |
-| `test` | `vitest run` | Unit test |
-| `test:e2e` | `playwright test` | E2E test (menjalankan dev server otomatis) |
+| `test` | `vitest run` | Unit + integration test |
+| `test:e2e` | `playwright test` | E2E (menjalankan dev server otomatis, mock mode) |
+| `db:generate` | `drizzle-kit generate` | Buat file migrasi dari schema |
+| `db:migrate` | `drizzle-kit migrate` | Terapkan migrasi |
+| `db:studio` | `drizzle-kit studio` | Drizzle Studio |
+| `db:seed` | `tsx scripts/seed.ts` | Seed admin + member + settings |
 
 ---
 
 ## Testing
 
-### Unit test (Vitest)
+### Unit & integration (Vitest)
 
-```bash
+```powershell
 npm test
 ```
 
 Cakupan:
 
-- `tests/unit/streak.test.ts` — present/late menambah streak, excused/pending/absent mereset, cancelled & `countsForStreak=false` diabaikan.
-- `tests/unit/recurrence.test.ts` — occurrence mingguan dibatasi `endDate`, bulanan clamp akhir bulan.
-- `tests/unit/validation.test.ts` — login, aktivasi, token 8 digit, alasan izin/koreksi.
+- `tests/unit/streak.test.ts` — present/late menambah streak, excused/pending/
+  absent reset, cancelled & `countsForStreak=false` diabaikan.
+- `tests/unit/recurrence.test.ts` — occurrence mingguan dibatasi `endDate`,
+  bulanan clamp akhir bulan.
+- `tests/unit/validation.test.ts` — login, aktivasi, token, alasan izin/koreksi.
+- `tests/unit/server-crypto.test.ts` — HMAC/AES round-trip.
+- `tests/unit/server-serialize.test.ts` / `server-utils.test.ts` — mapping DTO.
+- `tests/integration/db.test.ts` — uji akses DB (butuh `DATABASE_URL`; di-skip
+  bila env tidak ada).
 
-### E2E test (Playwright)
+### E2E (Playwright)
 
-Pertama kali:
-
-```bash
-npx playwright install chromium
-```
-
-Lalu:
-
-```bash
+```powershell
+npx playwright install chromium   # sekali
 npm run test:e2e
 ```
 
-Playwright otomatis:
-
-- Menjalankan `npm run dev -- --hostname 127.0.0.1 --port 3000`.
-- Memakai `baseURL` `http://127.0.0.1:3000`.
-- Mengulang server yang sudah berjalan (`reuseExistingServer: true`).
+Playwright otomatis menjalankan dev server **dengan `NEXT_PUBLIC_USE_MOCK_API=true`**
+(terlepas dari `.env.local`) agar asersi deterministik terhadap seed.
 
 Skenario:
 
-1. **Member journey** — login, validasi form, QR check-in, guard duplikat, state kamera ditolak/sesi tutup/akses terbatas, token kedaluwarsa, rekap, streak, izin, profil, ubah password.
-2. **Admin journey** — demo login, buat seri berulang + pratinjau, kelola peserta, kontrol absensi, buka sesi, buat token, regenerate QR, tutup sesi, buat anggota, suspend/reactivate, koreksi kehadiran, log audit, setujui izin, laporan, pengaturan.
-3. **Responsive audit** — cek horizontal overflow di 360/390/768/1024/1440/1920 px untuk 17 route.
-
-> Test mengandalkan seed data. Jika state `localStorage` sudah berubah, hasil bisa berbeda. Jalankan di browser/konteks baru atau reset state mock.
-
----
-
-## Mode Mock vs Integrasi Backend
-
-### Environment variables
-
-Salin `.env.example` → `.env.local`.
-
-| Variable | Default | Fungsi |
-|---|---|---|
-| `NEXT_PUBLIC_USE_MOCK_API` | `true` | `"false"` → pakai HTTP. Nilai lain/absen → mock |
-| `NEXT_PUBLIC_API_BASE_URL` | `/api` | Prefix endpoint backend |
-| `NEXT_PUBLIC_DEFAULT_TIMEZONE` | `Asia/Jakarta` | **Dokumentasi saja; belum dibaca kode** |
-
-Catatan: `useMock = process.env.NEXT_PUBLIC_USE_MOCK_API !== "false"` — jadi hanya string `"false"` yang mematikan mock.
-
-### Mock mode (default)
-
-- Implementasi: `src/mocks/mockService.ts`.
-- State dipersist di `localStorage` dengan key `flexmeet_frontend_mock_state_v1`.
-- Seed dibuat saat pertama kali dibuka.
-- Tidak ada network request.
-
-### HTTP mode
-
-Set `NEXT_PUBLIC_USE_MOCK_API=false`, lalu backend harus menyediakan endpoint yang dipanggil `HttpFlexMeetService` (`src/lib/api/service.ts`):
-
-```
-GET    /api/bootstrap
-POST   /api/auth/sign-in/email
-POST   /api/auth/demo/admin          (endpoint demo)
-POST   /api/auth/demo/member         (endpoint demo)
-POST   /api/auth/activate
-POST   /api/auth/sign-out
-PATCH  /api/member/profile
-POST   /api/auth/change-password
-POST   /api/attendance/check-in/qr
-POST   /api/attendance/check-in/token
-POST   /api/permissions
-POST   /api/permissions/:id/withdraw
-POST   /api/admin/members
-PATCH  /api/admin/members/:id
-PATCH  /api/admin/members/:id/status
-POST   /api/admin/meetings
-POST   /api/admin/meeting-series
-PUT    /api/admin/meetings/:id/participants
-POST   /api/admin/meetings/:id/session/open
-POST   /api/admin/meetings/:id/session/close
-POST   /api/admin/meetings/:id/session/qr/regenerate
-POST   /api/admin/meetings/:id/session/token
-POST   /api/admin/meetings/:id/session/token/visibility
-POST   /api/admin/attendance/:recordId/correct
-POST   /api/admin/permissions/:id/review
-PUT    /api/admin/settings
-```
-
-Kontrak detail, payload, error code, dan catatan keamanan ada di **`.docs/FRONTEND_API_CONTRACTS.md`**.
-
-Backend target menurut dokumen perencanaan:
-
-- Next.js server services + **Better Auth** (`emailAndPassword.disableSignUp = true`).
-- **Drizzle ORM** + PostgreSQL di VPS via Coolify.
-- Upload evidence ke volume privat (`UPLOAD_DIR`), bukan `public/`, disajikan lewat route terautentikasi.
-- QR/token disimpan sebagai hash, bukan plaintext.
-- Secret server-only (jangan pakai prefix `NEXT_PUBLIC_`).
+1. **Member journey** — login, validasi form, QR check-in, guard duplikat, state
+   kamera ditolak/sesi tutup/akses terbatas, token kedaluwarsa, rekap, streak,
+   izin, profil, ubah password.
+2. **Admin journey** — demo login, buat seri berulang + pratinjau, kelola peserta,
+   kontrol absensi (token/QR/tutup sesi), buka sesi, buat anggota, suspend/
+   reactivate, koreksi kehadiran, log audit, setujui izin, laporan, pengaturan.
+3. **Responsive audit** — cek horizontal overflow di 360/390/768/1024/1440/1920 px
+   untuk 17 route.
 
 ---
 
-## Desain & Responsivitas
+## Akun & Data Demo (mode mock)
 
-- Design token FlexBox di `src/app/globals.css`: navy `#183a71`, blue `#2052a0`, background `#f3f6fc`, ink `#162644`.
-- Font Inter via `next/font/google`.
-- **Member** mobile-first, container `max-w-[460px]`, bottom navigation 4 tab.
-- **Admin** sidebar desktop/tablet; di bawah `768px` menjadi drawer. Tabel dibungkus scroll horizontal.
-- Fokus keyboard terlihat (`:focus-visible`), label ARIA pada navigasi dan tombol ikon.
-- QR digambar sebagai SVG asli memakai `qrcode`, sehingga bisa dipindai.
-- Format waktu deterministik WIB (UTC+7) agar render server dan client konsisten.
+Data dari `src/mocks/seed.ts`. **Password apa pun diterima** (mock tidak
+memverifikasi); validasi form tetap minimal 6 karakter.
+
+| Akun | Email | Status | Peran |
+|---|---|---|---|
+| Raka Wijaya | `raka@flexbox.id` | active | Admin |
+| Nara Putri | `nara@example.com` | active | Member (persona utama) |
+| Dimas Prakoso | `dimas@example.com` | invited | Member |
+| Intan Sari | `intan@example.com` | suspended | Member |
+| + 23 anggota lain | `*@example.com` | mixed | Member |
+
+Data penting demo:
+
+- Pertemuan aktif: `mtg-dec05` — **Sync Tim Mingguan**, 5 Des 2026, sesi `open`.
+- QR seed: `FLEXBOX-QR-SYNC-DEC05-A9F3K2`.
+- Token cadangan seed: `48271904`. Token state kedaluwarsa: `60271904`.
+- Setelah Nara check-in, streak menjadi **5**.
+
+Reset data demo (DevTools Console, lalu reload):
+
+```js
+localStorage.removeItem("flexmeet_frontend_mock_state_v1");
+```
+
+---
+
+## Deployment
+
+Deploy produksi: satu container Next.js + PostgreSQL 18 (Coolify), tanpa
+Vercel/Supabase. Ringkas:
+
+1. **Database** — buat PostgreSQL 18 di Coolify, lalu buat role
+   `flexmeet_migrator` + `flexmeet_app` dan database `flexmeet_db` (SQL lengkap
+   di `.docs/DEPLOYMENT.md`). PostgreSQL 18: mount volume di
+   **`/var/lib/postgresql`** (bukan `/var/lib/postgresql/data`).
+2. **Aplikasi** — source repo ini, build via `Dockerfile`, port `3000`, health
+   check `/api/health`. Set env di [tabel di atas](#environment-variables).
+3. **Volume** — mount persisten di `/app/.data/evidence` (bukti izin, wajib
+   bertahan saat redeploy).
+4. **Migrasi + seed** (satu kali, terminal container):
+
+   ```bash
+   npm run db:migrate
+   npm run db:seed   # deploy pertama saja
+   ```
+
+Jangan pakai `drizzle-kit push` di produksi. Panduan penuh & troubleshooting:
+`.docs/DEPLOYMENT.md`, `.docs/BACKUP_RESTORE.md`.
 
 ---
 
@@ -582,20 +695,21 @@ Backend target menurut dokumen perencanaan:
 | Masalah | Penyebab | Solusi |
 |---|---|---|
 | `npm install` gagal | Node terlalu lama / lockfile | Pakai Node 20 LTS, hapus `node_modules`, ulangi |
-| Halaman kosong / redirect loop | `localStorage` state rusak | Hapus key `flexmeet_frontend_mock_state_v1`, reload |
-| Data demo berubah terus | State mock tersimpan di browser | Reset key di atas, atau pakai incognito |
-| Build gagal mengambil font | Tidak ada internet saat build | Sambungkan internet atau ganti font lokal |
-| `npm run test:e2e` gagal | Browser Playwright belum ada | `npx playwright install chromium` |
-| Port 3000 dipakai | Proses lain | `npm run dev -- --port 3001` dan sesuaikan `playwright.config.ts` |
-| Langsung bisa buka `/admin/*` | Belum ada route guard | Normal untuk prototype; tambahkan guard saat backend/auth siap |
-| Check-in selalu “Sudah check-in” | Record `present`/`late` sudah ada di state | Reset localStorage atau pakai akun lain |
-| Token tidak cocok | Token seed `48271904` sudah berubah | Generate ulang dari Admin → Kontrol absensi |
+| Halaman kosong / redirect loop (mock) | State `localStorage` rusak | Hapus key `flexmeet_frontend_mock_state_v1`, reload |
+| Data demo berubah terus (mock) | State mock tersimpan di browser | Reset key di atas atau pakai incognito |
+| Build gagal ambil font | Tidak ada internet saat build | Sambungkan internet atau pakai font lokal |
+| Login 401 setiap API call (backend) | Domain/origin cookie tidak cocok | Set `BETTER_AUTH_URL`/`APP_URL` + `TRUSTED_ORIGINS` ke domain asli |
+| `/api/health` → `database: "down"` | Host/port salah, DB mati, atau firewall | Cek `DATABASE_URL`, status PostgreSQL |
+| `no pg_hba.conf entry` | Rule role belum ada | Jalankan `scripts/setup-postgres.ps1` |
+| Evidence 404 setelah redeploy | Volume tidak ter-mount | Mount `/app/.data/evidence` |
+| Check-in selalu “Sudah check-in” | Record `present`/`late` sudah ada | Pakai akun lain / reset state |
+| Token tidak cocok | Token sudah di-regenerate | Generate ulang dari Admin → Kontrol absensi |
+| `npm run test:e2e` gagal | Chromium belum ada | `npx playwright install chromium` |
+| Port 3000 terpakai | Proses lain | `npm run dev -- --port 3001` (sesuaikan Playwright) |
 
 ---
 
-## Dokumentasi Perencanaan
-
-Dua folder dokumen punya peran berbeda:
+## Dokumentasi
 
 ### `.FlexMeet_planning/` — arahan produk & arsitektur
 
@@ -608,49 +722,22 @@ Dua folder dokumen punya peran berbeda:
 | `USER_FLOWS.md` | Alur Member/Admin dalam Mermaid |
 | `DEPLOYMENT_GUIDE.md` | Checklist deploy VPS + Coolify, migrasi, backup, restore |
 
-### `.docs/` — dokumentasi integrasi frontend
+### `.docs/` — dokumentasi operasional & integrasi
 
 | File | Isi |
 |---|---|
 | `FRONTEND_API_CONTRACTS.md` | Batas frontend, env, daftar endpoint, error code, keputusan UI |
-| `.Readme.md` | Catatan singkat tujuan folder |
+| `POSTGRESQL_LOCAL_SETUP.md` | Setup Postgres lokal, peran least-privilege, verifikasi |
+| `DEPLOYMENT.md` | Deploy Coolify, env, volume, migrasi |
+| `BACKUP_RESTORE.md` | Backup/restore database + bukti izin |
+| `SECURITY.md` | Kontrol keamanan & model ancaman |
 
-Dokumen perencanaan adalah **spesifikasi**, bukan kode yang sudah dieksekusi. Pin versi dependency, generate schema Better Auth, tulis migrasi Drizzle, dan uji otorisasi sebelum produksi.
-
----
-
-## Backend (Next.js + PostgreSQL)
-
-Backend asli sudah tersedia di repo ini (Better Auth + Drizzle ORM + PostgreSQL 18).
-Frontend tetap utuh; mock mode masih default. Untuk memakai backend asli set
-`NEXT_PUBLIC_USE_MOCK_API=false` dan isi variabel di `.env.local` (lihat `.env.example`).
-
-```bash
-# 1. Siapkan PostgreSQL lokal (sekali, PowerShell sebagai Administrator)
-.\scripts\setup-postgres.ps1 -AppPassword '<app-pw>' -MigratorPassword '<migrator-pw>'
-
-# 2. Terapkan migrasi + seed admin & anggota demo
-npm run db:migrate
-npm run db:seed
-
-# 3. Jalankan
-npm run dev
-```
-
-Panduan lengkap:
-
-| Dokumen | Isi |
-|---|---|
-| `.docs/POSTGRESQL_LOCAL_SETUP.md` | Setup lokal, peran least-privilege, verifikasi |
-| `.docs/DEPLOYMENT.md` | Deploy Coolify, env, volume, migrasi |
-| `.docs/BACKUP_RESTORE.md` | Backup/restore database + bukti izin |
-| `.docs/SECURITY.md` | Kontrol keamanan & model ancaman |
-
-Akun seed default: `admin@flexbox.local` / `FlexMeetAdmin123!` dan
-`nara@flexbox.local` / `FlexMeetMember123!` — ganti setelah login pertama.
+> Dokumen perencanaan adalah **spesifikasi**, bukan kode yang sudah dieksekusi.
+> Pin versi dependency, uji otorisasi, dan verifikasi restore DB + volume sebelum
+> produksi.
 
 ---
 
 ## Lisensi
 
-MIT © 2026 FlexBox. Lihat `LICENSE`.
+MIT © 2026 FlexBox. Lihat [`LICENSE`](./LICENSE).
