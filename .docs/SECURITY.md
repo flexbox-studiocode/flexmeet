@@ -75,6 +75,38 @@
   `db:migrate` / `db:seed`.
 - Local authentication is `scram-sha-256` over localhost; no `trust` rules.
 
+> Local development note: the disposable cluster in `.data/pg-local` (port 5433,
+> see `.docs/LOCAL_DEVELOPMENT_SETUP.md`) is created with `initdb --auth=trust`
+> for loopback only, because it is a throwaway, gitignored, machine-local cluster
+> that never receives real data. Never replicate that setting for a shared or
+> production database.
+
+## Secrets fail-fast
+
+- `BETTER_AUTH_SECRET` is mandatory when `NODE_ENV=production`: `src/lib/auth.ts`
+  throws at startup instead of silently falling back to a placeholder.
+- Local/dev keeps a clearly-labelled placeholder with a warning so `next dev`
+  and `next build` work without extra setup.
+
+## Local account provisioning
+
+- `npm run db:seed:local` reads the five account passwords from environment
+  variables (`FLEXMEET_SEED_<NAME>_PASSWORD`), never from CLI arguments, and
+  never prints or stores them.
+- It refuses to run with `NODE_ENV=production`, against a non-loopback host, or
+  against a database name that does not start with `flexmeet`.
+- It never truncates tables or deletes business data; it only upserts the five
+  target accounts and the default settings row.
+- Password material for local runs lives in untracked `.data/flexmeet-seed.env`
+  (see `.docs/LOCAL_TEST_ACCOUNTS.md`) and is excluded by `.gitignore`.
+
+## Demo endpoints
+
+- `POST /api/auth/demo/admin` and `/api/auth/demo/member` return `404` unless
+  `ALLOW_DEMO_LOGIN=true` **and** `NODE_ENV!==production`. They are disabled for
+  the local real-backend profile.
+
+
 ## What is intentionally out of scope (for now)
 
 - Email delivery (activation links are returned to the admin and shown in the

@@ -203,7 +203,7 @@ flexmeet/
 | Route | Fungsi |
 |---|---|
 | `/` | Redirect: belum login → `/login`, admin → `/admin/dashboard`, member → `/dashboard` |
-| `/login` | Form login + tombol demo admin |
+| `/login` | Form login (email + kata sandi, toggle tampilkan sandi) |
 | `/activate` | Aktivasi akun yang dibuat admin (`?email=&token=`) |
 
 ### Member
@@ -467,9 +467,9 @@ Set-Content .env.local "NEXT_PUBLIC_USE_MOCK_API=true`nNEXT_PUBLIC_API_BASE_URL=
 npm run dev
 ```
 
-Buka **http://localhost:3000**. Tombol **“Lihat demo admin”** dan login member
-(mis. `nara@example.com` + password bebas) bekerja tanpa database. Lihat
-[Akun & data demo mock](#akun--data-demo-mode-mock).
+Buka **http://localhost:3000**. Login memakai email akun mock (mis.
+`nara@example.com` untuk member, `raka@flexbox.id` untuk admin; mode mock tidak
+memeriksa kata sandi). Lihat [Akun & data demo mock](#akun--data-demo-mode-mock).
 
 ### Pilihan B — Full Backend (Better Auth + PostgreSQL)
 
@@ -510,9 +510,13 @@ Buka **http://localhost:3000**. Tombol **“Lihat demo admin”** dan login memb
 3. **Migrasi + seed**:
 
    ```powershell
-   npm run db:migrate   # menerapkan src/lib/db/migrations (pakai MIGRATION_DATABASE_URL)
-   npm run db:seed      # membuat admin + member demo + settings
+   npm run db:migrate      # menerapkan src/lib/db/migrations (pakai MIGRATION_DATABASE_URL)
+   npm run db:seed:local   # membuat 5 akun FlexBox lokal (password dari env, tidak dicetak)
    ```
+
+   `db:seed:local` hanya jalan untuk host loopback, database bernama `flexmeet*`,
+   dan `NODE_ENV` bukan `production`; ia tidak menghapus data. Password dibaca
+   dari `FLEXMEET_SEED_<NAMA>_PASSWORD`. Lihat `.docs/LOCAL_TEST_ACCOUNTS.md`.
 
 4. **Jalankan**:
 
@@ -520,14 +524,14 @@ Buka **http://localhost:3000**. Tombol **“Lihat demo admin”** dan login memb
    npm run dev
    ```
 
-5. **Login** dengan akun seed default:
+5. **Login** dengan salah satu akun lokal (lihat `.docs/LOCAL_TEST_ACCOUNTS.md`):
 
-   | Role | Email | Password |
-   |---|---|---|
-   | Admin | `admin@flexbox.local` | `FlexMeetAdmin123!` |
-   | Member | `nara@flexbox.local` | `FlexMeetMember123!` |
+   | Role | Email |
+   |---|---|
+   | Admin | `adit@flexboxstudio.site` |
+   | Member | `rainer@flexboxstudio.site`, `kiandra@flexboxstudio.site`, `fakhri@flexboxstudio.site`, `bima@flexboxstudio.site` |
 
-   Ganti keduanya setelah login pertama di lingkungan bersama.
+   Password tersimpan lokal di `.data/flexmeet-seed.env` (gitignored).
 
 ### Build produksi (lokal)
 
@@ -569,10 +573,10 @@ Lihat `.env.example`. Ringkasan:
 | `UPLOAD_DIR` | `.data/evidence` | Penyimpanan bukti privat (di luar `public/`) |
 | `ALLOW_DEMO_LOGIN` | `false` | Endpoint `/api/auth/demo/*` (dev saja) |
 | `ALLOW_EMAIL_ONLY_ACTIVATION` | `false` | Aktivasi tanpa token (dev saja, non-produksi) |
-| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | `admin@flexbox.local` / `FlexMeetAdmin123!` | Override seed admin |
-| `SEED_MEMBER_EMAIL` / `SEED_MEMBER_PASSWORD` | `nara@flexbox.local` / `FlexMeetMember123!` | Override seed member |
+| `FLEXMEET_SEED_<NAMA>_PASSWORD` | — | Password 5 akun lokal untuk `db:seed:local` (jangan commit; dari `.data/flexmeet-seed.env`) |
 
 **Jangan** set `ALLOW_DEMO_LOGIN` atau `ALLOW_EMAIL_ONLY_ACTIVATION` di produksi.
+`BETTER_AUTH_SECRET` wajib di produksi (`src/lib/auth.ts` gagal cepat bila kosong).
 
 ---
 
@@ -629,11 +633,23 @@ Skenario:
 1. **Member journey** — login, validasi form, QR check-in, guard duplikat, state
    kamera ditolak/sesi tutup/akses terbatas, token kedaluwarsa, rekap, streak,
    izin, profil, ubah password.
-2. **Admin journey** — demo login, buat seri berulang + pratinjau, kelola peserta,
+2. **Admin journey** — login, buat seri berulang + pratinjau, kelola peserta,
    kontrol absensi (token/QR/tutup sesi), buka sesi, buat anggota, suspend/
    reactivate, koreksi kehadiran, log audit, setujui izin, laporan, pengaturan.
 3. **Responsive audit** — cek horizontal overflow di 360/390/768/1024/1440/1920 px
    untuk 17 route.
+
+E2E **real HTTP + PostgreSQL** terpisah (bukan mock), memakai `.env.local` mode
+nyata dan kredensial dari env:
+
+```powershell
+Get-Content .data\flexmeet-seed.env | Where-Object { $_ -match '^FLEXMEET_SEED_' } | ForEach-Object { $k,$v = $_ -split '=',2; Set-Item -Path "Env:$k" -Value $v }
+$env:FLEXMEET_ADMIN_EMAIL='adit@flexboxstudio.site'; $env:FLEXMEET_ADMIN_PASSWORD=$env:FLEXMEET_SEED_ADIT_PASSWORD
+$env:FLEXMEET_MEMBER_EMAIL='rainer@flexboxstudio.site'; $env:FLEXMEET_MEMBER_PASSWORD=$env:FLEXMEET_SEED_RAINER_PASSWORD
+npm run test:e2e:http
+```
+
+Laporan QA lengkap: `.docs/QA_REPORT.md`.
 
 ---
 
