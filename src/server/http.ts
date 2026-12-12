@@ -26,6 +26,19 @@ export function json(data: unknown, status = 200): NextResponse {
   return NextResponse.json(data, { status });
 }
 
+/**
+ * Better Auth's `signInEmail({ returnHeaders: true })` returns the session
+ * cookies as *response* headers. `getSession` reads them from the request
+ * `cookie` header instead, so rebuild one from the set-cookie values.
+ */
+export function cookieHeaderFromSetCookie(headers: Headers): Headers {
+  const cookie = headers
+    .getSetCookie()
+    .map((entry) => entry.split(";")[0])
+    .join("; ");
+  return new Headers({ cookie });
+}
+
 export function errorResponse(err: unknown): NextResponse {
   if (err instanceof AppError) {
     return NextResponse.json(

@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { user } from "@/lib/db/schema";
 import { getInitials } from "@/lib/format";
+import { cookieHeaderFromSetCookie } from "@/server/http";
 import type { AuthSession } from "@/lib/types";
 
 export async function POST(): Promise<Response> {
@@ -37,7 +38,7 @@ export async function POST(): Promise<Response> {
       body: { email: admin.email, password },
       returnHeaders: true,
     });
-    const session = await auth.api.getSession({ headers });
+    const session = await auth.api.getSession({ headers: cookieHeaderFromSetCookie(headers) });
 
     const payload: AuthSession = {
       user: {

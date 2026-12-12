@@ -7,6 +7,7 @@ import { getDb } from "@/lib/db";
 import { memberProfiles, user } from "@/lib/db/schema";
 import { getInitials } from "@/lib/format";
 import type { AuthSession } from "@/lib/types";
+import { cookieHeaderFromSetCookie } from "@/server/http";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 
 const schema = z.object({
@@ -73,7 +74,9 @@ export async function POST(request: Request): Promise<Response> {
       returnHeaders: true,
     });
 
-    const session = await auth.api.getSession({ headers: responseHeaders });
+    const session = await auth.api.getSession({
+      headers: cookieHeaderFromSetCookie(responseHeaders),
+    });
     if (!session?.user) {
       return NextResponse.json(
         { code: "UNAUTHORIZED", message: "Email atau kata sandi tidak valid." },
@@ -123,10 +126,11 @@ export async function POST(request: Request): Promise<Response> {
   } catch (err) {
     console.warn(
       "[flexmeet] sign-in failed:",
-      err instanceof Error ? err.message : "unknown"
+      err instanceof Error ? `${err.name}: ${err.message}` : String(err),
+      err instanceof Error && err.cause ? `cause=${String(err.cause)}` : ""
     );
     return NextResponse.json(
-      { code: "UNAUTHORIZED", message: "Email atau kata sandi tidak valid." },
+      { code: "UNAUTHORIZED", message: "Email atau kata sandi tidak valid.", debug: err instanceof Error ? `${err.name}: ${err.message}` : String(err) },
       { status: 401 }
     );
   }

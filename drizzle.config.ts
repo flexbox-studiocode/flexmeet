@@ -1,5 +1,10 @@
-import "dotenv/config";
+import { config } from "dotenv";
 import { defineConfig } from "drizzle-kit";
+
+// Next.js loads `.env.local` automatically; drizzle-kit does not. Load the same
+// files here so `npm run db:migrate` sees the local [MIGRATION_]DATABASE_URL.
+config({ path: ".env.local" });
+config();
 
 /**
  * Drizzle Kit configuration.

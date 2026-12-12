@@ -40,11 +40,14 @@ function resolveSecret(): string {
   const secret = process.env.BETTER_AUTH_SECRET || process.env.AUTH_SECRET;
   if (secret) return secret;
   if (process.env.NODE_ENV === "production") {
-    console.warn(
-      "[flexmeet] BETTER_AUTH_SECRET is not set. Using an insecure placeholder — set it in production!"
+    throw new Error(
+      "[flexmeet] BETTER_AUTH_SECRET is required in production. Set it in .env.local."
     );
   }
-  return "flexmeet-build-time-placeholder-secret-change-me";
+  console.warn(
+    "[flexmeet] BETTER_AUTH_SECRET is not set. Using a development placeholder — set it in .env.local before deploying."
+  );
+  return "flexmeet-dev-secret-do-not-commit-change-me";
 }
 
 export const auth = betterAuth({

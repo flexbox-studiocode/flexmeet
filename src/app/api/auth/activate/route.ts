@@ -13,6 +13,7 @@ import {
 } from "@/lib/db/schema";
 import { getInitials } from "@/lib/format";
 import { hashSecret } from "@/server/crypto";
+import { cookieHeaderFromSetCookie } from "@/server/http";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 
 const schema = z.object({
@@ -155,7 +156,9 @@ export async function POST(request: Request): Promise<Response> {
     body: { email, password: parsed.data.password },
     returnHeaders: true,
   });
-  const session = await auth.api.getSession({ headers: signInHeaders });
+  const session = await auth.api.getSession({
+    headers: cookieHeaderFromSetCookie(signInHeaders),
+  });
 
   const res = NextResponse.json({
     user: {
