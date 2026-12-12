@@ -17,14 +17,14 @@ test.describe("FlexMeet — End-to-End Member & Admin Journeys + Responsive Audi
     await page.getByRole("button", { name: "Masuk", exact: true }).click();
     await expect(page.getByText("Masukkan alamat email yang valid.")).toBeVisible();
 
-    // Sign in as Member Nara Putri
+    // Sign in as Member
     await page.getByLabel("Email").fill("nara@example.com");
-    await page.getByLabel("Kata sandi").fill("flexbox2026");
+    await page.getByRole("textbox", { name: /kata sandi/i }).fill("flexbox2026");
     await page.getByRole("button", { name: "Masuk", exact: true }).click();
 
     await expect(page).toHaveURL(/\/dashboard/);
     await expect(page.getByRole("heading", { name: "Halo, Nara!" })).toBeVisible();
-    await expect(page.getByText("Sync Tim Mingguan")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sync Tim Mingguan" })).toBeVisible();
 
     // Navigate to Scan QR -> activate camera -> simulate scan -> success
     await page.getByRole("link", { name: "Scan QR" }).click();
@@ -109,7 +109,9 @@ test.describe("FlexMeet — End-to-End Member & Admin Journeys + Responsive Audi
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/login");
-    await page.getByRole("button", { name: "Lihat demo admin" }).click();
+    await page.getByLabel("Email").fill("raka@flexbox.id");
+    await page.getByRole("textbox", { name: /kata sandi/i }).fill("admin12345");
+    await page.getByRole("button", { name: "Masuk", exact: true }).click();
 
     await expect(page).toHaveURL(/\/admin\/dashboard/);
     await expect(page.getByRole("heading", { name: "Dashboard admin" })).toBeVisible();
