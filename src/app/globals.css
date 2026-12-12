@@ -93,3 +93,21 @@ textarea:focus-visible {
 .animate-scan-line {
   animation: scan-line 2.6s ease-in-out infinite;
 }
+
+/* Desktop member pages: content gets real desktop padding and a readable
+   max width instead of staying inside the 460px mobile frame. */
+@media (min-width: 1024px) {
+  .member-content main {
+    width: 100%;
+    max-width: 1240px;
+    margin-inline: auto;
+    padding: 2rem 2.5rem 3rem;
+  }
+}
+
+/* Wide desktop breathing room for macro layouts. */
+@media (min-width: 1440px) {
+  .member-content main {
+    padding: 2.5rem 3rem 3.5rem;
+  }
+}

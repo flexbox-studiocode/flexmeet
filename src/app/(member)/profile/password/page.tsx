@@ -6,7 +6,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { MemberHeader } from "@/components/layout/MemberShell";
 import { Button } from "@/components/ui/Button";
-import { FormField, TextInput } from "@/components/ui/FormControls";
+import { FormField, PasswordInput } from "@/components/ui/FormControls";
 import { changePasswordSchema } from "@/lib/validation";
 import { useFlexMeet } from "@/context/FlexMeetContext";
 import type { z } from "zod";
@@ -58,9 +58,8 @@ export default function MemberChangePasswordPage() {
             htmlFor="current-password"
             error={errors.currentPassword?.message}
           >
-            <TextInput
+            <PasswordInput
               id="current-password"
-              type="password"
               autoComplete="current-password"
               placeholder="••••••••••"
               {...register("currentPassword")}
@@ -72,9 +71,8 @@ export default function MemberChangePasswordPage() {
             htmlFor="new-password"
             error={errors.newPassword?.message}
           >
-            <TextInput
+            <PasswordInput
               id="new-password"
-              type="password"
               autoComplete="new-password"
               placeholder="••••••••••••"
               {...register("newPassword")}
@@ -86,9 +84,8 @@ export default function MemberChangePasswordPage() {
             htmlFor="confirm-new-password"
             error={errors.confirmNewPassword?.message}
           >
-            <TextInput
+            <PasswordInput
               id="confirm-new-password"
-              type="password"
               autoComplete="new-password"
               placeholder="••••••••••••"
               {...register("confirmNewPassword")}

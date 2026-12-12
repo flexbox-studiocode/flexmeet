@@ -1,9 +1,20 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowLeft, Clock, FileText, Home, User } from "lucide-react";
+import {
+  ArrowLeft,
+  BarChart2,
+  Clock,
+  FileText,
+  Home,
+  KeyRound,
+  LogOut,
+  ScanLine,
+  TrendingUp,
+  User,
+} from "lucide-react";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { Avatar } from "@/components/ui/Card";
 import { useFlexMeet } from "@/context/FlexMeetContext";
@@ -20,14 +31,12 @@ export function MemberHeader({
   backHref,
 }: MemberHeaderProps) {
   const router = useRouter();
-  const { currentUser, state } = useFlexMeet();
-  const displayUser =
-    currentUser?.role === "member"
-      ? currentUser
-      : state.users.find((u) => u.id === "usr-nara") || state.users[1];
+  const { currentUser } = useFlexMeet();
+
+  if (!currentUser) return null;
 
   return (
-    <header className="sticky top-0 z-30 flex h-[68px] w-full items-center justify-between border-b border-[#d8e2f2] bg-white px-5">
+    <header className="sticky top-0 z-30 flex h-[68px] w-full items-center justify-between border-b border-[#d8e2f2] bg-white px-5 lg:hidden">
       {mode === "brand" ? (
         <>
           <Link href="/dashboard" aria-label="Beranda FlexBox">
@@ -35,10 +44,10 @@ export function MemberHeader({
           </Link>
           <Link
             href="/profile"
-            aria-label={`Profil ${displayUser?.name || "Anggota"}`}
+            aria-label={`Profil ${currentUser.name}`}
             className="rounded-full transition-transform hover:scale-[1.03]"
           >
-            <Avatar initials={displayUser?.initials || "NP"} size="sm" />
+            <Avatar initials={currentUser.initials} size="sm" />
           </Link>
         </>
       ) : (
@@ -73,31 +82,39 @@ const MEMBER_NAV_ITEMS = [
   { label: "Profil", href: "/profile", icon: User, match: ["/profile"] },
 ];
 
+const MEMBER_DESKTOP_NAV = [
+  { label: "Beranda", href: "/dashboard", icon: Home },
+  { label: "Scan QR", href: "/scan", icon: ScanLine },
+  { label: "Input token", href: "/token", icon: KeyRound },
+  { label: "Rekap absensi", href: "/attendance", icon: Clock },
+  { label: "Streak", href: "/streak", icon: TrendingUp },
+  { label: "Izin", href: "/permissions", icon: FileText },
+  { label: "Profil", href: "/profile", icon: User },
+];
+
+function isNavActive(pathname: string, href: string): boolean {
+  if (href === "/permissions") {
+    return (
+      pathname === "/permissions" ||
+      (pathname.startsWith("/permissions/") &&
+        !pathname.startsWith("/permissions/new") &&
+        !pathname.startsWith("/permissions/submitted"))
+    );
+  }
+  if (href === "/dashboard") return pathname === "/dashboard";
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
 export function MemberBottomNav() {
   const pathname = usePathname();
 
   return (
     <nav
       aria-label="Navigasi anggota"
-      className="fixed bottom-0 left-1/2 z-30 flex h-[76px] w-full max-w-[460px] -translate-x-1/2 items-center justify-around border-t border-[#d8e2f2] bg-white px-2.5"
+      className="fixed bottom-0 left-1/2 z-30 flex h-[76px] w-full max-w-[460px] -translate-x-1/2 items-center justify-around border-t border-[#d8e2f2] bg-white px-2.5 md:max-w-[720px] lg:hidden"
     >
       {MEMBER_NAV_ITEMS.map((item) => {
-        const isActive = item.match.some(
-          (prefix) =>
-            pathname === prefix ||
-            (prefix !== "/dashboard" &&
-              pathname.startsWith(`${prefix}/`) &&
-              !pathname.startsWith("/permissions/new") &&
-              !pathname.startsWith("/permissions/submitted") &&
-              !pathname.startsWith("/profile/password") &&
-              !pathname.startsWith("/permissions/lr-"))
-        );
-        const exactTabActive =
-          (item.href === "/dashboard" && pathname === "/dashboard") ||
-          (item.href === "/attendance" && pathname === "/attendance") ||
-          (item.href === "/permissions" && pathname === "/permissions") ||
-          (item.href === "/profile" && pathname === "/profile");
-        const active = exactTabActive || (isActive && item.href !== "/dashboard");
+        const active = isNavActive(pathname, item.href);
         const Icon = item.icon;
 
         return (
@@ -122,12 +139,137 @@ export function MemberBottomNav() {
   );
 }
 
-export function MemberShell({ children }: { children: React.ReactNode }) {
+function MemberDesktopSidebar() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { currentUser, memberStreak, logout } = useFlexMeet();
+
+  if (!currentUser) return null;
+
+  const handleLogout = async () => {
+    await logout();
+    router.push("/login");
+  };
+
   return (
-    <div className="min-h-screen w-full bg-[#e9effa]/60">
-      <div className="relative mx-auto flex min-h-screen w-full max-w-[460px] flex-col bg-[#f3f6fc] md:border-x md:border-[#d8e2f2] md:shadow-sm">
-        <div className="flex-1 pb-[92px]">{children}</div>
-        <MemberBottomNav />
+    <aside className="hidden w-[252px] shrink-0 border-r border-[#d8e2f2] bg-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col xl:w-[268px]">
+      <div className="flex h-[76px] items-center px-6">
+        <Link href="/dashboard" aria-label="Beranda FlexBox">
+          <BrandLogo size="sm" />
+        </Link>
+      </div>
+
+      <div className="px-6">
+        <p className="text-[11px] font-bold tracking-[0.06em] text-[#4a5d7a]">
+          RUANG ANGGOTA
+        </p>
+      </div>
+
+      <nav aria-label="Navigasi anggota desktop" className="mt-3 flex-1 space-y-1 px-3">
+        {MEMBER_DESKTOP_NAV.map((item) => {
+          const active = isNavActive(pathname, item.href);
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={`flex h-[42px] items-center gap-3 rounded-[8px] px-3 text-[14px] transition-colors ${
+                active
+                  ? "bg-[#deebff] font-bold text-[#2052a0]"
+                  : "font-normal text-[#162644] hover:bg-[#f3f6fc]"
+              }`}
+            >
+              <Icon
+                className={`h-[16px] w-[16px] shrink-0 ${
+                  active ? "text-[#2052a0]" : "text-[#4a5d7a]"
+                }`}
+                strokeWidth={1.9}
+              />
+              <span className="truncate">{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+
+      <div className="mx-4 mb-4 rounded-[10px] bg-[#f3f6fc] p-4">
+        <div className="flex items-center gap-2 text-[#2052a0]">
+          <BarChart2 className="h-[15px] w-[15px]" strokeWidth={2} />
+          <span className="text-[12px] font-bold">Streak saat ini</span>
+        </div>
+        <p className="mt-1 text-[26px] font-bold leading-none text-[#162644]">
+          {memberStreak?.currentStreak ?? 0}
+        </p>
+        <p className="mt-1 text-[11.5px] text-[#4a5d7a]">
+          pertemuan berurutan
+        </p>
+      </div>
+
+      <div className="border-t border-[#d8e2f2] p-4">
+        <div className="flex items-center justify-between gap-2">
+          <Link
+            href="/profile"
+            className="flex min-w-0 items-center gap-2.5 rounded-[8px] p-1 transition-colors hover:bg-[#f3f6fc]"
+          >
+            <Avatar initials={currentUser.initials} size="sm" />
+            <div className="min-w-0">
+              <p className="truncate text-[13px] font-bold text-[#162644]">
+                {currentUser.name}
+              </p>
+              <p className="truncate text-[11px] text-[#4a5d7a]">
+                {currentUser.memberCode || "Anggota FlexBox"}
+              </p>
+            </div>
+          </Link>
+          <button
+            type="button"
+            onClick={handleLogout}
+            title="Keluar"
+            aria-label="Keluar dari akun anggota"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-[#4a5d7a] transition-colors hover:bg-[#e8eff9] hover:text-[#162644] cursor-pointer"
+          >
+            <LogOut className="h-4 w-4" strokeWidth={1.9} />
+          </button>
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+export function MemberShell({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const { currentUser, hydrated } = useFlexMeet();
+
+  useEffect(() => {
+    if (hydrated && !currentUser) {
+      router.replace("/login");
+    }
+  }, [hydrated, currentUser, router]);
+
+  if (!hydrated) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f3f6fc]">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#d8e2f2] border-t-[#183a71]" />
+      </div>
+    );
+  }
+
+  if (!currentUser) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f3f6fc]">
+        <p className="text-[13px] text-[#4a5d7a]">Mengalihkan ke halaman masuk…</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen w-full bg-[#e9effa]/60 lg:bg-[#f3f6fc]">
+      <div className="relative mx-auto flex min-h-screen w-full max-w-[460px] flex-col bg-[#f3f6fc] md:max-w-[720px] md:border-x md:border-[#d8e2f2] md:shadow-sm lg:max-w-none lg:flex-row lg:border-0 lg:shadow-none">
+        <MemberDesktopSidebar />
+        <div className="relative flex min-h-screen w-full min-w-0 flex-col bg-[#f3f6fc] lg:flex-1">
+          <div className="member-content flex-1 pb-[92px] lg:pb-0">{children}</div>
+          <MemberBottomNav />
+        </div>
       </div>
     </div>
   );

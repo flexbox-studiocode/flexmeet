@@ -9,7 +9,7 @@ import React, {
   useState,
 } from "react";
 import type { FlexMeetStateSnapshot } from "@/lib/api/contracts";
-import { flexMeetService } from "@/lib/api/service";
+import { flexMeetService, isMockMode } from "@/lib/api/service";
 import { createInitialSeed } from "@/mocks/seed";
 import type {
   AttendanceRecord,
@@ -134,9 +134,27 @@ interface FlexMeetContextValue {
 
 const FlexMeetContext = createContext<FlexMeetContextValue | null>(null);
 
+const EMPTY_SNAPSHOT: FlexMeetStateSnapshot = {
+  session: null,
+  users: [],
+  series: [],
+  meetings: [],
+  attendanceSessions: [],
+  attendanceRecords: [],
+  leaveRequests: [],
+  auditLogs: [],
+  settings: {
+    timezone: "Asia/Jakarta (WIB)",
+    checkinLeadMinutes: 5,
+    checkinCloseMinutes: 20,
+    lateAfterMinutes: 10,
+    backupTokenLength: 8,
+  },
+};
+
 export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<FlexMeetStateSnapshot>(() =>
-    createInitialSeed()
+    isMockMode ? createInitialSeed() : EMPTY_SNAPSHOT
   );
   const [hydrated, setHydrated] = useState(false);
   const [lastCheckinResult, setLastCheckinResult] =
@@ -144,8 +162,15 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   const refresh = useCallback(async () => {
-    const snap = await flexMeetService.getSnapshot();
-    setState(snap);
+    try {
+      const snap = await flexMeetService.getSnapshot();
+      setState(snap);
+    } catch (err) {
+      // A missing/expired session is an expected bootstrap outcome in HTTP
+      // mode: clear the snapshot instead of leaking mock/demo data.
+      if (isMockMode) throw err;
+      setState(EMPTY_SNAPSHOT);
+    }
   }, []);
 
   useEffect(() => {
@@ -165,12 +190,7 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
   const currentUser = state.session?.user ?? null;
 
   const activeSession = useMemo(() => {
-    return (
-      state.attendanceSessions.find((s) => s.status === "open") ||
-      state.attendanceSessions.find((s) => s.meetingId === "mtg-dec05") ||
-      state.attendanceSessions[0] ||
-      null
-    );
+    return state.attendanceSessions.find((s) => s.status === "open") || null;
   }, [state.attendanceSessions]);
 
   const activeMeeting = useMemo(() => {
@@ -178,15 +198,28 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
       const m = state.meetings.find((mt) => mt.id === activeSession.meetingId);
       if (m) return m;
     }
+    // Fall back to the most recently touched session's meeting so closing the
+    // active session keeps the admin on that meeting (results view) instead of
+    // jumping to an unrelated scheduled meeting.
+    const stamp = (s: { openedAt: string | null; closedAt: string | null }) =>
+      new Date(s.closedAt ?? s.openedAt ?? 0).getTime();
+    const latest = [...state.attendanceSessions].sort(
+      (a, b) => stamp(b) - stamp(a)
+    )[0];
+    if (latest) {
+      const m = state.meetings.find((mt) => mt.id === latest.meetingId);
+      if (m) return m;
+    }
     return (
       state.meetings.find((m) => m.status === "ongoing") ||
       state.meetings.find((m) => m.status === "scheduled") ||
       null
     );
-  }, [activeSession, state.meetings]);
+  }, [activeSession, state.meetings, state.attendanceSessions]);
 
   const memberStreak = useMemo(() => {
-    const uid = currentUser?.role === "member" ? currentUser.id : "usr-nara";
+    const uid = currentUser?.role === "member" ? currentUser.id : null;
+    if (!uid) return null;
     return calculateMemberStreak(uid, state.meetings, state.attendanceRecords);
   }, [currentUser, state.meetings, state.attendanceRecords]);
 

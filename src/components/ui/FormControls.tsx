@@ -1,7 +1,7 @@
 "use client";
 
-import React from "react";
-import { ChevronDown } from "lucide-react";
+import React, { useState } from "react";
+import { ChevronDown, Eye, EyeOff } from "lucide-react";
 
 export interface FieldProps {
   label: string;
@@ -59,6 +59,40 @@ export const TextInput = React.forwardRef<
           {rightIcon}
         </span>
       )}
+    </div>
+  );
+});
+
+/**
+ * Password input with an accessible show/hide toggle. The toggle only changes
+ * the input `type`; the submitted value is untouched.
+ */
+export const PasswordInput = React.forwardRef<
+  HTMLInputElement,
+  React.InputHTMLAttributes<HTMLInputElement>
+>(function PasswordInput({ className = "", ...props }, ref) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className="relative">
+      <input
+        ref={ref}
+        type={visible ? "text" : "password"}
+        className={`h-[44px] w-full rounded-[8px] border border-[#d8e2f2] bg-white px-3.5 pr-11 text-[14px] text-[#162644] placeholder:text-[#4a5d7a] transition-colors focus:border-[#2052a0] focus:outline-none disabled:bg-[#f3f6fc] disabled:text-[#4a5d7a] ${className}`}
+        {...props}
+      />
+      <button
+        type="button"
+        onClick={() => setVisible((v) => !v)}
+        aria-label={visible ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
+        aria-pressed={visible}
+        className="absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-[6px] text-[#4a5d7a] transition-colors hover:bg-[#e8eff9] hover:text-[#162644] cursor-pointer"
+      >
+        {visible ? (
+          <EyeOff className="h-[17px] w-[17px]" strokeWidth={1.9} />
+        ) : (
+          <Eye className="h-[17px] w-[17px]" strokeWidth={1.9} />
+        )}
+      </button>
     </div>
   );
 });

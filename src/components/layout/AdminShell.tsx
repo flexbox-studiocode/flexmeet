@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -34,16 +34,27 @@ const ADMIN_NAV = [
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { currentUser, state, logout } = useFlexMeet();
+  const { currentUser, logout, hydrated } = useFlexMeet();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [todayLabel, setTodayLabel] = useState("");
 
-  const adminUser =
-    currentUser?.role === "admin"
-      ? currentUser
-      : state.users.find((u) => u.role === "admin") || {
-          name: "Raka Wijaya",
-          initials: "RW",
-        };
+  useEffect(() => {
+    setTodayLabel(
+      new Intl.DateTimeFormat("id-ID", {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        timeZone: "Asia/Jakarta",
+      }).format(new Date())
+    );
+  }, []);
+
+  useEffect(() => {
+    if (hydrated && !currentUser) router.replace("/login");
+  }, [hydrated, currentUser, router]);
+
+  const adminUser = currentUser?.role === "admin" ? currentUser : null;
 
   const currentNav =
     ADMIN_NAV.find(
@@ -54,6 +65,22 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     await logout();
     router.push("/login");
   };
+
+  if (!hydrated) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f3f6fc]">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#d8e2f2] border-t-[#183a71]" />
+      </div>
+    );
+  }
+
+  if (!currentUser || !adminUser) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f3f6fc]">
+        <p className="text-[13px] text-[#4a5d7a]">Mengalihkan ke halaman masuk…</p>
+      </div>
+    );
+  }
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-white">
@@ -175,8 +202,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
           <div className="flex shrink-0 items-center gap-2 text-[13px] text-[#4a5d7a]">
             <Calendar className="h-[15px] w-[15px] text-[#4a5d7a]" strokeWidth={1.8} />
-            <span className="hidden lg:inline">Sab, 5 Des 2026 · WIB</span>
-            <span className="lg:hidden">5 Des 2026 · WIB</span>
+            <span className="hidden lg:inline">{todayLabel} · WIB</span>
+            <span className="lg:hidden">{todayLabel}</span>
           </div>
         </header>
 

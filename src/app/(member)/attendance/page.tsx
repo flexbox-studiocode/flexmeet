@@ -25,12 +25,10 @@ export default function MemberAttendancePage() {
   const { state, currentUser } = useFlexMeet();
   const [period, setPeriod] = useState<PeriodFilter>("4weeks");
 
-  const member =
-    currentUser?.role === "member"
-      ? currentUser
-      : state.users.find((u) => u.id === "usr-nara") || state.users[1];
+  const member = currentUser?.role === "member" ? currentUser : null;
 
   const rows = useMemo(() => {
+    if (!member) return [];
     const meetingMap = new Map(state.meetings.map((m) => [m.id, m]));
     const memberRecords = state.attendanceRecords
       .filter((r) => r.userId === member.id)
@@ -54,7 +52,9 @@ export default function MemberAttendancePage() {
       return memberRecords.slice(0, 6);
     }
     return memberRecords;
-  }, [state.attendanceRecords, state.meetings, member.id, period]);
+  }, [state.attendanceRecords, state.meetings, member, period]);
+
+  if (!member) return null;
 
   const cyclePeriod = () => {
     setPeriod((prev) =>
@@ -67,7 +67,7 @@ export default function MemberAttendancePage() {
       <MemberHeader title="Rekap absensi" backHref="/dashboard" />
 
       <main className="px-5 pt-6">
-        <h2 className="text-[29px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
+        <h2 className="text-[29px] font-bold leading-tight tracking-[-0.02em] text-[#162644] lg:text-[26px]">
           Riwayat kehadiran
         </h2>
         <p className="mt-1.5 text-[14px] text-[#4a5d7a]">
@@ -89,7 +89,8 @@ export default function MemberAttendancePage() {
           </span>
         </div>
 
-        <div className="mt-4 space-y-3">
+        {/* Mobile: card list */}
+        <div className="mt-4 space-y-3 lg:hidden">
           {rows.length === 0 ? (
             <Card className="p-6 text-center text-[13.5px] text-[#4a5d7a]">
               Belum ada riwayat kehadiran pada periode ini.
@@ -127,6 +128,61 @@ export default function MemberAttendancePage() {
             })
           )}
         </div>
+
+        {/* Desktop: table */}
+        <Card className="mt-4 hidden overflow-hidden lg:block">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] border-collapse text-left">
+              <thead>
+                <tr className="h-[44px] bg-[#e8eff9] text-[12px] font-bold text-[#4a5d7a]">
+                  <th className="px-6 font-bold">Pertemuan</th>
+                  <th className="px-4 font-bold">Tanggal</th>
+                  <th className="px-4 font-bold">Waktu check-in</th>
+                  <th className="px-4 font-bold">Metode</th>
+                  <th className="px-6 font-bold">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#d8e2f2] text-[13px]">
+                {rows.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={5}
+                      className="px-6 py-10 text-center text-[#4a5d7a]"
+                    >
+                      Belum ada riwayat kehadiran pada periode ini.
+                    </td>
+                  </tr>
+                ) : (
+                  rows.map(({ record, meeting }) => (
+                    <tr key={record.id} className="h-[54px] bg-white">
+                      <td className="px-6 font-bold text-[#162644]">
+                        {meeting.title}
+                      </td>
+                      <td className="px-4 text-[#4a5d7a]">
+                        {formatShortDate(meeting.startsAt)}
+                      </td>
+                      <td className="px-4 text-[#4a5d7a]">
+                        {record.checkedInAt
+                          ? formatTimeWib(record.checkedInAt)
+                          : "—"}
+                      </td>
+                      <td className="px-4 text-[#4a5d7a]">
+                        {record.checkinMethod
+                          ? checkinMethodLabel(record.checkinMethod)
+                          : "—"}
+                      </td>
+                      <td className="px-6">
+                        <StatusBadge tone={attendanceBadgeTone(record.status)}>
+                          {attendanceStatusLabel(record.status, "member")}
+                        </StatusBadge>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </Card>
       </main>
     </div>
   );

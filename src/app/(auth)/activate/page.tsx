@@ -6,7 +6,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { Button } from "@/components/ui/Button";
-import { FormField, TextInput } from "@/components/ui/FormControls";
+import { FormField, PasswordInput, TextInput } from "@/components/ui/FormControls";
 import { activateSchema } from "@/lib/validation";
 import { useFlexMeet } from "@/context/FlexMeetContext";
 import type { z } from "zod";
@@ -16,7 +16,7 @@ type ActivateFormValues = z.infer<typeof activateSchema>;
 function ActivateFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const emailParam = searchParams.get("email") || "nara@example.com";
+  const emailParam = searchParams.get("email") || "";
   const tokenParam = searchParams.get("token") || undefined;
   const { activateAccount, showToast } = useFlexMeet();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -100,9 +100,8 @@ function ActivateFormContent() {
               htmlFor="activate-password"
               error={errors.password?.message}
             >
-              <TextInput
+              <PasswordInput
                 id="activate-password"
-                type="password"
                 autoComplete="new-password"
                 placeholder="••••••••••"
                 {...register("password")}
@@ -114,9 +113,8 @@ function ActivateFormContent() {
               htmlFor="activate-confirm"
               error={errors.confirmPassword?.message}
             >
-              <TextInput
+              <PasswordInput
                 id="activate-confirm"
-                type="password"
                 autoComplete="new-password"
                 placeholder="••••••••••"
                 {...register("confirmPassword")}

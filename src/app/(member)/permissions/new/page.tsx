@@ -25,12 +25,10 @@ export default function NewPermissionPage() {
   const { state, currentUser, submitLeaveRequest, showToast } = useFlexMeet();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const member =
-    currentUser?.role === "member"
-      ? currentUser
-      : state.users.find((u) => u.id === "usr-nara") || state.users[1];
+  const member = currentUser?.role === "member" ? currentUser : null;
 
   const eligibleMeetings = useMemo(() => {
+    if (!member) return [];
     return state.meetings
       .filter(
         (m) =>
@@ -41,12 +39,25 @@ export default function NewPermissionPage() {
         (a, b) =>
           new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime()
       );
-  }, [state.meetings, member.id]);
+  }, [state.meetings, member]);
 
-  const defaultMeetingId =
-    eligibleMeetings.find((m) => m.id === "mtg-dec12")?.id ||
-    eligibleMeetings[0]?.id ||
-    "";
+  const defaultMeetingId = useMemo(() => {
+    if (!member) return "";
+    const attended = new Set(
+      state.attendanceRecords
+        .filter(
+          (r) =>
+            r.userId === member.id &&
+            (r.status === "present" || r.status === "late")
+        )
+        .map((r) => r.meetingId)
+    );
+    return (
+      eligibleMeetings.find((m) => !attended.has(m.id))?.id ??
+      eligibleMeetings[0]?.id ??
+      ""
+    );
+  }, [eligibleMeetings, member, state.attendanceRecords]);
 
   const [evidenceName, setEvidenceName] = useState<string | null>(null);
   const [evidencePreviewUrl, setEvidencePreviewUrl] = useState<string | null>(
@@ -67,6 +78,8 @@ export default function NewPermissionPage() {
       description: "",
     },
   });
+
+  if (!member) return null;
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFileError(null);
@@ -117,7 +130,7 @@ export default function NewPermissionPage() {
       <MemberHeader title="Ajukan izin" backHref="/permissions" />
 
       <main className="px-5 pt-6">
-        <h2 className="text-[29px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
+        <h2 className="text-[29px] font-bold leading-tight tracking-[-0.02em] text-[#162644] lg:text-[26px]">
           Buat pengajuan
         </h2>
         <p className="mt-1.5 text-[14px] text-[#4a5d7a]">
@@ -136,47 +149,51 @@ export default function NewPermissionPage() {
         <form
           onSubmit={handleSubmit(onSubmit)}
           noValidate
-          className="mt-6 space-y-5"
+          className="mt-6 lg:grid lg:grid-cols-3 lg:items-start lg:gap-8"
         >
-          <FormField
-            label="Pertemuan"
-            htmlFor="leave-meeting"
-            error={errors.meetingId?.message}
-          >
-            <SelectInput id="leave-meeting" {...register("meetingId")}>
-              {eligibleMeetings.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.title} · {formatShortDateYear(m.startsAt)}
-                </option>
-              ))}
-            </SelectInput>
-          </FormField>
+          {/* Main fields */}
+          <div className="space-y-5 lg:col-span-2">
+            <FormField
+              label="Pertemuan"
+              htmlFor="leave-meeting"
+              error={errors.meetingId?.message}
+            >
+              <SelectInput id="leave-meeting" {...register("meetingId")}>
+                {eligibleMeetings.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.title} · {formatShortDateYear(m.startsAt)}
+                  </option>
+                ))}
+              </SelectInput>
+            </FormField>
 
-          <FormField
-            label="Alasan wajib"
-            htmlFor="leave-reason"
-            error={errors.reason?.message}
-          >
-            <TextInput
-              id="leave-reason"
-              placeholder="Contoh: Agenda keluarga"
-              {...register("reason")}
-            />
-          </FormField>
+            <FormField
+              label="Alasan wajib"
+              htmlFor="leave-reason"
+              error={errors.reason?.message}
+            >
+              <TextInput
+                id="leave-reason"
+                placeholder="Contoh: Agenda keluarga"
+                {...register("reason")}
+              />
+            </FormField>
 
-          <FormField
-            label="Keterangan tambahan (opsional)"
-            htmlFor="leave-description"
-            error={errors.description?.message}
-          >
-            <TextArea
-              id="leave-description"
-              placeholder="Contoh: Ada acara keluarga di luar kota."
-              {...register("description")}
-            />
-          </FormField>
+            <FormField
+              label="Keterangan tambahan (opsional)"
+              htmlFor="leave-description"
+              error={errors.description?.message}
+            >
+              <TextArea
+                id="leave-description"
+                placeholder="Contoh: Ada acara keluarga di luar kota."
+                {...register("description")}
+              />
+            </FormField>
+          </div>
 
-          <div className="space-y-2">
+          {/* Evidence + submit sidebar */}
+          <div className="mt-5 space-y-2 lg:col-span-1 lg:mt-0 lg:rounded-[10px] lg:border lg:border-[#d8e2f2] lg:bg-white lg:p-5">
             <span className="block text-[13px] font-bold text-[#162644]">
               Foto bukti (opsional)
             </span>
@@ -233,12 +250,12 @@ export default function NewPermissionPage() {
             <p className="text-[12px] text-[#4a5d7a]">
               Foto hanya dapat diakses oleh kamu dan admin.
             </p>
-          </div>
 
-          <div className="pt-2">
-            <Button type="submit" fullWidth disabled={isSubmitting}>
-              {isSubmitting ? "Mengirim..." : "Kirim pengajuan"}
-            </Button>
+            <div className="pt-3">
+              <Button type="submit" fullWidth disabled={isSubmitting}>
+                {isSubmitting ? "Mengirim..." : "Kirim pengajuan"}
+              </Button>
+            </div>
           </div>
         </form>
       </main>

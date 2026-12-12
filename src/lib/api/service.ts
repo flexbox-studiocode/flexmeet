@@ -158,6 +158,8 @@ class HttpFlexMeetService implements FlexMeetService {
 
 const useMock = process.env.NEXT_PUBLIC_USE_MOCK_API !== "false";
 
+export const isMockMode = useMock;
+
 export const flexMeetService: FlexMeetService = useMock
   ? new MockFlexMeetService()
   : new HttpFlexMeetService();
