@@ -18,46 +18,21 @@ import {
   formatTimeWib,
   meetingStatusLabel,
 } from "@/lib/format";
+import { computeDashboardMetrics } from "@/lib/dashboard-metrics";
 
 export default function AdminDashboardPage() {
   const { state, activeMeeting, activeSession } = useFlexMeet();
 
-  const membersOnly = state.users.filter((u) => u.role === "member");
-  const activeMembersCount = membersOnly.filter(
-    (u) => u.accountStatus === "active"
-  ).length;
-  const invitedMembersCount = membersOnly.filter(
-    (u) => u.accountStatus === "invited"
-  ).length;
-
-  const activeRecords = activeMeeting
-    ? state.attendanceRecords.filter((r) => r.meetingId === activeMeeting.id)
-    : [];
-  const checkedInToday = activeRecords.filter(
-    (r) => r.status === "present" || r.status === "late"
-  ).length;
-  const lateToday = activeRecords.filter((r) => r.status === "late").length;
-  const totalParticipantsToday = activeMeeting?.participantIds.length ?? 24;
-
-  const pendingPermissionsCount = state.leaveRequests.filter(
-    (lr) => lr.status === "pending"
-  ).length;
-
-  const completedMeetingIds = new Set(
-    state.meetings
-      .filter((m) => m.status === "completed")
-      .map((m) => m.id)
-  );
-  const completedRecords = state.attendanceRecords.filter((r) =>
-    completedMeetingIds.has(r.meetingId)
-  );
-  const attendedCompleted = completedRecords.filter(
-    (r) => r.status === "present" || r.status === "late"
-  ).length;
-  const monthlyRate =
-    completedRecords.length > 0
-      ? Math.round((attendedCompleted / completedRecords.length) * 100)
-      : 83;
+  const {
+    activeMembersCount,
+    invitedMembersCount,
+    checkedInToday,
+    totalParticipantsToday,
+    lateToday,
+    pendingPermissionsCount,
+    monthlyRate,
+    hasActiveMeeting,
+  } = computeDashboardMetrics(state, activeMeeting);
 
   const upcomingMeetings = state.meetings
     .filter((m) => m.status === "ongoing" || m.status === "scheduled")
@@ -120,10 +95,14 @@ export default function AdminDashboardPage() {
               <ScanLine className="h-[17px] w-[17px] shrink-0 text-[#2052a0]" strokeWidth={1.9} />
             </div>
             <p className="mt-2.5 text-[28px] font-bold leading-none text-[#162644]">
-              {checkedInToday} / {totalParticipantsToday}
+              {hasActiveMeeting
+                ? `${checkedInToday} / ${totalParticipantsToday}`
+                : "—"}
             </p>
             <p className="mt-2.5 text-[12px] text-[#4a5d7a]">
-              Termasuk {lateToday} terlambat
+              {hasActiveMeeting
+                ? `Termasuk ${lateToday} terlambat`
+                : "Tidak ada pertemuan aktif"}
             </p>
           </Card>
         </Link>
@@ -213,6 +192,16 @@ export default function AdminDashboardPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#d8e2f2] text-[13.5px]">
+              {upcomingMeetings.length === 0 && (
+                <tr className="h-[64px] bg-white">
+                  <td
+                    colSpan={6}
+                    className="px-6 text-center text-[13px] text-[#4a5d7a]"
+                  >
+                    Belum ada jadwal pertemuan terdekat.
+                  </td>
+                </tr>
+              )}
               {upcomingMeetings.map((meeting) => {
                 const ses = sessionByMeeting.get(meeting.id);
                 const label = meetingStatusLabel(meeting.status, ses?.status);
