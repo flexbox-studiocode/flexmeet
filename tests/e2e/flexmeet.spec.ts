@@ -158,8 +158,8 @@ test.describe("FlexMeet — End-to-End Member & Admin Journeys + Responsive Audi
     await page.getByRole("link", { name: "Buat akun anggota" }).click();
     await page.getByLabel("Nama lengkap").fill("Salsa Rahma");
     await page.getByLabel("Email").fill("salsa@example.com");
-    await page.getByLabel("Kode anggota (opsional)").fill("FB-025");
-    await page.getByRole("button", { name: "Buat & kirim aktivasi" }).click();
+    await page.getByLabel("Kode anggota").fill("FB-025");
+    await page.getByRole("button", { name: "Simpan anggota" }).click();
     await expect(page.getByRole("heading", { name: "Aktivasi dikirim" })).toBeVisible();
 
     // Suspend & reactivate member

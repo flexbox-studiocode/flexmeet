@@ -382,13 +382,14 @@ export class MockFlexMeetService implements FlexMeetService {
     }
 
     const now = new Date().toISOString();
+    const isDirect = dto.provisionMode === "direct";
     const member: UserAccount = {
       id: uid("usr"),
       name: dto.name.trim(),
       email: dto.email.trim(),
       role: "member",
       memberCode: dto.memberCode?.trim() || null,
-      accountStatus: "invited",
+      accountStatus: isDirect ? "active" : "invited",
       initials: getInitials(dto.name),
       avatarUrl: null,
       createdAt: now,
@@ -406,7 +407,9 @@ export class MockFlexMeetService implements FlexMeetService {
       entityType: "member",
       entityId: member.id,
       targetUserName: member.name,
-      reason: "Akun anggota baru dibuat dan tautan aktivasi dikirim.",
+      reason: isDirect
+        ? "Akun anggota baru dibuat secara langsung dan sudah aktif."
+        : "Akun anggota baru dibuat dan tautan aktivasi dikirim.",
       createdAt: now,
     });
 

@@ -19,10 +19,12 @@ export default function AdminCreateMemberPage() {
   const { createMember, showToast } = useFlexMeet();
   const [createdMember, setCreatedMember] = useState<UserAccount | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [provisionMode, setProvisionMode] = useState<"invite" | "direct">("invite");
 
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<CreateMemberValues>({
     resolver: zodResolver(createMemberSchema),
@@ -32,8 +34,14 @@ export default function AdminCreateMemberPage() {
       // Kode anggota opsional: nilai kosong dibiarkan undefined agar tidak
       // ditolak skema, sesuai `setValueAs` pada field di bawah.
       memberCode: undefined,
+      provisionMode: "invite",
     },
   });
+
+  const pilihMode = (mode: "invite" | "direct") => {
+    setProvisionMode(mode);
+    setValue("provisionMode", mode, { shouldValidate: false });
+  };
 
   const onSubmit = async (values: CreateMemberValues) => {
     setServerError(null);
@@ -42,9 +50,15 @@ export default function AdminCreateMemberPage() {
         name: values.name,
         email: values.email,
         memberCode: values.memberCode || undefined,
+        password: provisionMode === "direct" ? values.password || undefined : undefined,
+        provisionMode,
       });
       setCreatedMember(created);
-      showToast("Akun anggota dibuat", `Tautan aktivasi dikirim ke ${created.email}`);
+      if (provisionMode === "direct") {
+        showToast("Akun anggota dibuat", `Akun ${created.name} langsung aktif. Silakan login.`);
+      } else {
+        showToast("Akun anggota dibuat", `Tautan aktivasi dikirim ke ${created.email}`);
+      }
     } catch (err) {
       setServerError(
         err instanceof Error ? err.message : "Gagal membuat akun anggota."
@@ -66,24 +80,17 @@ export default function AdminCreateMemberPage() {
         </div>
 
         <Card className="max-w-[540px] p-6">
-          <StatusBadge tone="mid">Menunggu aktivasi</StatusBadge>
+          <StatusBadge tone="mid">Aktif</StatusBadge>
           <h2 className="mt-4 text-[22px] font-bold text-[#162644]">
-            Undangan untuk {createdMember.name}
+            Selamat datang {createdMember.name}
           </h2>
           <p className="mt-2 text-[13.5px] text-[#4a5d7a]">
-            Tautan aktivasi dikirim ke {createdMember.email}.
+            Akun anggota sudah aktif. Bisa login langsung.
           </p>
 
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <Link href="/admin/members">
               <Button size="sm">Kembali ke daftar anggota</Button>
-            </Link>
-            <Link
-              href={`/activate?email=${encodeURIComponent(createdMember.email)}`}
-            >
-              <Button variant="secondary" size="sm">
-                Lihat alur aktivasi
-              </Button>
             </Link>
           </div>
         </Card>
@@ -147,7 +154,7 @@ export default function AdminCreateMemberPage() {
             </FormField>
 
             <FormField
-              label="Kode anggota (opsional)"
+              label="Kode anggota"
               htmlFor="member-code"
               error={errors.memberCode?.message}
             >
@@ -156,7 +163,60 @@ export default function AdminCreateMemberPage() {
                 placeholder="FB-025"
                 {...register("memberCode", { setValueAs: emptyToUndefined })}
               />
+              <p className="text-[11px] text-[#6b7280]">
+                {provisionMode === "direct" ? "Wajib diisi untuk pembuatan langsung" : "Opsional"}
+              </p>
             </FormField>
+
+            <fieldset className="pt-3">
+              <legend className="mb-2 text-[13px] font-semibold text-[#162644]">
+                Cara membuat akun
+              </legend>
+              <div className="flex flex-col gap-2">
+                <label className="flex cursor-pointer items-center gap-2 text-[13.5px] text-[#162644]">
+                  <input
+                    type="radio"
+                    name="provision-mode"
+                    value="invite"
+                    checked={provisionMode === "invite"}
+                    onChange={() => pilihMode("invite")}
+                    className="h-4 w-4 accent-[#183a71]"
+                  />
+                  Undang via tautan
+                </label>
+                <label className="flex cursor-pointer items-center gap-2 text-[13.5px] text-[#162644]">
+                  <input
+                    type="radio"
+                    name="provision-mode"
+                    value="direct"
+                    checked={provisionMode === "direct"}
+                    onChange={() => pilihMode("direct")}
+                    className="h-4 w-4 accent-[#183a71]"
+                  />
+                  Aktifkan langsung
+                </label>
+              </div>
+            </fieldset>
+
+            {provisionMode === "direct" && (
+              <FormField
+                label="Kata sandi awal"
+                htmlFor="member-password"
+                error={errors.password?.message}
+              >
+                <TextInput
+                  id="member-password"
+                  type="password"
+                  placeholder="Rahasia123"
+                  {...register("password", {
+                    setValueAs: (val: string) => (val ? val : undefined),
+                  })}
+                />
+                <p className="text-[11px] text-[#6b7280]">
+                  Minimal 8 karakter.
+                </p>
+              </FormField>
+            )}
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-3">
               <Link href="/admin/members">
@@ -165,23 +225,38 @@ export default function AdminCreateMemberPage() {
                 </Button>
               </Link>
               <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? "Mengirim..." : "Buat & kirim aktivasi"}
+                {isSubmitting ? "Mengirim..." : "Simpan anggota"}
               </Button>
             </div>
           </form>
         </Card>
 
-        <Card className="p-6">
-          <h2 className="text-[18px] font-bold text-[#162644]">
-            Cara aktivasi
-          </h2>
-          <p className="mt-3 text-[13.5px] leading-relaxed text-[#4a5d7a]">
-            Tautan untuk membuat kata sandi akan dikirim ke email anggota.
-          </p>
-          <p className="mt-3 text-[12.5px] text-[#4a5d7a]">
-            Tautan aktivasi hanya bisa dipakai sekali.
-          </p>
-        </Card>
+        {provisionMode === "invite" && (
+          <Card className="p-6">
+            <h2 className="text-[18px] font-bold text-[#162644]">
+              Cara aktivasi
+            </h2>
+            <p className="mt-3 text-[13.5px] leading-relaxed text-[#4a5d7a]">
+              Tautan untuk membuat kata sandi akan dikirim ke email anggota.
+            </p>
+            <p className="mt-3 text-[12.5px] text-[#4a5d7a]">
+              Tautan aktivasi hanya bisa dipakai sekali.
+            </p>
+          </Card>
+        )}
+
+        {provisionMode === "direct" && (
+          <Card className="p-6">
+            <h2 className="text-[18px] font-bold text-[#162644]">Kata sandi awal</h2>
+            <p className="mt-3 text-[13.5px] leading-relaxed text-[#4a5d7a]">
+              Kata sandi ini digunakan untuk login langsung. Anggota tidak perlu
+              mengaktifkan akun melalui tautan.
+            </p>
+            <p className="mt-3 text-[12.5px] text-[#4a5d7a]">
+              Minimal 8 karakter, sesuai aturan validation.
+            </p>
+          </Card>
+        )}
       </div>
     </div>
   );

@@ -84,6 +84,8 @@ interface FlexMeetContextValue {
     name: string;
     email: string;
     memberCode?: string;
+    password?: string;
+    provisionMode?: "invite" | "direct";
   }) => Promise<UserAccount>;
   updateMember: (input: {
     memberId: string;

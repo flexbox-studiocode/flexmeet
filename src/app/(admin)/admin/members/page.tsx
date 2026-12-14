@@ -12,18 +12,23 @@ export default function AdminMembersPage() {
   const { state } = useFlexMeet();
   const [query, setQuery] = useState("");
   const [showAll, setShowAll] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "invited" | "suspended">("all");
 
   const members = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = state.users.filter((u) => u.role === "member");
-    if (!q) return showAll ? list : list.slice(0, 8);
-    return list.filter(
+    let filtered = list;
+    if (statusFilter !== "all") {
+      filtered = filtered.filter((u) => u.accountStatus === statusFilter);
+    }
+    if (!q) return showAll ? filtered : filtered.slice(0, 8);
+    return filtered.filter(
       (u) =>
         u.name.toLowerCase().includes(q) ||
         u.email.toLowerCase().includes(q) ||
         (u.memberCode || "").toLowerCase().includes(q)
     );
-  }, [state.users, query, showAll]);
+  }, [state.users, query, showAll, statusFilter]);
 
   const totalMembers = state.users.filter((u) => u.role === "member").length;
 
@@ -53,6 +58,31 @@ export default function AdminMembersPage() {
           <h2 className="text-[18px] font-bold text-[#162644]">
             Daftar anggota
           </h2>
+
+          <div className="flex flex-wrap gap-2 mb-3">
+            {(
+              [
+                ["all", "Semua"],
+                ["active", "Aktif"],
+                ["invited", "Diundang"],
+                ["suspended", "Ditangguhkan"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setStatusFilter(value)}
+                className={
+                  statusFilter === value
+                    ? "px-4 py-2 rounded-[8px] text-[13px] transition-colors bg-[#183a71] text-white cursor-pointer"
+                    : "px-4 py-2 rounded-[8px] text-[13px] transition-colors text-[#162644] border border-[#d8e2f2] hover:bg-[#f8fbff] cursor-pointer"
+                }
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
           <div className="relative w-full sm:w-[240px]">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4a5d7a]"

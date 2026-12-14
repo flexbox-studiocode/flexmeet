@@ -62,6 +62,10 @@ export interface CreateMemberDto {
   name: string;
   email: string;
   memberCode?: string;
+  /** Opsional: kata sandi awal untuk direct provisioning. */
+  password?: string;
+  /** `direct` membuat akun langsung aktif; default `invite`. */
+  provisionMode?: "invite" | "direct";
 }
 
 export interface UpdateMemberDto {
