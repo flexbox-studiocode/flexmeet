@@ -45,6 +45,29 @@ async function signIn(
   await page.getByRole("button", { name: "Masuk", exact: true }).click();
 }
 
+test.describe("FlexMeet real HTTP runtime (no credentials needed)", () => {
+  test("admin dashboard route renders instead of a 500", async ({ page }) => {
+    // The regression: /admin/dashboard returned a bare HTTP 500. In real mode
+    // an unauthenticated visit must render the app shell (loading/redirect),
+    // never the generic Internal Server Error.
+    const res = await page.goto("/admin/dashboard");
+    expect(res?.status()).toBe(200);
+    await expect(page.getByText("Internal Server Error")).toHaveCount(0);
+  });
+
+  test("bootstrap returns 401 JSON for a guest", async ({ request }) => {
+    const res = await request.get("/api/bootstrap");
+    expect(res.status()).toBe(401);
+    const body = await res.json();
+    expect(body.code).toBe("UNAUTHORIZED");
+  });
+
+  test("login page loads", async ({ page }) => {
+    const res = await page.goto("/login");
+    expect(res?.status()).toBe(200);
+  });
+});
+
 test.describe("FlexMeet real HTTP backend", () => {
   test.skip(
     !hasCredentials,
