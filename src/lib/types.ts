@@ -31,6 +31,7 @@ export interface UserAccount {
   memberCode: string | null;
   accountStatus: AccountStatus;
   initials: string;
+  avatarUrl: string | null;
   createdAt: string;
   updatedAt: string;
 }

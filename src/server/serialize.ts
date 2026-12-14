@@ -66,6 +66,7 @@ export function buildUserAccounts(rows: UserWithProfile[]): UserAccount[] {
       memberCode: p?.memberCode ?? null,
       accountStatus: role === "admin" ? "active" : (p?.accountStatus ?? "active"),
       initials: getInitials(u.name),
+      avatarUrl: p?.avatarPath ? `/api/members/${u.id}/avatar` : null,
       createdAt: u.createdAt.toISOString(),
       updatedAt: u.updatedAt.toISOString(),
     };

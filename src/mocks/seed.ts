@@ -26,6 +26,7 @@ function makeMember(
     memberCode,
     accountStatus,
     initials: getInitials(name),
+    avatarUrl: null,
     createdAt: "2026-10-01T08:00:00+07:00",
     updatedAt: "2026-12-01T08:00:00+07:00",
   };
@@ -40,6 +41,7 @@ export function createInitialSeed(): FlexMeetStateSnapshot {
     memberCode: "FB-001",
     accountStatus: "active",
     initials: "RW",
+    avatarUrl: null,
     createdAt: "2026-09-01T08:00:00+07:00",
     updatedAt: "2026-12-01T08:00:00+07:00",
   };

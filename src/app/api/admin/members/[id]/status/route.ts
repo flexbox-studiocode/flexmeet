@@ -69,6 +69,7 @@ export async function PATCH(
       memberCode: profile?.memberCode ?? null,
       accountStatus: profile?.accountStatus ?? status,
       initials: getInitials(target.name),
+      avatarUrl: profile?.avatarPath ? `/api/members/${target.id}/avatar` : null,
       createdAt: target.createdAt.toISOString(),
       updatedAt: target.updatedAt.toISOString(),
     };

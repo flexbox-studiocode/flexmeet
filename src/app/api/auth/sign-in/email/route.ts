@@ -112,6 +112,7 @@ export async function POST(request: Request): Promise<Response> {
         memberCode: profile?.memberCode ?? null,
         accountStatus: profile?.accountStatus ?? "active",
         initials: getInitials(session.user.name),
+        avatarUrl: profile?.avatarPath ? `/api/members/${session.user.id}/avatar` : null,
         createdAt: new Date(session.user.createdAt).toISOString(),
         updatedAt: new Date(session.user.updatedAt).toISOString(),
       },

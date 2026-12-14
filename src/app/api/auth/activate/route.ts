@@ -169,6 +169,7 @@ export async function POST(request: Request): Promise<Response> {
       memberCode: row.p.memberCode ?? null,
       accountStatus: "active" as const,
       initials: getInitials(row.u.name),
+      avatarUrl: row.p.avatarPath ? `/api/members/${row.u.id}/avatar` : null,
       createdAt: row.u.createdAt.toISOString(),
       updatedAt: row.u.updatedAt.toISOString(),
     },

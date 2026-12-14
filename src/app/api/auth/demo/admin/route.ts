@@ -49,6 +49,7 @@ export async function POST(): Promise<Response> {
         memberCode: null,
         accountStatus: "active",
         initials: getInitials(admin.name),
+        avatarUrl: null,
         createdAt: admin.createdAt.toISOString(),
         updatedAt: admin.updatedAt.toISOString(),
       },

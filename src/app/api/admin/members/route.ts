@@ -93,6 +93,7 @@ export async function POST(request: Request): Promise<Response> {
       memberCode: dto.memberCode?.trim() || null,
       accountStatus: "invited",
       initials: getInitials(dto.name),
+      avatarUrl: null,
       createdAt: now.toISOString(),
       updatedAt: now.toISOString(),
       activationToken,

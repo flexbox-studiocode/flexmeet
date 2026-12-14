@@ -51,6 +51,7 @@ export async function PATCH(request: Request): Promise<Response> {
       memberCode: actor.memberCode,
       accountStatus: actor.accountStatus,
       initials: getInitials(updated.name),
+      avatarUrl: null,
       createdAt: updated.createdAt.toISOString(),
       updatedAt: updated.updatedAt.toISOString(),
     });

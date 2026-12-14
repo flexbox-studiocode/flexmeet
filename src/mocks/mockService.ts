@@ -389,6 +389,7 @@ export class MockFlexMeetService implements FlexMeetService {
       memberCode: dto.memberCode?.trim() || null,
       accountStatus: "invited",
       initials: getInitials(dto.name),
+      avatarUrl: null,
       createdAt: now,
       updatedAt: now,
     };

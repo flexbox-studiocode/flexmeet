@@ -55,6 +55,7 @@ export async function POST(): Promise<Response> {
         memberCode: member.p.memberCode ?? null,
         accountStatus: "active",
         initials: getInitials(member.u.name),
+        avatarUrl: member.p.avatarPath ? `/api/members/${member.u.id}/avatar` : null,
         createdAt: member.u.createdAt.toISOString(),
         updatedAt: member.u.updatedAt.toISOString(),
       },
