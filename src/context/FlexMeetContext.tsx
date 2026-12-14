@@ -55,11 +55,6 @@ interface FlexMeetContextValue {
     token?: string
   ) => Promise<AuthSession>;
   logout: () => Promise<void>;
-  updateProfile: (name: string, email: string) => Promise<UserAccount>;
-  changePassword: (
-    currentPassword: string,
-    newPassword: string
-  ) => Promise<void>;
 
   // Member actions
   checkinWithQr: (
@@ -278,14 +273,6 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
       logout: async () => {
         await flexMeetService.logout();
         await refresh();
-      },
-      updateProfile: async (name, email) => {
-        const res = await flexMeetService.updateProfile({ name, email });
-        await refresh();
-        return res;
-      },
-      changePassword: async (currentPassword, newPassword) => {
-        await flexMeetService.changePassword({ currentPassword, newPassword });
       },
 
       checkinWithQr: async (qrCredential, meetingId) => {

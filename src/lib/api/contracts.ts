@@ -24,16 +24,6 @@ export interface ActivateAccountDto {
   token?: string;
 }
 
-export interface UpdateProfileDto {
-  name: string;
-  email: string;
-}
-
-export interface ChangePasswordDto {
-  currentPassword: string;
-  newPassword: string;
-}
-
 export interface CheckinQrDto {
   qrCredential: string;
   meetingId?: string;
@@ -147,8 +137,6 @@ export interface FlexMeetService {
   loginDemoMember(): Promise<AuthSession>;
   activateAccount(dto: ActivateAccountDto): Promise<AuthSession>;
   logout(): Promise<void>;
-  updateProfile(dto: UpdateProfileDto): Promise<UserAccount>;
-  changePassword(dto: ChangePasswordDto): Promise<void>;
 
   // Member check-in & permissions
   checkinWithQr(dto: CheckinQrDto): Promise<CheckinResult>;

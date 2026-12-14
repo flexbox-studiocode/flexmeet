@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("FlexMeet — End-to-End Member & Admin Journeys + Responsive Audit", () => {
-  test("Member end-to-end journey: login, QR check-in, duplicate guard, token expired, recap, streak, permissions, profile", async ({
+  test("Member end-to-end journey: login, QR check-in, duplicate guard, token expired, recap, streak, permissions, profil dihapus", async ({
     page,
   }) => {
     const consoleErrors: string[] = [];
@@ -83,17 +83,15 @@ test.describe("FlexMeet — End-to-End Member & Admin Journeys + Responsive Audi
     await page.goto("/permissions/lr-nara-nov21");
     await expect(page.getByRole("heading", { name: "Izin disetujui" })).toBeVisible();
 
-    // Profile & Change Password
+    // Profil mandiri sudah dihapus: rute lama dialihkan ke dashboard
     await page.goto("/profile");
-    await expect(page.getByRole("heading", { name: "Akun saya" })).toBeVisible();
-    await page.getByRole("link", { name: "Ubah kata sandi" }).click();
-    await expect(page).toHaveURL(/\/profile\/password/);
+    await expect(page).toHaveURL(/\/dashboard/);
 
-    await page.getByLabel("Kata sandi saat ini", { exact: true }).fill("oldpassword");
-    await page.getByLabel("Kata sandi baru", { exact: true }).fill("newpassword123");
-    await page.getByLabel("Ulangi kata sandi baru", { exact: true }).fill("newpassword123");
-    await page.getByRole("button", { name: "Simpan kata sandi" }).click();
-    await expect(page).toHaveURL(/\/profile/);
+    await page.goto("/profile/password");
+    await expect(page).toHaveURL(/\/dashboard/);
+
+    // Navigasi anggota tidak lagi memuat tautan Profil
+    await expect(page.getByRole("link", { name: "Profil" })).toHaveCount(0);
 
     expect(consoleErrors).toEqual([]);
   });
@@ -225,7 +223,6 @@ test.describe("FlexMeet — End-to-End Member & Admin Journeys + Responsive Audi
       "/attendance",
       "/streak",
       "/permissions",
-      "/profile",
       "/admin/dashboard",
       "/admin/meetings",
       "/admin/attendance",

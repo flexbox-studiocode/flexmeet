@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -13,7 +13,7 @@ import {
   LogOut,
   ScanLine,
   TrendingUp,
-  User,
+  X,
 } from "lucide-react";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { Avatar } from "@/components/ui/Card";
@@ -32,46 +32,129 @@ export function MemberHeader({
 }: MemberHeaderProps) {
   const router = useRouter();
   const { currentUser } = useFlexMeet();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   if (!currentUser) return null;
 
   return (
-    <header className="sticky top-0 z-30 flex h-[68px] w-full items-center justify-between border-b border-[#d8e2f2] bg-white px-5 lg:hidden">
-      {mode === "brand" ? (
-        <>
-          <Link href="/dashboard" aria-label="Beranda FlexBox">
-            <BrandLogo size="sm" />
-          </Link>
-          <Link
-            href="/profile"
-            aria-label={`Profil ${currentUser.name}`}
-            className="rounded-full transition-transform hover:scale-[1.03]"
-          >
-            <Avatar initials={currentUser.initials} size="sm" />
-          </Link>
-        </>
-      ) : (
-        <div className="flex min-w-0 items-center gap-3">
+    <>
+      <header className="sticky top-0 z-30 flex h-[68px] w-full items-center justify-between border-b border-[#d8e2f2] bg-white px-5 lg:hidden">
+        {mode === "brand" ? (
+          <>
+            <Link href="/dashboard" aria-label="Beranda FlexBox">
+              <BrandLogo size="sm" />
+            </Link>
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              aria-label="Buka menu akun"
+              className="rounded-full transition-transform hover:scale-[1.03]"
+            >
+              <Avatar initials={currentUser.initials} size="sm" />
+            </button>
+          </>
+        ) : (
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                if (backHref) {
+                  router.push(backHref);
+                } else {
+                  router.back();
+                }
+              }}
+              aria-label="Kembali"
+              className="inline-flex h-[41px] w-[41px] shrink-0 items-center justify-center rounded-[8px] bg-[#e8eff9] text-[#162644] transition-colors hover:bg-[#dce7f7] cursor-pointer"
+            >
+              <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={2} />
+            </button>
+            <span className="truncate text-[17px] font-bold text-[#162644]">
+              {title}
+            </span>
+          </div>
+        )}
+      </header>
+      <MemberMobileDrawer open={menuOpen} onClose={() => setMenuOpen(false)} />
+    </>
+  );
+}
+
+function MemberMobileDrawer({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  const { currentUser, logout } = useFlexMeet();
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  if (!open || !currentUser) return null;
+
+  const handleLogout = async () => {
+    await logout();
+    router.push("/login");
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Menu akun anggota"
+      className="fixed inset-0 z-50 flex justify-end bg-[#162644]/50 backdrop-blur-[1px] lg:hidden"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div className="flex h-full w-[80%] max-w-[320px] flex-col bg-white shadow-xl">
+        <div className="flex items-center justify-between border-b border-[#d8e2f2] px-5 py-4">
+          <span className="text-[15px] font-bold text-[#162644]">Akun saya</span>
           <button
             type="button"
-            onClick={() => {
-              if (backHref) {
-                router.push(backHref);
-              } else {
-                router.back();
-              }
-            }}
-            aria-label="Kembali"
-            className="inline-flex h-[41px] w-[41px] shrink-0 items-center justify-center rounded-[8px] bg-[#e8eff9] text-[#162644] transition-colors hover:bg-[#dce7f7] cursor-pointer"
+            onClick={onClose}
+            aria-label="Tutup menu"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] text-[#4a5d7a] hover:bg-[#e8eff9]"
           >
-            <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={2} />
+            <X className="h-4 w-4" strokeWidth={2} />
           </button>
-          <span className="truncate text-[17px] font-bold text-[#162644]">
-            {title}
-          </span>
         </div>
-      )}
-    </header>
+
+        <div className="flex items-center gap-3 border-b border-[#d8e2f2] px-5 py-4">
+          <Avatar initials={currentUser.initials} size="md" />
+          <div className="min-w-0">
+            <p className="truncate text-[14px] font-bold text-[#162644]">
+              {currentUser.name}
+            </p>
+            <p className="truncate text-[12px] text-[#4a5d7a]">
+              {currentUser.memberCode || "Anggota FlexBox"}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex-1" />
+
+        <div className="border-t border-[#d8e2f2] p-4">
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex w-full items-center gap-2.5 rounded-[10px] bg-[#e8eff9] px-4 py-3 text-[14px] font-bold text-[#162644] transition-colors hover:bg-[#dce7f7]"
+          >
+            <LogOut className="h-4 w-4" strokeWidth={1.9} />
+            Keluar
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -79,7 +162,6 @@ const MEMBER_NAV_ITEMS = [
   { label: "Beranda", href: "/dashboard", icon: Home, match: ["/dashboard"] },
   { label: "Rekap", href: "/attendance", icon: Clock, match: ["/attendance"] },
   { label: "Izin", href: "/permissions", icon: FileText, match: ["/permissions"] },
-  { label: "Profil", href: "/profile", icon: User, match: ["/profile"] },
 ];
 
 const MEMBER_DESKTOP_NAV = [
@@ -89,7 +171,6 @@ const MEMBER_DESKTOP_NAV = [
   { label: "Rekap absensi", href: "/attendance", icon: Clock },
   { label: "Streak", href: "/streak", icon: TrendingUp },
   { label: "Izin", href: "/permissions", icon: FileText },
-  { label: "Profil", href: "/profile", icon: User },
 ];
 
 function isNavActive(pathname: string, href: string): boolean {
@@ -207,10 +288,7 @@ function MemberDesktopSidebar() {
 
       <div className="border-t border-[#d8e2f2] p-4">
         <div className="flex items-center justify-between gap-2">
-          <Link
-            href="/profile"
-            className="flex min-w-0 items-center gap-2.5 rounded-[8px] p-1 transition-colors hover:bg-[#f3f6fc]"
-          >
+          <div className="flex min-w-0 items-center gap-2.5 rounded-[8px] p-1">
             <Avatar initials={currentUser.initials} size="sm" />
             <div className="min-w-0">
               <p className="truncate text-[13px] font-bold text-[#162644]">
@@ -220,7 +298,7 @@ function MemberDesktopSidebar() {
                 {currentUser.memberCode || "Anggota FlexBox"}
               </p>
             </div>
-          </Link>
+          </div>
           <button
             type="button"
             onClick={handleLogout}

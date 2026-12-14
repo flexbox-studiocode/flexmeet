@@ -35,18 +35,6 @@ class HttpFlexMeetService implements FlexMeetService {
   logout = () =>
     apiRequest<void>("/auth/sign-out", { method: "POST" });
 
-  updateProfile = (dto: Parameters<FlexMeetService["updateProfile"]>[0]) =>
-    apiRequest<Awaited<ReturnType<FlexMeetService["updateProfile"]>>>("/member/profile", {
-      method: "PATCH",
-      body: JSON.stringify(dto),
-    });
-
-  changePassword = (dto: Parameters<FlexMeetService["changePassword"]>[0]) =>
-    apiRequest<void>("/auth/change-password", {
-      method: "POST",
-      body: JSON.stringify(dto),
-    });
-
   checkinWithQr = (dto: Parameters<FlexMeetService["checkinWithQr"]>[0]) =>
     apiRequest<Awaited<ReturnType<FlexMeetService["checkinWithQr"]>>>("/attendance/check-in/qr", {
       method: "POST",

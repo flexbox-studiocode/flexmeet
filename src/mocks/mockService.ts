@@ -1,6 +1,5 @@
 import type {
   ActivateAccountDto,
-  ChangePasswordDto,
   CheckinQrDto,
   CheckinTokenDto,
   CorrectAttendanceDto,
@@ -15,7 +14,6 @@ import type {
   ReviewLeaveRequestDto,
   SubmitLeaveRequestDto,
   UpdateMemberDto,
-  UpdateProfileDto,
 } from "../lib/api/contracts";
 import type {
   AttendanceRecord,
@@ -173,28 +171,6 @@ export class MockFlexMeetService implements FlexMeetService {
     const state = loadState();
     state.session = null;
     saveState(state);
-  }
-
-  async updateProfile(dto: UpdateProfileDto): Promise<UserAccount> {
-    const state = loadState();
-    if (!state.session) throw new Error("Sesi tidak ditemukan.");
-    const user = state.users.find((u) => u.id === state.session!.user.id);
-    if (!user) throw new Error("Akun tidak ditemukan.");
-
-    user.name = dto.name.trim();
-    user.email = dto.email.trim();
-    user.initials = getInitials(user.name);
-    user.updatedAt = new Date().toISOString();
-    state.session.user = { ...user };
-    saveState(state);
-    return user;
-  }
-
-  async changePassword(dto: ChangePasswordDto): Promise<void> {
-    if (!dto.currentPassword || dto.newPassword.length < 8) {
-      throw new Error("Kata sandi baru minimal 8 karakter.");
-    }
-    // Simulated password update in frontend mock layer
   }
 
   private performCheckin(
