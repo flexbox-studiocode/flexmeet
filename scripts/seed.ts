@@ -1,4 +1,4 @@
-import "dotenv/config";
+import { config } from "dotenv";
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { hashPassword } from "better-auth/crypto";
@@ -16,13 +16,35 @@ import { hashPassword } from "better-auth/crypto";
  *
  * Run with: npm run db:seed
  * Uses MIGRATION_DATABASE_URL (schema owner) so it can also write seed rows.
+ *
+ * The built-in passwords are published in the docs, so seeding a non-loopback
+ * database (a deploy, a shared staging box) requires explicit SEED_*_PASSWORD
+ * values: otherwise this script would create an admin with known credentials.
  */
+
+config({ path: ".env.local" });
+config();
 
 const url = process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL;
 if (!url) {
   console.error(
     "[seed] MIGRATION_DATABASE_URL (or DATABASE_URL) is not set. Add it to .env.local."
   );
+  process.exit(1);
+}
+
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]", "postgres", "db", "host.docker.internal"]);
+try {
+  const host = new URL(url).hostname;
+  if (!LOCAL_HOSTS.has(host) && !(process.env.SEED_ADMIN_PASSWORD && process.env.SEED_MEMBER_PASSWORD)) {
+    console.error(
+      `[seed] refusing to seed a non-local database (${host}) with the documented default passwords.\n` +
+        "        Set SEED_ADMIN_PASSWORD and SEED_MEMBER_PASSWORD to real values first."
+    );
+    process.exit(1);
+  }
+} catch {
+  console.error("[seed] MIGRATION_DATABASE_URL is not a valid URL.");
   process.exit(1);
 }
 
@@ -64,7 +86,7 @@ async function upsertAccount({
     await sql`
       UPDATE "user"
          SET name = ${name}, role = ${role}, banned = false, "ban_reason" = NULL,
-             "email_verified" = true, "updated_at" = now()
+             "ban_expires" = NULL, "email_verified" = true, "updated_at" = now()
        WHERE id = ${userId}
     `;
   } else {
