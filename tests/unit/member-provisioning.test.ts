@@ -19,8 +19,14 @@ describe("createMemberSchema", () => {
     expect(createMemberSchema.safeParse({ ...base, memberCode: "FB 101!" }).success).toBe(false);
   });
   it("provisionMode opsional — pemanggilan lama tanpa mode tetap valid", () => {
-    // Absent provisionMode keeps the invite flow (route defaults to "invite").
+    // Tanpa provisionMode, alur undangan (default di route) tetap berlaku.
     expect(createMemberSchema.safeParse(base).success).toBe(true);
+  });
+  it("menolak memberCode kosong eksplisit", () => {
+    expect(createMemberSchema.safeParse({ ...base, memberCode: "" }).success).toBe(false);
+  });
+  it("menolak memberCode yang hanya berisi spasi", () => {
+    expect(createMemberSchema.safeParse({ ...base, memberCode: "   " }).success).toBe(false);
   });
   it("menerima direct provisioning dengan nilai valid", () => {
     const res = createMemberSchema.safeParse({

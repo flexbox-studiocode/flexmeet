@@ -60,9 +60,9 @@ export const createMemberSchema = z
     email: z.string().trim().email("Masukkan alamat email yang valid."),
     memberCode: z.string().trim().max(24, "Maksimal 24 karakter.").optional(),
     password: z.string().min(8, "Kata sandi minimal 8 karakter.").optional(),
-    // Optional: absent means the caller keeps the invite flow. The route
-    // resolves the default; a schema-level `.default()` would desync the
-    // useForm/zodResolver typing in the admin member pages.
+    // Opsional: tanpa provisionMode, alur undangan tetap berjalan. Default
+    // diselesaikan di route; `.default()` di tingkat schema akan merusak
+    // pengetikan useForm/zodResolver di halaman anggota admin.
     provisionMode: provisionModeSchema.optional(),
   })
   .superRefine((data, ctx) => {
@@ -73,7 +73,9 @@ export const createMemberSchema = z
         message: "Kata sandi wajib diisi untuk pembuatan akun langsung.",
       });
     }
-    if (data.memberCode !== undefined && data.memberCode !== "") {
+    // Kode anggota hanya boleh absen (undefined) atau berisi nilai sah:
+    // minimal 3 karakter setelah trim dan hanya huruf, angka, tanda hubung.
+    if (data.memberCode !== undefined) {
       const memberCode = memberCodeSchema.safeParse(data.memberCode);
       if (!memberCode.success) {
         ctx.addIssue({
