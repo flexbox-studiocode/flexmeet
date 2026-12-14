@@ -34,9 +34,11 @@ const ADMIN_NAV = [
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { currentUser, logout, hydrated } = useFlexMeet();
+  const { currentUser, logout, hydrated, bootstrapError, retryBootstrap } =
+    useFlexMeet();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [todayLabel, setTodayLabel] = useState("");
+  const [retrying, setRetrying] = useState(false);
 
   useEffect(() => {
     setTodayLabel(
@@ -70,6 +72,35 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#f3f6fc]">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#d8e2f2] border-t-[#183a71]" />
+      </div>
+    );
+  }
+
+  if (bootstrapError && !currentUser) {
+    const handleRetry = async () => {
+      setRetrying(true);
+      try {
+        await retryBootstrap();
+      } finally {
+        setRetrying(false);
+      }
+    };
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f3f6fc] px-4">
+        <div className="w-full max-w-[440px] rounded-[12px] border border-[#d8e2f2] bg-white p-6 text-center">
+          <h1 className="text-[20px] font-bold leading-snug text-[#162644]">
+            Data admin gagal dimuat
+          </h1>
+          <p className="mt-2 text-[13px] text-[#4a5d7a]">{bootstrapError}</p>
+          <button
+            type="button"
+            onClick={handleRetry}
+            disabled={retrying}
+            className="mt-5 inline-flex h-[44px] items-center justify-center rounded-[8px] bg-[#183a71] px-5 text-[14px] font-bold text-white transition-colors hover:bg-[#122d59] disabled:opacity-60 cursor-pointer"
+          >
+            {retrying ? "Mencoba lagi…" : "Coba lagi"}
+          </button>
+        </div>
       </div>
     );
   }
