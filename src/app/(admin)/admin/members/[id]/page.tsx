@@ -11,6 +11,7 @@ import { FormField, PasswordInput, TextInput } from "@/components/ui/FormControl
 import { Modal } from "@/components/ui/Modal";
 import { StatusBadge, accountBadgeTone } from "@/components/ui/StatusBadge";
 import { MemberAvatarUpload } from "@/components/members/MemberAvatarUpload";
+import { MemberIdentityCardDialog } from "@/components/members/MemberIdentityCardDialog";
 import { createMemberSchema, emptyToUndefined } from "@/lib/validation";
 import { useFlexMeet } from "@/context/FlexMeetContext";
 import { accountStatusLabel } from "@/lib/format";
@@ -240,6 +241,7 @@ export default function AdminManageMemberPage() {
             >
               {statusBusy ? "Mengaktifkan..." : "Aktifkan kembali"}
             </Button>
+            <MemberIdentityCardDialog memberId={member.id} />
           </div>
         </Card>
       </div>
@@ -369,6 +371,7 @@ export default function AdminManageMemberPage() {
         </div>
       </div>
       {resetPasswordDialog}
+      <MemberIdentityCardDialog memberId={member.id} />
     </div>
   );
 }

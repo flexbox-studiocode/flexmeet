@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { StatusBadge, accountBadgeTone } from "@/components/ui/StatusBadge";
 import { useFlexMeet } from "@/context/FlexMeetContext";
 import { accountStatusLabel } from "@/lib/format";
+import { MemberIdentityCardDialog } from "@/components/members/MemberIdentityCardDialog";
 
 export default function AdminMembersPage() {
   const { state } = useFlexMeet();
@@ -139,12 +140,19 @@ export default function AdminMembersPage() {
                       </StatusBadge>
                     </td>
                     <td className="px-6">
-                      <Link
-                        href={`/admin/members/${member.id}`}
-                        className="font-bold text-[#2052a0] hover:underline"
-                      >
-                        Kelola →
-                      </Link>
+                      <div className="flex items-center gap-4">
+                        <MemberIdentityCardDialog
+                          memberId={member.id}
+                          triggerLabel="Kartu"
+                          triggerClassName="font-bold text-[#2052a0] hover:underline cursor-pointer"
+                        />
+                        <Link
+                          href={`/admin/members/${member.id}`}
+                          className="font-bold text-[#2052a0] hover:underline"
+                        >
+                          Kelola →
+                        </Link>
+                      </div>
                     </td>
                   </tr>
                 ))
