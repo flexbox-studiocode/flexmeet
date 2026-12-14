@@ -13,12 +13,12 @@ let cached: Database | null = null;
 
 export function getDb(): Database {
   if (cached) return cached;
-  // A connection string is required at runtime. The placeholder below keeps
-  // module evaluation (e.g. `next build`) from throwing; postgres-js does not
-  // open a socket until the first query actually runs.
-  const url =
-    process.env.DATABASE_URL ||
-    "postgres://flexmeet_app@127.0.0.1:5432/flexmeet_db";
+  const url = process.env.DATABASE_URL;
+  if (!url) {
+    throw new Error(
+      "Missing DATABASE_URL environment variable. Configure .env.local with the local runtime PostgreSQL connection string."
+    );
+  }
   const client = postgres(url, {
     prepare: false,
     max: 10,
