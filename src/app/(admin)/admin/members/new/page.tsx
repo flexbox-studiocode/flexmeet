@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { FormField, TextInput } from "@/components/ui/FormControls";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { createMemberSchema } from "@/lib/validation";
+import { createMemberSchema, emptyToUndefined } from "@/lib/validation";
 import { useFlexMeet } from "@/context/FlexMeetContext";
 import type { UserAccount } from "@/lib/types";
 import type { z } from "zod";
@@ -29,7 +29,9 @@ export default function AdminCreateMemberPage() {
     defaultValues: {
       name: "",
       email: "",
-      memberCode: "",
+      // Kode anggota opsional: nilai kosong dibiarkan undefined agar tidak
+      // ditolak skema, sesuai `setValueAs` pada field di bawah.
+      memberCode: undefined,
     },
   });
 
@@ -152,7 +154,7 @@ export default function AdminCreateMemberPage() {
               <TextInput
                 id="member-code"
                 placeholder="FB-025"
-                {...register("memberCode")}
+                {...register("memberCode", { setValueAs: emptyToUndefined })}
               />
             </FormField>
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createMemberSchema } from "@/lib/validation";
+import { createMemberSchema, emptyToUndefined } from "@/lib/validation";
 
 const base = { name: "Nara Putri", email: "nara@flexbox.local", memberCode: "FB-101" };
 
@@ -33,6 +33,27 @@ describe("createMemberSchema", () => {
       ...base,
       provisionMode: "direct",
       password: "rahasia123",
+    });
+    expect(res.success).toBe(true);
+  });
+});
+
+describe("emptyToUndefined (transform nilai form)", () => {
+  it("mengubah string kosong dan spasi menjadi undefined", () => {
+    expect(emptyToUndefined("")).toBeUndefined();
+    expect(emptyToUndefined("   ")).toBeUndefined();
+  });
+  it("mempertahankan nilai kode yang terisi", () => {
+    expect(emptyToUndefined("FB-101")).toBe("FB-101");
+  });
+  it("meneruskan undefined tanpa perubahan", () => {
+    expect(emptyToUndefined(undefined)).toBeUndefined();
+  });
+  it("membuat form tanpa kode anggota lolos skema", () => {
+    const res = createMemberSchema.safeParse({
+      name: base.name,
+      email: base.email,
+      memberCode: emptyToUndefined(""),
     });
     expect(res.success).toBe(true);
   });

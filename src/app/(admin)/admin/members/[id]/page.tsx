@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { FormField, TextInput } from "@/components/ui/FormControls";
 import { StatusBadge, accountBadgeTone } from "@/components/ui/StatusBadge";
-import { createMemberSchema } from "@/lib/validation";
+import { createMemberSchema, emptyToUndefined } from "@/lib/validation";
 import { useFlexMeet } from "@/context/FlexMeetContext";
 import { accountStatusLabel } from "@/lib/format";
 import type { z } from "zod";
@@ -38,7 +38,8 @@ export default function AdminManageMemberPage() {
     defaultValues: {
       name: member?.name || "",
       email: member?.email || "",
-      memberCode: member?.memberCode || "",
+      // Kode anggota opsional: kosong → undefined agar lolos skema.
+      memberCode: member?.memberCode || undefined,
     },
   });
 
@@ -47,7 +48,7 @@ export default function AdminManageMemberPage() {
       reset({
         name: member.name,
         email: member.email,
-        memberCode: member.memberCode || "",
+        memberCode: member.memberCode || undefined,
       });
     }
   }, [member, reset]);
@@ -181,7 +182,10 @@ export default function AdminManageMemberPage() {
               htmlFor="edit-member-code"
               error={errors.memberCode?.message}
             >
-              <TextInput id="edit-member-code" {...register("memberCode")} />
+              <TextInput
+                id="edit-member-code"
+                {...register("memberCode", { setValueAs: emptyToUndefined })}
+              />
             </FormField>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-3">

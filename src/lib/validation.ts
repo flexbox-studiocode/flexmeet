@@ -54,6 +54,16 @@ export const memberCodeSchema = z
 
 export const provisionModeSchema = z.enum(["invite", "direct"]);
 
+/**
+ * Transform nilai form: string kosong (atau hanya spasi) menjadi `undefined`
+ * agar field opsional tidak dianggap terisi. Dipakai `setValueAs` di halaman
+ * admin anggota, bukan untuk melonggarkan skema API.
+ */
+export function emptyToUndefined<T>(value: T): T | undefined {
+  if (typeof value === "string" && value.trim() === "") return undefined;
+  return value;
+}
+
 export const createMemberSchema = z
   .object({
     name: z.string().trim().min(2, "Nama lengkap wajib diisi."),
