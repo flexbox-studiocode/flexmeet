@@ -9,7 +9,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import type { FlexMeetStateSnapshot } from "@/lib/api/contracts";
+import type { FlexMeetStateSnapshot, MemberAvatarResult } from "@/lib/api/contracts";
 import { flexMeetService, isMockMode } from "@/lib/api/service";
 import { createInitialSeed } from "@/mocks/seed";
 import type {
@@ -95,6 +95,11 @@ interface FlexMeetContextValue {
     memberId: string,
     status: "active" | "suspended"
   ) => Promise<UserAccount>;
+  uploadMemberAvatar: (
+    memberId: string,
+    dataUrl: string
+  ) => Promise<MemberAvatarResult>;
+  removeMemberAvatar: (memberId: string) => Promise<MemberAvatarResult>;
   createOneTimeMeeting: Parameters<
     typeof flexMeetService.createOneTimeMeeting
   >[0] extends infer P
@@ -321,6 +326,16 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
       },
       setMemberStatus: async (memberId, status) => {
         const res = await flexMeetService.setMemberStatus(memberId, status);
+        await refresh();
+        return res;
+      },
+      uploadMemberAvatar: async (memberId, dataUrl) => {
+        const res = await flexMeetService.uploadMemberAvatar(memberId, dataUrl);
+        await refresh();
+        return res;
+      },
+      removeMemberAvatar: async (memberId) => {
+        const res = await flexMeetService.removeMemberAvatar(memberId);
         await refresh();
         return res;
       },

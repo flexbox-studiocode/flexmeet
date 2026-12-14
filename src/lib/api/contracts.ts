@@ -71,6 +71,11 @@ export interface UpdateMemberDto {
   memberCode?: string;
 }
 
+/** Hasil operasi avatar: URL sajikan atau `null` bila avatar dihapus. */
+export interface MemberAvatarResult {
+  avatarUrl: string | null;
+}
+
 export interface CreateOneTimeMeetingDto {
   title: string;
   description?: string;
@@ -154,6 +159,11 @@ export interface FlexMeetService {
     memberId: string,
     status: "active" | "suspended"
   ): Promise<UserAccount>;
+  uploadMemberAvatar(
+    memberId: string,
+    dataUrl: string
+  ): Promise<MemberAvatarResult>;
+  removeMemberAvatar(memberId: string): Promise<MemberAvatarResult>;
 
   // Admin: Meetings & Participants
   createOneTimeMeeting(dto: CreateOneTimeMeetingDto): Promise<Meeting>;

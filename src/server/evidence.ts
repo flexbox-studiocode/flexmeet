@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { AppError } from "@/server/errors";
 
@@ -98,4 +98,18 @@ export async function readEvidence(
   const buffer = await readFile(path.join(EVIDENCE_DIR, safe));
   const ext = safe.split(".").pop() ?? "";
   return { buffer, mimeType: EXT_MIME[ext] ?? "application/octet-stream" };
+}
+
+/** Hapus berkas bukti/avatar. Tertangkap ENOENT agar idempoten (best-effort). */
+export async function deleteEvidence(storedName: string): Promise<void> {
+  const safe = path.basename(storedName);
+  if (safe !== storedName) {
+    throw new AppError("NOT_FOUND", "Bukti tidak ditemukan.", 404);
+  }
+  try {
+    await unlink(path.join(EVIDENCE_DIR, safe));
+  } catch (err) {
+    const e = err as NodeJS.ErrnoException;
+    if (e.code !== "ENOENT") throw e;
+  }
 }

@@ -10,6 +10,7 @@ import type {
   FlexMeetService,
   FlexMeetStateSnapshot,
   LoginDto,
+  MemberAvatarResult,
   OpenAttendanceSessionDto,
   ReviewLeaveRequestDto,
   SubmitLeaveRequestDto,
@@ -456,6 +457,70 @@ export class MockFlexMeetService implements FlexMeetService {
 
     saveState(state);
     return member;
+  }
+
+  /**
+   * Mode mock: avatar disimpan sebagai data URL langsung di state (tanpa
+   * menyentuh filesystem). Validasi ukuran/MIME mengikuti aturan server.
+   */
+  async uploadMemberAvatar(
+    memberId: string,
+    dataUrl: string
+  ): Promise<MemberAvatarResult> {
+    const state = loadState();
+    const member = state.users.find((u) => u.id === memberId);
+    if (!member) throw new Error("Anggota tidak ditemukan.");
+
+    const match = /^data:(image\/(?:jpeg|png|webp));base64,(.*)$/s.exec(dataUrl);
+    if (!match) {
+      throw new Error("Format foto harus JPEG, PNG, atau WebP.");
+    }
+    // Perkiraan ukuran hasil decode base64, sama dengan batas di server.
+    if (Math.floor((match[2].length * 3) / 4) > 5 * 1024 * 1024) {
+      throw new Error("Ukuran foto maksimal 5 MB.");
+    }
+
+    member.avatarUrl = dataUrl;
+    member.updatedAt = new Date().toISOString();
+
+    state.auditLogs.unshift({
+      id: uid("aud"),
+      actorId: state.session?.user.id || "usr-admin-1",
+      actorName: state.session?.user.name || "Raka Wijaya",
+      action: "member.avatar_updated",
+      entityType: "member",
+      entityId: member.id,
+      targetUserName: member.name,
+      reason: "Foto avatar anggota diperbarui oleh admin.",
+      createdAt: new Date().toISOString(),
+    });
+
+    saveState(state);
+    return { avatarUrl: member.avatarUrl };
+  }
+
+  async removeMemberAvatar(memberId: string): Promise<MemberAvatarResult> {
+    const state = loadState();
+    const member = state.users.find((u) => u.id === memberId);
+    if (!member) throw new Error("Anggota tidak ditemukan.");
+
+    member.avatarUrl = null;
+    member.updatedAt = new Date().toISOString();
+
+    state.auditLogs.unshift({
+      id: uid("aud"),
+      actorId: state.session?.user.id || "usr-admin-1",
+      actorName: state.session?.user.name || "Raka Wijaya",
+      action: "member.avatar_updated",
+      entityType: "member",
+      entityId: member.id,
+      targetUserName: member.name,
+      reason: "Foto avatar anggota dihapus oleh admin.",
+      createdAt: new Date().toISOString(),
+    });
+
+    saveState(state);
+    return { avatarUrl: null };
   }
 
   async createOneTimeMeeting(dto: CreateOneTimeMeetingDto): Promise<Meeting> {

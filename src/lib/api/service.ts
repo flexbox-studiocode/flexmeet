@@ -89,6 +89,18 @@ class HttpFlexMeetService implements FlexMeetService {
       { method: "PATCH", body: JSON.stringify({ status }) }
     );
 
+  uploadMemberAvatar = (memberId: string, dataUrl: string) =>
+    apiRequest<Awaited<ReturnType<FlexMeetService["uploadMemberAvatar"]>>>(
+      `/admin/members/${memberId}/avatar`,
+      { method: "PUT", body: JSON.stringify({ dataUrl }) }
+    );
+
+  removeMemberAvatar = (memberId: string) =>
+    apiRequest<Awaited<ReturnType<FlexMeetService["removeMemberAvatar"]>>>(
+      `/admin/members/${memberId}/avatar`,
+      { method: "DELETE" }
+    );
+
   createOneTimeMeeting = (dto: Parameters<FlexMeetService["createOneTimeMeeting"]>[0]) =>
     apiRequest<Awaited<ReturnType<FlexMeetService["createOneTimeMeeting"]>>>("/admin/meetings", {
       method: "POST",

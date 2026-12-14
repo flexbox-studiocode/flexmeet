@@ -149,6 +149,7 @@ export interface AuditLog {
   actorName: string;
   action:
     | "member.created"
+    | "member.avatar_updated"
     | "member.suspended"
     | "member.reactivated"
     | "permission.approved"

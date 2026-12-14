@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { FormField, TextInput } from "@/components/ui/FormControls";
 import { StatusBadge, accountBadgeTone } from "@/components/ui/StatusBadge";
+import { MemberAvatarUpload } from "@/components/members/MemberAvatarUpload";
 import { createMemberSchema, emptyToUndefined } from "@/lib/validation";
 import { useFlexMeet } from "@/context/FlexMeetContext";
 import { accountStatusLabel } from "@/lib/format";
@@ -201,45 +202,60 @@ export default function AdminManageMemberPage() {
           </form>
         </Card>
 
-        <Card className="p-6">
-          <h2 className="text-[18px] font-bold text-[#162644]">Status akun</h2>
-          <div className="mt-3">
-            <StatusBadge
-              tone={accountBadgeTone(member.accountStatus)}
-              minWidth={false}
-              className="px-4"
-            >
-              {accountStatusLabel(member.accountStatus)}
-            </StatusBadge>
-          </div>
-          <p className="mt-3 text-[13px] text-[#4a5d7a]">
-            {member.accountStatus === "active"
-              ? "Akun dapat masuk dan melakukan check-in."
-              : "Anggota belum menyelesaikan aktivasi akun."}
-          </p>
+        <div className="space-y-5">
+          <Card className="p-6">
+            <h2 className="text-[18px] font-bold text-[#162644]">Foto avatar</h2>
+            <p className="mt-1 mb-4 text-[13px] text-[#4a5d7a]">
+              Format JPEG, PNG, atau WebP dengan ukuran maksimal 5 MB.
+            </p>
+            <MemberAvatarUpload
+              memberId={member.id}
+              name={member.name}
+              initials={member.initials}
+              avatarUrl={member.avatarUrl}
+            />
+          </Card>
 
-          <div className="mt-5 space-y-2.5">
-            {member.accountStatus === "invited" && (
+          <Card className="p-6">
+            <h2 className="text-[18px] font-bold text-[#162644]">Status akun</h2>
+            <div className="mt-3">
+              <StatusBadge
+                tone={accountBadgeTone(member.accountStatus)}
+                minWidth={false}
+                className="px-4"
+              >
+                {accountStatusLabel(member.accountStatus)}
+              </StatusBadge>
+            </div>
+            <p className="mt-3 text-[13px] text-[#4a5d7a]">
+              {member.accountStatus === "active"
+                ? "Akun dapat masuk dan melakukan check-in."
+                : "Anggota belum menyelesaikan aktivasi akun."}
+            </p>
+
+            <div className="mt-5 space-y-2.5">
+              {member.accountStatus === "invited" && (
+                <Button
+                  fullWidth
+                  size="sm"
+                  disabled={statusBusy}
+                  onClick={handleReactivate}
+                >
+                  Aktifkan akun
+                </Button>
+              )}
               <Button
+                variant="soft"
                 fullWidth
                 size="sm"
                 disabled={statusBusy}
-                onClick={handleReactivate}
+                onClick={handleSuspend}
               >
-                Aktifkan akun
+                Tangguhkan akun
               </Button>
-            )}
-            <Button
-              variant="soft"
-              fullWidth
-              size="sm"
-              disabled={statusBusy}
-              onClick={handleSuspend}
-            >
-              Tangguhkan akun
-            </Button>
-          </div>
-        </Card>
+            </div>
+          </Card>
+        </div>
       </div>
     </div>
   );
