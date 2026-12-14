@@ -2,7 +2,6 @@
 
 import React, { Suspense } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { Check } from "lucide-react";
 import { MemberHeader } from "@/components/layout/MemberShell";
 import { Button } from "@/components/ui/Button";
@@ -16,35 +15,21 @@ import {
 } from "@/lib/format";
 
 function CheckinSuccessContent() {
-  const searchParams = useSearchParams();
-  const methodParam = searchParams.get("method");
   const { lastCheckinResult, memberStreak, activeMeeting } = useFlexMeet();
 
-  const isToken =
-    methodParam === "token" ||
-    lastCheckinResult?.record.checkinMethod === "token";
-
   const meetingTitle =
-    lastCheckinResult?.meeting.title ||
-    activeMeeting?.title ||
-    "Sync Tim Mingguan";
+    lastCheckinResult?.meeting.title || activeMeeting?.title || "Pertemuan";
   const statusText = lastCheckinResult
     ? attendanceStatusLabel(lastCheckinResult.record.status, "member")
-    : isToken
-      ? "Terlambat"
-      : "Hadir";
+    : "—";
   const timeText = lastCheckinResult?.record.checkedInAt
     ? formatTimeWib(lastCheckinResult.record.checkedInAt)
-    : isToken
-      ? "09.13 WIB"
-      : "09.08 WIB";
+    : "—";
   const methodText = lastCheckinResult
     ? checkinMethodLabel(lastCheckinResult.record.checkinMethod)
-    : isToken
-      ? "Token"
-      : "QR";
+    : "—";
   const streakCount =
-    lastCheckinResult?.newStreak ?? memberStreak?.currentStreak ?? 5;
+    lastCheckinResult?.newStreak ?? memberStreak?.currentStreak ?? 0;
 
   return (
     <div>

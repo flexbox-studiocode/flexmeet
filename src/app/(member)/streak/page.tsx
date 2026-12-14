@@ -1,55 +1,27 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { Check, TrendingUp, X } from "lucide-react";
 import { MemberHeader } from "@/components/layout/MemberShell";
 import { Card } from "@/components/ui/Card";
 import { InfoBanner } from "@/components/ui/InfoBanner";
+import { StreakAchievementDialog } from "@/components/streak/StreakAchievementDialog";
 import { useFlexMeet } from "@/context/FlexMeetContext";
 
-export default function MemberStreakPage() {
-  const { memberStreak } = useFlexMeet();
+import type { UserAccount } from "@/lib/types";
 
-  const currentStreak = memberStreak?.currentStreak ?? 4;
-  const longestStreak = Math.max(memberStreak?.longestStreak ?? 8, 8);
-  const recentMeetings =
-    memberStreak && memberStreak.recentMeetings.length > 0
-      ? memberStreak.recentMeetings
-      : [
-          {
-            meetingId: "1",
-            title: "Review Desain",
-            dateLabel: "25 Nov",
-            status: "present" as const,
-            attended: true,
-          },
-          {
-            meetingId: "2",
-            title: "Sync Tim Mingguan",
-            dateLabel: "28 Nov",
-            status: "present" as const,
-            attended: true,
-          },
-          {
-            meetingId: "3",
-            title: "Review Sprint",
-            dateLabel: "2 Des",
-            status: "late" as const,
-            attended: true,
-          },
-          {
-            meetingId: "4",
-            title: "Sync Tim Mingguan",
-            dateLabel: "5 Des",
-            status: "present" as const,
-            attended: true,
-          },
-        ];
+export default function MemberStreakPage() {
+  const { memberStreak, currentUser } = useFlexMeet();
+  const member = currentUser as UserAccount;
+  const [openDialog, setOpenDialog] = useState(false);
+
+  const currentStreak = memberStreak?.currentStreak ?? 0;
+  const longestStreak = memberStreak?.longestStreak ?? 0;
+  const recentMeetings = memberStreak?.recentMeetings ?? [];
 
   return (
     <div>
       <MemberHeader title="Streak" backHref="/dashboard" />
-
       <main className="px-5 pt-6">
         <h2 className="text-[29px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
           Streak kehadiran
@@ -58,7 +30,7 @@ export default function MemberStreakPage() {
           Lihat rangkaian pertemuan yang kamu hadiri.
         </p>
 
-        {/* Dark Navy Current Streak Card — Figma 1:367 */}
+        {/* Current Streak Card */}
         <section
           aria-label="Streak saat ini"
           className="mt-5 rounded-[12px] bg-[#183a71] p-5 text-white"
@@ -133,6 +105,25 @@ export default function MemberStreakPage() {
         <p className="mt-4 text-[12px] text-[#4a5d7a]">
           Pertemuan opsional dan dibatalkan dilewati.
         </p>
+
+        {/* Streak achievement card (download/share) */}
+        {memberStreak && (
+          <>
+            <button
+              onClick={() => setOpenDialog(true)}
+              className="mt-6 w-full rounded-md bg-[#183a71] text-white px-6 py-3 text-[14px] font-bold hover:bg-[#122d59] transition-colors"
+            >
+              Bagikan kartu pencapaian streak
+            </button>
+
+            <StreakAchievementDialog
+              member={member}
+              streak={memberStreak}
+              open={openDialog}
+              onClose={() => setOpenDialog(false)}
+            />
+          </>
+        )}
       </main>
     </div>
   );
