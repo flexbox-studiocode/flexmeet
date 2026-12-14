@@ -45,11 +45,45 @@ export const leaveRequestSchema = z.object({
   description: z.string().trim().max(500, "Maksimal 500 karakter.").optional(),
 });
 
-export const createMemberSchema = z.object({
-  name: z.string().trim().min(2, "Nama lengkap wajib diisi."),
-  email: z.string().trim().email("Masukkan alamat email yang valid."),
-  memberCode: z.string().trim().max(24, "Maksimal 24 karakter.").optional(),
-});
+export const memberCodeSchema = z
+  .string()
+  .trim()
+  .min(3, "Kode anggota minimal 3 karakter.")
+  .max(24, "Kode anggota maksimal 24 karakter.")
+  .regex(/^[A-Za-z0-9-]+$/, "Kode anggota hanya boleh berisi huruf, angka, dan tanda hubung.");
+
+export const provisionModeSchema = z.enum(["invite", "direct"]);
+
+export const createMemberSchema = z
+  .object({
+    name: z.string().trim().min(2, "Nama lengkap wajib diisi."),
+    email: z.string().trim().email("Masukkan alamat email yang valid."),
+    memberCode: z.string().trim().max(24, "Maksimal 24 karakter.").optional(),
+    password: z.string().min(8, "Kata sandi minimal 8 karakter.").optional(),
+    // Optional: absent means the caller keeps the invite flow. The route
+    // resolves the default; a schema-level `.default()` would desync the
+    // useForm/zodResolver typing in the admin member pages.
+    provisionMode: provisionModeSchema.optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.provisionMode === "direct" && !data.password) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["password"],
+        message: "Kata sandi wajib diisi untuk pembuatan akun langsung.",
+      });
+    }
+    if (data.memberCode !== undefined && data.memberCode !== "") {
+      const memberCode = memberCodeSchema.safeParse(data.memberCode);
+      if (!memberCode.success) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["memberCode"],
+          message: memberCode.error.issues[0]?.message ?? "Kode anggota tidak valid.",
+        });
+      }
+    }
+  });
 
 export const createMeetingSchema = z.object({
   title: z.string().trim().min(3, "Nama pertemuan minimal 3 karakter."),
