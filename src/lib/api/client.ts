@@ -49,6 +49,20 @@ export function apiErrorMessage(err: unknown): string {
   return "Terjadi kesalahan yang tidak diketahui.";
 }
 
+export type BootstrapErrorKind = "none" | "guest" | "server";
+
+export function classifyBootstrapError(err: unknown): BootstrapErrorKind {
+  const status =
+    typeof err === "object" && err !== null && "status" in err
+      ? (err as { status?: number }).status
+      : undefined;
+  if (status === 401 || status === 403) return "guest";
+  if (typeof status === "number" && status >= 500) return "server";
+  // No HTTP status at all (network down, DNS failure, etc.) counts as server error.
+  if (status === undefined) return "server";
+  return "none";
+}
+
 export async function apiRequest<T>(
   path: string,
   init: RequestInit = {}

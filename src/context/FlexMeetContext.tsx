@@ -11,6 +11,7 @@ import React, {
 } from "react";
 import type { FlexMeetStateSnapshot, MemberAvatarResult } from "@/lib/api/contracts";
 import { flexMeetService, isMockMode } from "@/lib/api/service";
+import { classifyBootstrapError } from "@/lib/api/client";
 import { createInitialSeed } from "@/mocks/seed";
 import type {
   AttendanceRecord,
@@ -34,6 +35,8 @@ export interface ToastMessage {
 interface FlexMeetContextValue {
   state: FlexMeetStateSnapshot;
   hydrated: boolean;
+  bootstrapError: string | null;
+  retryBootstrap: () => Promise<void>;
   currentUser: UserAccount | null;
   activeMeeting: Meeting | null;
   activeSession: AttendanceSession | null;
@@ -161,6 +164,7 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
     isMockMode ? createInitialSeed() : EMPTY_SNAPSHOT
   );
   const [hydrated, setHydrated] = useState(false);
+  const [bootstrapError, setBootstrapError] = useState<string | null>(null);
   const [lastCheckinResult, setLastCheckinResult] =
     useState<CheckinResult | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -172,14 +176,29 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
     const seq = ++refreshSeq.current;
     try {
       const snap = await flexMeetService.getSnapshot();
-      if (seq === refreshSeq.current) setState(snap);
+      if (seq === refreshSeq.current) {
+        setState(snap);
+        setBootstrapError(null);
+      }
     } catch (err) {
       // A missing/expired session is an expected bootstrap outcome in HTTP
       // mode: clear the snapshot instead of leaking mock/demo data.
       if (isMockMode) throw err;
-      if (seq === refreshSeq.current) setState(EMPTY_SNAPSHOT);
+      if (seq === refreshSeq.current) {
+        setState(EMPTY_SNAPSHOT);
+        // Only a genuine server failure gets surfaced as an error state;
+        // 401/403 is the normal "guest" outcome and must not look like a crash.
+        const kind = classifyBootstrapError(err);
+        setBootstrapError(
+          kind === "server" ? "Terjadi gangguan server saat memuat data." : null
+        );
+      }
     }
   }, []);
+
+  const retryBootstrap = useCallback(async () => {
+    await refresh();
+  }, [refresh]);
 
   useEffect(() => {
     refresh().finally(() => setHydrated(true));
@@ -235,6 +254,8 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
     () => ({
       state,
       hydrated,
+      bootstrapError,
+      retryBootstrap,
       currentUser,
       activeMeeting,
       activeSession,
@@ -396,6 +417,8 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
     [
       state,
       hydrated,
+      bootstrapError,
+      retryBootstrap,
       currentUser,
       activeMeeting,
       activeSession,
