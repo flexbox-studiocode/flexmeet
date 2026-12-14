@@ -152,6 +152,7 @@ export interface AuditLog {
     | "member.avatar_updated"
     | "member.suspended"
     | "member.reactivated"
+    | "member.password_reset"
     | "permission.approved"
     | "permission.rejected"
     | "attendance.corrected"

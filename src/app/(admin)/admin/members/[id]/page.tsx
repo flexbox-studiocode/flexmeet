@@ -7,20 +7,37 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { FormField, TextInput } from "@/components/ui/FormControls";
+import { FormField, PasswordInput, TextInput } from "@/components/ui/FormControls";
+import { Modal } from "@/components/ui/Modal";
 import { StatusBadge, accountBadgeTone } from "@/components/ui/StatusBadge";
 import { MemberAvatarUpload } from "@/components/members/MemberAvatarUpload";
 import { createMemberSchema, emptyToUndefined } from "@/lib/validation";
 import { useFlexMeet } from "@/context/FlexMeetContext";
 import { accountStatusLabel } from "@/lib/format";
-import type { z } from "zod";
+import { z } from "zod";
 
 type EditMemberValues = z.infer<typeof createMemberSchema>;
+
+// Skema reset oleh admin (tanpa kata sandi lama) — sejalan dengan
+// `changePasswordSchema`; halaman detail admin tidak menyimpan skema ini di
+// `validation.ts` karena hanya dipakai di sini.
+const resetPasswordSchema = z
+  .object({
+    newPassword: z.string().min(8, "Kata sandi baru minimal 8 karakter."),
+    confirmNewPassword: z.string().min(1, "Ulangi kata sandi baru."),
+  })
+  .refine((data) => data.newPassword === data.confirmNewPassword, {
+    message: "Konfirmasi kata sandi baru tidak cocok.",
+    path: ["confirmNewPassword"],
+  });
+
+type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
 
 export default function AdminManageMemberPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const { state, updateMember, setMemberStatus, showToast } = useFlexMeet();
+  const { state, updateMember, setMemberStatus, setMemberPassword, showToast } =
+    useFlexMeet();
 
   const member =
     state.users.find((u) => u.id === params.id) ||
@@ -53,6 +70,21 @@ export default function AdminManageMemberPage() {
       });
     }
   }, [member, reset]);
+
+  const {
+    register: registerReset,
+    handleSubmit: handleResetSubmit,
+    reset: resetResetForm,
+    formState: { errors: resetErrors },
+  } = useForm<ResetPasswordValues>({
+    resolver: zodResolver(resetPasswordSchema),
+    defaultValues: { newPassword: "", confirmNewPassword: "" },
+  });
+
+  const [pendingReset, setPendingReset] = useState<ResetPasswordValues | null>(
+    null
+  );
+  const [resetBusy, setResetBusy] = useState(false);
 
   if (!member) {
     return (
@@ -94,6 +126,83 @@ export default function AdminManageMemberPage() {
       setStatusBusy(false);
     }
   };
+
+  const confirmResetPassword = async () => {
+    if (!pendingReset) return;
+    setResetBusy(true);
+    try {
+      await setMemberPassword(member.id, pendingReset.newPassword);
+      resetResetForm();
+      setPendingReset(null);
+      showToast("Kata sandi direset", `${member.name} harus login kembali.`);
+    } finally {
+      setResetBusy(false);
+    }
+  };
+
+  const resetPasswordCard = (
+    <Card className="p-6">
+      <h2 className="text-[18px] font-bold text-[#162644]">Reset kata sandi</h2>
+      <p className="mt-1 text-[13px] text-[#4a5d7a]">
+        Anggota akan keluar dari semua perangkat dan harus login dengan kata sandi baru.
+      </p>
+      <form
+        className="mt-4 space-y-4"
+        noValidate
+        onSubmit={handleResetSubmit((values) => setPendingReset(values))}
+      >
+        <FormField
+          label="Kata sandi baru"
+          htmlFor="reset-member-password"
+          error={resetErrors.newPassword?.message}
+        >
+          <PasswordInput
+            id="reset-member-password"
+            autoComplete="new-password"
+            {...registerReset("newPassword")}
+          />
+        </FormField>
+        <FormField
+          label="Konfirmasi kata sandi baru"
+          htmlFor="reset-member-password-confirm"
+          error={resetErrors.confirmNewPassword?.message}
+        >
+          <PasswordInput
+            id="reset-member-password-confirm"
+            autoComplete="new-password"
+            {...registerReset("confirmNewPassword")}
+          />
+        </FormField>
+        <Button type="submit" fullWidth size="sm">
+          Reset kata sandi
+        </Button>
+      </form>
+    </Card>
+  );
+
+  const resetPasswordDialog = (
+    <Modal
+      open={pendingReset !== null}
+      onClose={() => !resetBusy && setPendingReset(null)}
+      title="Reset kata sandi anggota?"
+      description={`Semua sesi ${member.name} akan dihapus. Tindakan ini tidak dapat dibatalkan.`}
+    >
+      <div className="flex justify-end gap-3">
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled={resetBusy}
+          onClick={() => setPendingReset(null)}
+        >
+          Batal
+        </Button>
+        <Button type="button" size="sm" disabled={resetBusy} onClick={confirmResetPassword}>
+          {resetBusy ? "Mereset..." : "Ya, reset"}
+        </Button>
+      </div>
+    </Modal>
+  );
 
   // Figma 1:2528 — Akun ditangguhkan
   if (member.accountStatus === "suspended" || justSuspended) {
@@ -216,6 +325,8 @@ export default function AdminManageMemberPage() {
             />
           </Card>
 
+          {resetPasswordCard}
+
           <Card className="p-6">
             <h2 className="text-[18px] font-bold text-[#162644]">Status akun</h2>
             <div className="mt-3">
@@ -257,6 +368,7 @@ export default function AdminManageMemberPage() {
           </Card>
         </div>
       </div>
+      {resetPasswordDialog}
     </div>
   );
 }

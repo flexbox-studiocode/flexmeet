@@ -159,6 +159,7 @@ export interface FlexMeetService {
     memberId: string,
     status: "active" | "suspended"
   ): Promise<UserAccount>;
+  setMemberPassword(memberId: string, password: string): Promise<void>;
   uploadMemberAvatar(
     memberId: string,
     dataUrl: string

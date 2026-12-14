@@ -95,6 +95,7 @@ interface FlexMeetContextValue {
     memberId: string,
     status: "active" | "suspended"
   ) => Promise<UserAccount>;
+  setMemberPassword: (memberId: string, password: string) => Promise<void>;
   uploadMemberAvatar: (
     memberId: string,
     dataUrl: string
@@ -328,6 +329,10 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
         const res = await flexMeetService.setMemberStatus(memberId, status);
         await refresh();
         return res;
+      },
+      setMemberPassword: async (memberId, password) => {
+        await flexMeetService.setMemberPassword(memberId, password);
+        await refresh();
       },
       uploadMemberAvatar: async (memberId, dataUrl) => {
         const res = await flexMeetService.uploadMemberAvatar(memberId, dataUrl);

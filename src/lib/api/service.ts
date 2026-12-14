@@ -89,6 +89,12 @@ class HttpFlexMeetService implements FlexMeetService {
       { method: "PATCH", body: JSON.stringify({ status }) }
     );
 
+  setMemberPassword = (memberId: string, password: string) =>
+    apiRequest<void>(`/admin/members/${memberId}/password`, {
+      method: "POST",
+      body: JSON.stringify({ password }),
+    });
+
   uploadMemberAvatar = (memberId: string, dataUrl: string) =>
     apiRequest<Awaited<ReturnType<FlexMeetService["uploadMemberAvatar"]>>>(
       `/admin/members/${memberId}/avatar`,

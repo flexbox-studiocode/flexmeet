@@ -382,3 +382,181 @@ suite("Avatar anggota (integrasi)", () => {
     );
   });
 });
+
+/**
+ * Uji integrasi reset kata sandi oleh admin + proteksi suspend diri sendiri.
+ *
+ * `requireAdmin` dipalsukan menjadi admin uji (lihat `vi.mock` di atas), jadi
+ * `hoisted.adminId` adalah aktor untuk seluruh berkas ini.
+ */
+suite("Reset password & suspend-self (integrasi)", () => {
+  const sql = postgres(sqlUrl as string, {
+    max: 2,
+    prepare: false,
+    onnotice: () => {},
+  });
+  const run = Math.random().toString(16).slice(2, 10);
+  const adminId = hoisted.adminId;
+  const createdIds: string[] = [];
+
+  type Handler = (
+    request: Request,
+    ctx: { params: Promise<{ id: string }> }
+  ) => Promise<Response>;
+  let POST: Handler;
+  let PATCH: Handler;
+
+  /** Buat anggota dengan baris `account` (credential) dan dua sesi aktif. */
+  const createMember = async (
+    label: string,
+    opts: { withAccount?: boolean } = {}
+  ): Promise<string> => {
+    const id = `fix1-pw-${label}-${run}`;
+    createdIds.push(id);
+    await sql`
+      INSERT INTO "user" (id, name, email, "email_verified", role, banned)
+      VALUES (${id}, ${`Anggota ${label}`}, ${`fix1-pw-${run}-${label}@fix1.test`}, true, 'member', false)
+    `;
+    await sql`
+      INSERT INTO member_profiles ("user_id", "member_code", "account_status")
+      VALUES (${id}, ${`PW-${label}-${run}`}, 'active')
+    `;
+    if (opts.withAccount !== false) {
+      await sql`
+        INSERT INTO account (id, account_id, provider_id, user_id, password)
+        VALUES (${`acc-${id}`}, ${id}, 'credential', ${id}, ${"$2b$10$hashawalhashawalhashawalhashawalhashawalhashawala"})
+      `;
+      await sql`
+        INSERT INTO session (id, expires_at, token, user_id)
+        VALUES (${`sess1-${id}`}, ${new Date(Date.now() + 86_400_000)}, ${`tok1-${id}`}, ${id})
+      `;
+      await sql`
+        INSERT INTO session (id, expires_at, token, user_id)
+        VALUES (${`sess2-${id}`}, ${new Date(Date.now() + 86_400_000)}, ${`tok2-${id}`}, ${id})
+      `;
+    }
+    return id;
+  };
+
+  const postPassword = (id: string, body: unknown) =>
+    POST(
+      new Request(`http://localhost:3000/api/admin/members/${id}/password`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+      { params: Promise.resolve({ id }) }
+    );
+
+  const patchStatus = (id: string, body: unknown) =>
+    PATCH(
+      new Request(`http://localhost:3000/api/admin/members/${id}/status`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+      { params: Promise.resolve({ id }) }
+    );
+
+  const passwordOf = async (id: string): Promise<string | null> => {
+    const [row] = await sql`
+      SELECT password FROM account WHERE user_id = ${id} AND provider_id = 'credential'
+    `;
+    return (row?.password as string | null) ?? null;
+  };
+
+  const sessionCountOf = async (id: string): Promise<number> => {
+    const [row] = await sql`
+      SELECT count(*)::int AS n FROM session WHERE user_id = ${id}
+    `;
+    return row.n as number;
+  };
+
+  beforeAll(async () => {
+    await sql`
+      INSERT INTO "user" (id, name, email, "email_verified", role, banned)
+      VALUES (${adminId}, 'Admin Uji', ${`fix1-pw-admin-${run}@fix1.test`}, true, 'admin', false)
+      ON CONFLICT (id) DO NOTHING
+    `;
+    ({ POST } = (await import(
+      "@/app/api/admin/members/[id]/password/route"
+    )) as { POST: Handler });
+    ({ PATCH } = (await import(
+      "@/app/api/admin/members/[id]/status/route"
+    )) as { PATCH: Handler });
+  });
+
+  afterAll(async () => {
+    if (createdIds.length > 0) {
+      await sql`
+        DELETE FROM audit_logs
+         WHERE actor_id = ${adminId} OR entity_id = ANY(${createdIds})
+      `;
+      // Cascade menghapus baris account, session, dan profil terkait.
+      await sql`DELETE FROM "user" WHERE id = ANY(${createdIds})`;
+    }
+    await sql`DELETE FROM "user" WHERE id = ${adminId}`;
+    await sql.end({ timeout: 5 });
+  });
+
+  it("reset password menimpa hash lama dan menghapus sesi target", async () => {
+    const id = await createMember("reset");
+    const before = await passwordOf(id);
+    expect(await sessionCountOf(id)).toBe(2);
+
+    const res = await postPassword(id, { password: "RahasiaBaru123" });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body).toEqual({ ok: true });
+    // Respons tidak boleh membocorkan kata sandi maupun hash-nya.
+    expect(JSON.stringify(body)).not.toMatch(/RahasiaBaru123|\$2[aby]\$|password/i);
+
+    const after = await passwordOf(id);
+    expect(after).not.toBe(before);
+
+    // Respons tidak boleh membocorkan kata sandi maupun hash-nya.
+    expect(JSON.stringify(body)).not.toMatch(/RahasiaBaru123|\$2[aby]\$|password/i);
+    expect(await sessionCountOf(id)).toBe(0);
+  });
+
+  it("reset password menolak kata sandi kurang dari 8 karakter (422)", async () => {
+    const id = await createMember("short");
+
+    const res = await postPassword(id, { password: "pendek" });
+    expect(res.status).toBe(422);
+    expect((await res.json()).code).toBe("VALIDATION_ERROR");
+  });
+
+  it("reset password mengembalikan 404 bila akun tanpa kredensial", async () => {
+    const id = await createMember("nocred", { withAccount: false });
+
+    const res = await postPassword(id, { password: "RahasiaBaru123" });
+    expect(res.status).toBe(404);
+  });
+
+  it("admin tidak boleh suspend dirinya sendiri (409)", async () => {
+    const res = await patchStatus(adminId, { status: "suspended" });
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe("SELF_SUSPEND_NOT_ALLOWED");
+  });
+
+  it("admin tidak boleh mengaktifkan dirinya sendiri lewat guard ini (409)", async () => {
+    const res = await patchStatus(adminId, { status: "active" });
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe("SELF_SUSPEND_NOT_ALLOWED");
+  });
+
+  it("suspend anggota lain tetap berjalan normal", async () => {
+    const id = await createMember("status");
+
+    const res = await patchStatus(id, { status: "suspended" });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.accountStatus).toBe("suspended");
+
+    const [row] = await sql`
+      SELECT banned FROM "user" WHERE id = ${id}
+    `;
+    expect(row.banned).toBe(true);
+  });
+});

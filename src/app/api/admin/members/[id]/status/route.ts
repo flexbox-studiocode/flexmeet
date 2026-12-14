@@ -21,6 +21,16 @@ export async function PATCH(
     const actor = await requireAdmin(request);
     const { id } = await ctx.params;
     const { status } = await readJson(request, schema);
+
+    // Guard murni tanpa baca DB: admin tidak boleh menanggalkan (atau
+    // mengaktifkan kembali) hak aksesnya sendiri, apa pun statusnya.
+    if (id === actor.userId && actor.role === "admin") {
+      throw Errors.conflict(
+        "SELF_SUSPEND_NOT_ALLOWED",
+        "Admin tidak boleh menanggalkan hak akses dirinya sendiri."
+      );
+    }
+
     const db = getDb();
 
     const [target] = await db.select().from(user).where(eq(user.id, id)).limit(1);

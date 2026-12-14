@@ -460,6 +460,30 @@ export class MockFlexMeetService implements FlexMeetService {
   }
 
   /**
+   * Mode mock tidak menyimpan kata sandi (akun demo), jadi hanya mencatat
+   * audit; kontraknya tetap `void` sama seperti implementasi HTTP.
+   */
+  async setMemberPassword(memberId: string): Promise<void> {
+    const state = loadState();
+    const member = state.users.find((u) => u.id === memberId);
+    if (!member) throw new Error("Anggota tidak ditemukan.");
+
+    state.auditLogs.unshift({
+      id: uid("aud"),
+      actorId: state.session?.user.id || "usr-admin-1",
+      actorName: state.session?.user.name || "Raka Wijaya",
+      action: "member.password_reset",
+      entityType: "member",
+      entityId: member.id,
+      targetUserName: member.name,
+      reason: "Admin telah mereset kata sandi",
+      createdAt: new Date().toISOString(),
+    });
+
+    saveState(state);
+  }
+
+  /**
    * Mode mock: avatar disimpan sebagai data URL langsung di state (tanpa
    * menyentuh filesystem). Validasi ukuran/MIME mengikuti aturan server.
    */
