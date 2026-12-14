@@ -26,11 +26,11 @@ function meeting(id: string, status: Meeting["status"], participantIds: string[]
     title: `Meeting ${id}`,
     description: "",
     location: "",
-    startsAt: "2026-01-01T09:00:00.000Z",
-    endsAt: "2026-01-01T10:00:00.000Z",
-    checkinOpensAt: "2026-01-01T08:55:00.000Z",
-    checkinClosesAt: "2026-01-01T09:20:00.000Z",
-    lateAfter: "2026-01-01T09:10:00.000Z",
+    startsAt: new Date().toISOString(),
+    endsAt: new Date().toISOString(),
+    checkinOpensAt: new Date().toISOString(),
+    checkinClosesAt: new Date().toISOString(),
+    lateAfter: new Date().toISOString(),
     countsForStreak: true,
     status,
     participantIds,
@@ -130,6 +130,25 @@ describe("computeDashboardMetrics", () => {
     // no records for the completed meeting yet
     const m = computeDashboardMetrics(state, null);
     expect(m.monthlyRate).toBe(0);
+  });
+
+  it("excludes completed meetings outside current Jakarta month", () => {
+    const state = emptyState();
+    state.meetings = [
+      meeting("mtg-current", "completed", ["u1", "u2"]),
+      {
+        ...meeting("mtg-old", "completed", ["u1", "u2"]),
+        startsAt: "2020-01-01T09:00:00.000Z",
+      },
+    ];
+    state.attendanceRecords = [
+      record("r1", "mtg-current", "u1", "present"),
+      record("r2", "mtg-current", "u2", "absent"),
+      record("r3", "mtg-old", "u1", "present"),
+      record("r4", "mtg-old", "u2", "present"),
+    ];
+    const m = computeDashboardMetrics(state, null);
+    expect(m.monthlyRate).toBe(50);
   });
 
   it("computes monthly rate from relevant participant records only", () => {

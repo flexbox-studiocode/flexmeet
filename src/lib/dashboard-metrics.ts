@@ -52,9 +52,23 @@ export function computeDashboardMetrics(
     (lr) => lr.status === "pending"
   ).length;
 
+  const now = new Date();
+  const jakartaMonth = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+  }).format(now);
   const completedMeetingIds = new Set(
     state.meetings
-      .filter((m) => m.status === "completed")
+      .filter(
+        (m) =>
+          m.status === "completed" &&
+          new Intl.DateTimeFormat("en-CA", {
+            timeZone: "Asia/Jakarta",
+            year: "numeric",
+            month: "2-digit",
+          }).format(new Date(m.startsAt)) === jakartaMonth
+      )
       .map((m) => m.id)
   );
   // Only records for participants of completed meetings count.

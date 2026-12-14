@@ -6,10 +6,8 @@ import { defineConfig } from "drizzle-kit";
 config({ path: ".env.local" });
 config();
 
-export const MIGRATION_DATABASE_URL_ENV = process.env.MIGRATION_DATABASE_URL;
-export const DATABASE_URL_ENV = process.env.DATABASE_URL;
-
-if (!MIGRATION_DATABASE_URL_ENV && !DATABASE_URL_ENV) {
+const databaseUrl = process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL;
+if (!databaseUrl) {
   throw new Error(
     "Missing MIGRATION_DATABASE_URL or DATABASE_URL environment variable. Configure .env.local before running Drizzle Kit."
   );
@@ -26,6 +24,7 @@ export default defineConfig({
   schema: "./src/lib/db/schema/index.ts",
   out: "./src/lib/db/migrations",
   dialect: "postgresql",
+  dbCredentials: { url: databaseUrl },
   strict: true,
   verbose: true,
 });
