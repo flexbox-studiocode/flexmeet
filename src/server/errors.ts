@@ -20,5 +20,17 @@ export const Errors = {
   notFound: (msg = "Data tidak ditemukan.") =>
     new AppError("NOT_FOUND", msg, 404),
   validation: (msg: string) => new AppError("VALIDATION_ERROR", msg, 422),
+  pastDate: () =>
+    new AppError(
+      "PAST_DATE_NOT_ALLOWED",
+      "Tanggal pertemuan tidak boleh di masa lampau.",
+      422
+    ),
+  invalidDateRange: () =>
+    new AppError(
+      "INVALID_DATE_RANGE",
+      "Tanggal akhir harus sama dengan atau setelah tanggal mulai.",
+      422
+    ),
   conflict: (code: string, msg: string) => new AppError(code, msg, 409),
 };

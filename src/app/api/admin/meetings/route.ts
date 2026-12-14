@@ -2,7 +2,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdmin, errorResponse, readJson } from "@/server/http";
-import { jakartaDateTime } from "@/server/time";
+import { assertMeetingDate, assertMeetingTimes, jakartaDateTime } from "@/server/time";
 import { assertParticipantsExist, createMeetingRecord, getMeetingDto } from "@/server/meetings";
 
 const schema = z.object({
@@ -23,6 +23,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const actor = await requireAdmin(request);
     const dto = await readJson(request, schema);
+    assertMeetingDate(dto.date);
 
     const startsAt = jakartaDateTime(dto.date, dto.startTime);
     const endsAt = jakartaDateTime(dto.date, dto.endTime);
@@ -30,18 +31,13 @@ export async function POST(request: Request): Promise<Response> {
     const checkinClosesAt = jakartaDateTime(dto.date, dto.checkinCloseTime);
     const lateAfter = jakartaDateTime(dto.date, dto.lateAfterTime);
 
-    if (endsAt <= startsAt) {
-      return NextResponse.json(
-        { code: "VALIDATION_ERROR", message: "Waktu selesai harus setelah waktu mulai." },
-        { status: 422 }
-      );
-    }
-    if (checkinClosesAt <= checkinOpensAt) {
-      return NextResponse.json(
-        { code: "VALIDATION_ERROR", message: "Waktu tutup check-in harus setelah waktu buka." },
-        { status: 422 }
-      );
-    }
+    assertMeetingTimes({
+      startsAt,
+      endsAt,
+      checkinOpensAt,
+      checkinClosesAt,
+      lateAfter,
+    });
 
     await assertParticipantsExist(dto.participantIds);
 

@@ -130,7 +130,7 @@ export async function POST(request: Request): Promise<Response> {
       err instanceof Error && err.cause ? `cause=${String(err.cause)}` : ""
     );
     return NextResponse.json(
-      { code: "UNAUTHORIZED", message: "Email atau kata sandi tidak valid.", debug: err instanceof Error ? `${err.name}: ${err.message}` : String(err) },
+      { code: "UNAUTHORIZED", message: "Email atau kata sandi tidak valid." },
       { status: 401 }
     );
   }

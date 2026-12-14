@@ -42,6 +42,18 @@ PostgreSQL; skips without credentials)
 1. Admin signs in against the real backend and loads the admin dashboard.
 2. Member signs in against the real backend and loads the member dashboard.
 3. Invalid credentials are rejected with the localized error.
+4. Meeting creation + WIB calendar (Milestone 5):
+   - form default date equals `jakartaTodayIso()` and carries `min` = today;
+   - submitting creates the meeting (201), redirects to `/admin/meetings`, the
+     row appears in `/api/bootstrap`, `startsAt` = today 09:00 WIB, and an
+     `attendanceSession` exists;
+   - a past date is rejected by `POST /api/admin/meetings` with
+     `422 PAST_DATE_NOT_ALLOWED`;
+   - a past date typed in the form is blocked client-side with **no** request
+     sent and the user stays on the page;
+   - recurring series: `endDate < startDate` → `422 INVALID_DATE_RANGE`, valid
+     range → `201` with the expected occurrence count;
+   - guest → `401`, member → `403 FORBIDDEN`.
 
 Credentials are supplied through `FLEXMEET_ADMIN_*` / `FLEXMEET_MEMBER_*`
 environment variables only.
@@ -78,5 +90,35 @@ system_settings 1 (default row)
    server rejects. Now defaults to the first unattended meeting.
 4. Password toggle `aria-label` collided with the field label in tests; the
    toggle is a `button` with `aria-pressed` and the tests target the textbox role.
+5. `/admin/meetings/new` hard-coded dates in the past (`2026-12-12`, `2026-12-19`,
+   end `2027-01-30`). Replaced with `jakartaTodayIso()` and an empty end date.
+6. Meeting submit had no `catch`, so API failures surfaced as an unhandled
+   `Runtime ApiError` and lost the form state. Added error mapping, inline
+   message, retained values, disabled double-submit and no redirect on failure.
+7. `refresh()` in `FlexMeetContext` could be overwritten by a slower, older
+   `401` bootstrap response. Added a monotonic request sequence.
+8. The 401 body of `POST /api/auth/sign-in/email` leaked an internal `debug`
+   field; removed.
+
+## Milestone 5 verification (local Linux, PostgreSQL 16.15 `flexmeet_db`)
+
+Verified on 2026-12-14 WIB. See `.docs/MEETING_CREATION_BUG_ANALYSIS.md` for the
+full evidence trail.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Lint | `npm run lint` | PASS (0 errors, 0 warnings) |
+| Typecheck | `npm run typecheck` | PASS |
+| Unit tests | `npx vitest run` | PASS — 50 passed, 5 skipped (`tests/integration/db.test.ts` skipped: no `MIGRATION_DATABASE_URL` exported in the shell) |
+| E2E mock | `npx playwright test` | **FAIL (environment)** — Playwright 1.65.2 expects `chromium_headless_shell-1255`; the machine only has `chromium-1259`/`chromium_headless_shell-1259`. Not a code failure; needs `npx playwright install chromium`. |
+| E2E real HTTP | `npm run test:e2e:http` | SKIPPED — same missing browser binary |
+| Production build | `npm run build` | PASS |
+| Manual HTTP (curl) past date | `POST /api/admin/meetings` 2026-12-13 | `422 PAST_DATE_NOT_ALLOWED` |
+| Manual HTTP today / tomorrow | same endpoint | `201` / `201` |
+| Manual HTTP member / guest | same endpoint | `403 FORBIDDEN` / `401 UNAUTHORIZED` |
+| Manual HTTP series past start | `POST /api/admin/meeting-series` | `422 PAST_DATE_NOT_ALLOWED` |
+| Manual HTTP series end<start | same endpoint | `422 INVALID_DATE_RANGE` |
+| Manual HTTP series valid | same endpoint | `201`, 1 occurrence, `startsAt=2026-12-14T02:00:00.000Z` |
+| Browser repro (Playwright + Chrome) | admin login → `/admin/meetings/new` → submit | default date `2026-12-14`, `201`, redirect to `/admin/meetings` |
 5. `drizzle.config.ts` ignored `.env.local`, so `db:migrate` failed with
    "MIGRATION_DATABASE_URL is not set". Now loads `.env.local` then `.env`.

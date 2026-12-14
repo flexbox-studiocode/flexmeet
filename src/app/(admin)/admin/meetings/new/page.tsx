@@ -14,6 +14,8 @@ import {
 import { Modal } from "@/components/ui/Modal";
 import { useFlexMeet } from "@/context/FlexMeetContext";
 import { generateRecurringOccurrences } from "@/lib/recurrence";
+import { isPastJakartaDate, jakartaTodayIso } from "@/lib/datetime";
+import { ApiError, apiErrorMessage } from "@/lib/api/client";
 import type { RecurrenceFrequency } from "@/lib/types";
 
 function CreateMeetingContent() {
@@ -22,8 +24,10 @@ function CreateMeetingContent() {
   const initialMode =
     searchParams.get("type") === "recurring" ? "recurring" : "one-time";
 
-  const { state, createOneTimeMeeting, createRecurringSeries, showToast } =
+  const { state, createOneTimeMeeting, createRecurringSeries, showToast, refresh } =
     useFlexMeet();
+
+  const today = jakartaTodayIso();
 
   const activeMembers = useMemo(
     () =>
@@ -43,10 +47,8 @@ function CreateMeetingContent() {
   const [description, setDescription] = useState(
     "Sinkronisasi agenda dan progres tim."
   );
-  const [date, setDate] = useState(
-    initialMode === "recurring" ? "2026-12-19" : "2026-12-12"
-  );
-  const [endDate, setEndDate] = useState("2027-01-30");
+  const [date, setDate] = useState(() => jakartaTodayIso());
+  const [endDate, setEndDate] = useState("");
   const [frequency, setFrequency] = useState<RecurrenceFrequency>("weekly");
   const [startTime, setStartTime] = useState("09:00");
   const [endTime, setEndTime] = useState("10:00");
@@ -66,10 +68,8 @@ function CreateMeetingContent() {
     setFormError(null);
     if (next === "recurring" && title === "Review Desain") {
       setTitle("Sync Tim Mingguan");
-      setDate("2026-12-19");
     } else if (next === "one-time" && title === "Sync Tim Mingguan") {
       setTitle("Review Desain");
-      setDate("2026-12-12");
     }
   };
 
@@ -110,12 +110,24 @@ function CreateMeetingContent() {
       setFormError("Tanggal pertemuan wajib diisi.");
       return false;
     }
+    if (isPastJakartaDate(date)) {
+      setFormError("Tanggal pertemuan tidak boleh di masa lampau.");
+      return false;
+    }
+    if (mode === "recurring" && endDate && endDate < date) {
+      setFormError("Tanggal akhir harus sama dengan atau setelah tanggal mulai.");
+      return false;
+    }
     if (endTime <= startTime) {
       setFormError("Waktu selesai harus setelah waktu mulai.");
       return false;
     }
     if (checkinCloseTime <= checkinOpenTime) {
       setFormError("Waktu tutup check-in harus setelah waktu buka.");
+      return false;
+    }
+    if (lateAfterTime < checkinOpenTime || lateAfterTime > checkinCloseTime) {
+      setFormError("Batas terlambat harus berada di dalam jendela check-in.");
       return false;
     }
     if (selectedIds.length === 0) {
@@ -126,9 +138,19 @@ function CreateMeetingContent() {
     return true;
   };
 
+  const recoverFromAuthError = async (err: unknown) => {
+    // A stale browser identity (e.g. a second tab logged in as a member) is
+    // reported by the server as 401/403; re-read the real session so the UI
+    // stops showing an admin shell that the cookie no longer backs.
+    if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+      await refresh();
+    }
+    setFormError(apiErrorMessage(err));
+  };
+
   const handleSubmitForm = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validateBase()) return;
+    if (saving || !validateBase()) return;
 
     if (mode === "recurring") {
       if (occurrences.length === 0) {
@@ -155,12 +177,15 @@ function CreateMeetingContent() {
       });
       showToast("Pertemuan berhasil dibuat", title);
       router.push("/admin/meetings");
+    } catch (err) {
+      await recoverFromAuthError(err);
     } finally {
       setSaving(false);
     }
   };
 
   const handleSaveSeries = async () => {
+    if (saving) return;
     setSaving(true);
     try {
       const { meetings } = await createRecurringSeries({
@@ -183,6 +208,9 @@ function CreateMeetingContent() {
         `${meetings.length} pertemuan berhasil dijadwalkan.`
       );
       router.push("/admin/meetings");
+    } catch (err) {
+      await recoverFromAuthError(err);
+      setStep("form");
     } finally {
       setSaving(false);
     }
@@ -341,7 +369,7 @@ function CreateMeetingContent() {
             </div>
           )}
 
-          <form onSubmit={handleSubmitForm} className="mt-5 space-y-4">
+          <form onSubmit={handleSubmitForm} noValidate className="mt-5 space-y-4">
             <FormField label="Nama pertemuan" htmlFor="mtg-title">
               <TextInput
                 id="mtg-title"
@@ -367,6 +395,7 @@ function CreateMeetingContent() {
                   id="mtg-date"
                   type="date"
                   value={date}
+                  min={today}
                   onChange={(e) => setDate(e.target.value)}
                   rightIcon={<Calendar className="h-4 w-4" />}
                 />
@@ -414,6 +443,7 @@ function CreateMeetingContent() {
                     id="mtg-end-date"
                     type="date"
                     value={endDate}
+                    min={date || today}
                     onChange={(e) => setEndDate(e.target.value)}
                     rightIcon={<Calendar className="h-4 w-4" />}
                   />

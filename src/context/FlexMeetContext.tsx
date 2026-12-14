@@ -6,6 +6,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import type { FlexMeetStateSnapshot } from "@/lib/api/contracts";
@@ -160,16 +161,20 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
   const [lastCheckinResult, setLastCheckinResult] =
     useState<CheckinResult | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const refreshSeq = useRef(0);
 
   const refresh = useCallback(async () => {
+    // Only the newest request may write state: a login-triggered refresh can
+    // otherwise be clobbered by the slower 401 of the mount-time bootstrap.
+    const seq = ++refreshSeq.current;
     try {
       const snap = await flexMeetService.getSnapshot();
-      setState(snap);
+      if (seq === refreshSeq.current) setState(snap);
     } catch (err) {
       // A missing/expired session is an expected bootstrap outcome in HTTP
       // mode: clear the snapshot instead of leaking mock/demo data.
       if (isMockMode) throw err;
-      setState(EMPTY_SNAPSHOT);
+      if (seq === refreshSeq.current) setState(EMPTY_SNAPSHOT);
     }
   }, []);
 

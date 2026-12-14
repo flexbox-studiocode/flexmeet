@@ -6,8 +6,14 @@ import { meetingSeries } from "@/lib/db/schema";
 import { requireAdmin, errorResponse, readJson } from "@/server/http";
 import { assertParticipantsExist, createMeetingRecord, getMeetingDto } from "@/server/meetings";
 import { generateRecurringOccurrences } from "@/lib/recurrence";
-import { DEFAULT_TIMEZONE } from "@/server/time";
+import {
+  DEFAULT_TIMEZONE,
+  assertMeetingDate,
+  assertMeetingTimes,
+  jakartaDateTime,
+} from "@/server/time";
 import { buildSeries } from "@/server/serialize";
+import { Errors } from "@/server/errors";
 
 const hhmm = /^\d{2}:\d{2}$/;
 const ymd = /^\d{4}-\d{2}-\d{2}$/;
@@ -33,7 +39,35 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const actor = await requireAdmin(request);
     const dto = await readJson(request, schema);
+    assertMeetingDate(dto.startDate);
+    if (dto.endDate && dto.endDate < dto.startDate) {
+      throw Errors.invalidDateRange();
+    }
+    assertMeetingTimes({
+      startsAt: jakartaDateTime(dto.startDate, dto.startTime),
+      endsAt: jakartaDateTime(dto.startDate, dto.endTime),
+      checkinOpensAt: jakartaDateTime(dto.startDate, dto.checkinOpenTime),
+      checkinClosesAt: jakartaDateTime(dto.startDate, dto.checkinCloseTime),
+      lateAfter: jakartaDateTime(dto.startDate, dto.lateAfterTime),
+    });
     await assertParticipantsExist(dto.participantIds);
+
+    const occurrences = generateRecurringOccurrences({
+      startDate: dto.startDate,
+      endDate: dto.endDate,
+      frequency: dto.frequency,
+      interval: dto.interval,
+      startTime: dto.startTime,
+      endTime: dto.endTime,
+      checkinOpenTime: dto.checkinOpenTime,
+      checkinCloseTime: dto.checkinCloseTime,
+      lateAfterTime: dto.lateAfterTime,
+      participantCount: dto.participantIds.length,
+      maxOccurrences: 8,
+    });
+    if (occurrences.length === 0) {
+      throw Errors.validation("Rentang tanggal tidak menghasilkan jadwal pertemuan.");
+    }
 
     const db = getDb();
     const [seriesRow] = await db
@@ -56,20 +90,6 @@ export async function POST(request: Request): Promise<Response> {
         createdBy: actor.userId,
       })
       .returning();
-
-    const occurrences = generateRecurringOccurrences({
-      startDate: dto.startDate,
-      endDate: dto.endDate,
-      frequency: dto.frequency,
-      interval: dto.interval,
-      startTime: dto.startTime,
-      endTime: dto.endTime,
-      checkinOpenTime: dto.checkinOpenTime,
-      checkinCloseTime: dto.checkinCloseTime,
-      lateAfterTime: dto.lateAfterTime,
-      participantCount: dto.participantIds.length,
-      maxOccurrences: 8,
-    });
 
     const meetingIds: string[] = [];
     for (const occ of occurrences) {

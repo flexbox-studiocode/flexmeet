@@ -19,6 +19,36 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Human copy for a failed request. 4xx validation messages come from the
+ * server (already Indonesian and actionable); everything else is mapped so the
+ * UI never prints a status code or an internal stack.
+ */
+export function apiErrorMessage(err: unknown): string {
+  if (err instanceof ApiError) {
+    switch (err.status) {
+      case 401:
+        return "Sesi tidak valid, silakan login kembali.";
+      case 403:
+        return err.code === "SUSPENDED"
+          ? "Akun kamu sedang ditangguhkan. Hubungi admin FlexBox."
+          : "Akun tidak mempunyai hak akses.";
+      case 409:
+        return "Data konflik. Muat ulang halaman lalu coba lagi.";
+      case 422:
+        return err.message;
+      case 429:
+        return "Terlalu banyak percobaan. Coba lagi sebentar lagi.";
+      default:
+        return err.status >= 500
+          ? "Terjadi gangguan server. Coba lagi nanti."
+          : err.message;
+    }
+  }
+  if (err instanceof Error && err.message) return err.message;
+  return "Terjadi kesalahan yang tidak diketahui.";
+}
+
 export async function apiRequest<T>(
   path: string,
   init: RequestInit = {}
