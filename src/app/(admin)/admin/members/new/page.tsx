@@ -7,17 +7,22 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { FormField, TextInput } from "@/components/ui/FormControls";
-import { StatusBadge } from "@/components/ui/StatusBadge";
 import { createMemberSchema, emptyToUndefined } from "@/lib/validation";
 import { useFlexMeet } from "@/context/FlexMeetContext";
+import { apiErrorMessage } from "@/lib/api/client";
+import { accountStatusLabel } from "@/lib/format";
+import { StatusBadge, accountBadgeTone } from "@/components/ui/StatusBadge";
 import type { UserAccount } from "@/lib/types";
 import type { z } from "zod";
 
 type CreateMemberValues = z.infer<typeof createMemberSchema>;
+type CreatedMemberResult = UserAccount & { activationUrl?: string };
 
 export default function AdminCreateMemberPage() {
   const { createMember, showToast } = useFlexMeet();
-  const [createdMember, setCreatedMember] = useState<UserAccount | null>(null);
+  const [createdMember, setCreatedMember] = useState<CreatedMemberResult | null>(
+    null
+  );
   const [serverError, setServerError] = useState<string | null>(null);
   const [provisionMode, setProvisionMode] = useState<"invite" | "direct">("invite");
 
@@ -46,33 +51,36 @@ export default function AdminCreateMemberPage() {
   const onSubmit = async (values: CreateMemberValues) => {
     setServerError(null);
     try {
-      const created = await createMember({
+      const created = (await createMember({
         name: values.name,
         email: values.email,
         memberCode: values.memberCode || undefined,
         password: provisionMode === "direct" ? values.password || undefined : undefined,
         provisionMode,
-      });
-      setCreatedMember(created);
+      })) as CreatedMemberResult;
+      const activationUrl =
+        provisionMode === "invite"
+          ? created.activationUrl || `/activate?email=${encodeURIComponent(created.email)}`
+          : undefined;
+      setCreatedMember({ ...created, activationUrl });
       if (provisionMode === "direct") {
         showToast("Akun anggota dibuat", `Akun ${created.name} langsung aktif. Silakan login.`);
       } else {
         showToast("Akun anggota dibuat", `Tautan aktivasi dikirim ke ${created.email}`);
       }
     } catch (err) {
-      setServerError(
-        err instanceof Error ? err.message : "Gagal membuat akun anggota."
-      );
+      setServerError(apiErrorMessage(err));
     }
   };
 
-  // Figma 1:2580 — Aktivasi dikirim
+  // Figma 1:2580 — Aktivasi dikirim / Akun anggota aktif
   if (createdMember) {
+    const isDirectCreated = createdMember.accountStatus === "active";
     return (
       <div className="space-y-6">
         <div>
           <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
-            Aktivasi dikirim
+            {isDirectCreated ? "Akun anggota aktif" : "Aktivasi dikirim"}
           </h1>
           <p className="mt-1 text-[14px] text-[#4a5d7a]">
             Akun anggota berhasil dibuat.
@@ -80,18 +88,29 @@ export default function AdminCreateMemberPage() {
         </div>
 
         <Card className="max-w-[540px] p-6">
-          <StatusBadge tone="mid">Aktif</StatusBadge>
+          <StatusBadge tone={accountBadgeTone(createdMember.accountStatus)}>
+            {accountStatusLabel(createdMember.accountStatus)}
+          </StatusBadge>
           <h2 className="mt-4 text-[22px] font-bold text-[#162644]">
             Selamat datang {createdMember.name}
           </h2>
           <p className="mt-2 text-[13.5px] text-[#4a5d7a]">
-            Akun anggota sudah aktif. Bisa login langsung.
+            {isDirectCreated
+              ? "Akun anggota sudah aktif. Bisa login langsung."
+              : "Tautan aktivasi berlaku 7 hari dan hanya bisa dipakai satu kali."}
           </p>
 
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <Link href="/admin/members">
               <Button size="sm">Kembali ke daftar anggota</Button>
             </Link>
+            {!isDirectCreated && createdMember.activationUrl && (
+              <Link href={createdMember.activationUrl}>
+                <Button variant="secondary" size="sm">
+                  Buka tautan aktivasi
+                </Button>
+              </Link>
+            )}
           </div>
         </Card>
       </div>
@@ -163,9 +182,7 @@ export default function AdminCreateMemberPage() {
                 placeholder="FB-025"
                 {...register("memberCode", { setValueAs: emptyToUndefined })}
               />
-              <p className="text-[11px] text-[#6b7280]">
-                {provisionMode === "direct" ? "Wajib diisi untuk pembuatan langsung" : "Opsional"}
-              </p>
+              <p className="text-[11px] text-[#6b7280]">Opsional</p>
             </FormField>
 
             <fieldset className="pt-3">

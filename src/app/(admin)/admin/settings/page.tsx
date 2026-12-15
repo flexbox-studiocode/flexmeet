@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Clock } from "lucide-react";
@@ -13,12 +13,14 @@ import {
 } from "@/components/ui/FormControls";
 import { settingsSchema } from "@/lib/validation";
 import { useFlexMeet } from "@/context/FlexMeetContext";
+import { apiErrorMessage } from "@/lib/api/client";
 import type { z } from "zod";
 
 type SettingsValues = z.infer<typeof settingsSchema>;
 
 export default function AdminSettingsPage() {
   const { state, updateSettings, showToast } = useFlexMeet();
+  const [serverError, setServerError] = useState<string | null>(null);
 
   const {
     register,
@@ -35,11 +37,16 @@ export default function AdminSettingsPage() {
   }, [state.settings, reset]);
 
   const onSubmit = async (values: SettingsValues) => {
-    await updateSettings(values);
-    showToast(
-      "Pengaturan disimpan",
-      "Nilai awal pertemuan baru telah diperbarui."
-    );
+    setServerError(null);
+    try {
+      await updateSettings(values);
+      showToast(
+        "Pengaturan disimpan",
+        "Nilai awal pertemuan baru telah diperbarui."
+      );
+    } catch (err) {
+      setServerError(apiErrorMessage(err));
+    }
   };
 
   return (
@@ -65,6 +72,14 @@ export default function AdminSettingsPage() {
             noValidate
             className="mt-5 space-y-5"
           >
+            {serverError && (
+              <div
+                role="alert"
+                className="rounded-[8px] border border-[#d8e2f2] bg-[#eaf0f9] px-4 py-3 text-[13px] text-[#162644]"
+              >
+                {serverError}
+              </div>
+            )}
             <FormField
               label="Zona waktu"
               htmlFor="settings-timezone"

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Clock, ScanLine, Users } from "lucide-react";
@@ -8,7 +8,16 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { FormField, TextInput } from "@/components/ui/FormControls";
 import { useFlexMeet } from "@/context/FlexMeetContext";
-import { formatDayLongDateNoYear, formatTimeRangeWib } from "@/lib/format";
+import { apiErrorMessage } from "@/lib/api/client";
+import { formatDayLongDateNoYear, formatTimeRangeWib, pad2 } from "@/lib/format";
+
+function isoToJakartaHHmm(iso?: string | null, fallback = "09:00"): string {
+  if (!iso) return fallback;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return fallback;
+  const wib = new Date(date.getTime() + 7 * 60 * 60 * 1000);
+  return `${pad2(wib.getUTCHours())}:${pad2(wib.getUTCMinutes())}`;
+}
 
 function OpenAttendanceContent() {
   const router = useRouter();
@@ -18,8 +27,7 @@ function OpenAttendanceContent() {
 
   const meeting = useMemo(() => {
     if (meetingIdParam) {
-      const m = state.meetings.find((x) => x.id === meetingIdParam);
-      if (m) return m;
+      return state.meetings.find((x) => x.id === meetingIdParam) || null;
     }
     return (
       state.meetings.find((m) => m.status === "scheduled") ||
@@ -32,25 +40,58 @@ function OpenAttendanceContent() {
     ? meeting.startsAt.slice(0, 10)
     : "2026-12-05";
 
-  const [openTime, setOpenTime] = useState("08:55");
-  const [closeTime, setCloseTime] = useState("09:20");
-  const [lateTime, setLateTime] = useState("09:10");
-  const [qrExpiryTime, setQrExpiryTime] = useState("09:20");
+  const [openTime, setOpenTime] = useState(() =>
+    isoToJakartaHHmm(meeting?.checkinOpensAt, "08:55")
+  );
+  const [closeTime, setCloseTime] = useState(() =>
+    isoToJakartaHHmm(meeting?.checkinClosesAt, "09:20")
+  );
+  const [lateTime, setLateTime] = useState(() =>
+    isoToJakartaHHmm(meeting?.lateAfter, "09:10")
+  );
+  const [qrExpiryTime, setQrExpiryTime] = useState(() =>
+    isoToJakartaHHmm(meeting?.checkinClosesAt, "09:20")
+  );
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  useEffect(() => {
+    if (!meeting) return;
+    setOpenTime(isoToJakartaHHmm(meeting.checkinOpensAt, "08:55"));
+    setCloseTime(isoToJakartaHHmm(meeting.checkinClosesAt, "09:20"));
+    setLateTime(isoToJakartaHHmm(meeting.lateAfter, "09:10"));
+    setQrExpiryTime(isoToJakartaHHmm(meeting.checkinClosesAt, "09:20"));
+  }, [meeting?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!meeting) {
     return (
-      <Card className="p-6 text-center text-[14px] text-[#4a5d7a]">
-        Pertemuan tidak ditemukan.
+      <Card className="space-y-4 p-6 text-center text-[14px] text-[#4a5d7a]">
+        <p>Pertemuan tidak ditemukan.</p>
+        <div>
+          <Link
+            href="/admin/meetings"
+            className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-[#d8e2f2] px-4 text-[13px] font-bold text-[#162644] transition-colors hover:bg-[#f3f6fc]"
+          >
+            Kembali ke jadwal
+          </Link>
+        </div>
       </Card>
     );
   }
 
   const handleOpenSession = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     if (closeTime <= openTime) {
       setError("Waktu tutup harus lebih lambat dari waktu buka.");
+      return;
+    }
+    if (lateTime < openTime || lateTime > closeTime) {
+      setError("Batas terlambat harus berada di antara waktu buka dan tutup.");
+      return;
+    }
+    if (qrExpiryTime <= openTime) {
+      setError("Batas berlaku QR harus lebih lambat dari waktu buka.");
       return;
     }
     setError(null);
@@ -65,6 +106,8 @@ function OpenAttendanceContent() {
       });
       showToast("Sesi absensi dibuka", `QR aktif untuk ${meeting.title}`);
       router.push(`/admin/attendance?meetingId=${meeting.id}`);
+    } catch (err) {
+      setError(apiErrorMessage(err));
     } finally {
       setSubmitting(false);
     }

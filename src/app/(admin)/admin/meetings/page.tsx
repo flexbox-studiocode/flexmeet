@@ -127,64 +127,75 @@ export default function AdminMeetingsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#d8e2f2] text-[13.5px]">
-              {meetings.map((meeting) => {
-                const ses = sessionByMeeting.get(meeting.id);
-                const statusLabel = meetingStatusLabel(
-                  meeting.status,
-                  ses?.status
-                );
-                const isOpen = statusLabel === "Dibuka";
-                const isDone = statusLabel === "Selesai";
-
-                return (
-                  <tr
-                    key={meeting.id}
-                    className="h-[64px] bg-white transition-colors hover:bg-[#f8fbff]"
+              {meetings.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="px-6 py-8 text-center text-[#4a5d7a]"
                   >
-                    <td className="px-6 font-bold text-[#162644]">
-                      {meeting.title}
-                    </td>
-                    <td className="px-4 text-[#4a5d7a]">
-                      {formatScheduleInline(meeting.startsAt)}
-                    </td>
-                    <td className="px-4 text-[#162644]">
-                      {meeting.recurrenceLabel}
-                    </td>
-                    <td className="px-4 text-[#162644]">
-                      {meeting.participantIds.length}
-                    </td>
-                    <td className="px-4">
-                      <StatusBadge tone={isOpen ? "blue" : "neutral"}>
-                        {statusLabel}
-                      </StatusBadge>
-                    </td>
-                    <td className="px-6">
-                      {isOpen ? (
-                        <Link
-                          href={`/admin/attendance?meetingId=${meeting.id}`}
-                          className="font-bold text-[#2052a0] hover:underline"
-                        >
-                          Kelola →
-                        </Link>
-                      ) : isDone ? (
-                        <Link
-                          href={`/admin/records?meetingId=${meeting.id}`}
-                          className="font-bold text-[#2052a0] hover:underline"
-                        >
-                          Rekap →
-                        </Link>
-                      ) : (
-                        <Link
-                          href={`/admin/meetings/${meeting.id}/participants`}
-                          className="font-bold text-[#2052a0] hover:underline"
-                        >
-                          Detail →
-                        </Link>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
+                    Belum ada jadwal pertemuan pada filter ini.
+                  </td>
+                </tr>
+              ) : (
+                meetings.map((meeting) => {
+                  const ses = sessionByMeeting.get(meeting.id);
+                  const statusLabel = meetingStatusLabel(
+                    meeting.status,
+                    ses?.status
+                  );
+                  const isOpen = statusLabel === "Dibuka";
+                  const isDone = statusLabel === "Selesai";
+
+                  return (
+                    <tr
+                      key={meeting.id}
+                      className="h-[64px] bg-white transition-colors hover:bg-[#f8fbff]"
+                    >
+                      <td className="px-6 font-bold text-[#162644]">
+                        {meeting.title}
+                      </td>
+                      <td className="px-4 text-[#4a5d7a]">
+                        {formatScheduleInline(meeting.startsAt)}
+                      </td>
+                      <td className="px-4 text-[#162644]">
+                        {meeting.recurrenceLabel}
+                      </td>
+                      <td className="px-4 text-[#162644]">
+                        {meeting.participantIds.length}
+                      </td>
+                      <td className="px-4">
+                        <StatusBadge tone={isOpen ? "blue" : "neutral"}>
+                          {statusLabel}
+                        </StatusBadge>
+                      </td>
+                      <td className="px-6">
+                        {isOpen ? (
+                          <Link
+                            href={`/admin/attendance?meetingId=${meeting.id}`}
+                            className="font-bold text-[#2052a0] hover:underline"
+                          >
+                            Kelola →
+                          </Link>
+                        ) : isDone ? (
+                          <Link
+                            href={`/admin/records?meetingId=${meeting.id}`}
+                            className="font-bold text-[#2052a0] hover:underline"
+                          >
+                            Rekap →
+                          </Link>
+                        ) : (
+                          <Link
+                            href={`/admin/meetings/${meeting.id}/participants`}
+                            className="font-bold text-[#2052a0] hover:underline"
+                          >
+                            Detail →
+                          </Link>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>

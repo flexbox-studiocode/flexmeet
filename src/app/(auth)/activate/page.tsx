@@ -18,7 +18,7 @@ function ActivateFormContent() {
   const searchParams = useSearchParams();
   const emailParam = searchParams.get("email") || "";
   const tokenParam = searchParams.get("token") || undefined;
-  const { activateAccount, showToast } = useFlexMeet();
+  const { activateAccount, hydrated, showToast } = useFlexMeet();
   const [serverError, setServerError] = useState<string | null>(null);
 
   const {
@@ -122,7 +122,11 @@ function ActivateFormContent() {
             </FormField>
 
             <div className="pt-2">
-              <Button type="submit" fullWidth disabled={isSubmitting}>
+              <Button
+                type="submit"
+                fullWidth
+                disabled={!hydrated || isSubmitting}
+              >
                 {isSubmitting ? "Mengaktifkan..." : "Aktifkan akun"}
               </Button>
             </div>

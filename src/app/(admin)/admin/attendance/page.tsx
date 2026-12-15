@@ -16,6 +16,8 @@ import { Modal } from "@/components/ui/Modal";
 import { QrCodeBox } from "@/components/ui/QrCodeBox";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useFlexMeet } from "@/context/FlexMeetContext";
+import { apiErrorMessage } from "@/lib/api/client";
+import { isMockMode } from "@/lib/api/service";
 import {
   formatDayLongDateNoYear,
   formatTimeRangeWib,
@@ -50,8 +52,7 @@ function AdminAttendanceControlContent() {
 
   const meeting = useMemo(() => {
     if (meetingIdParam) {
-      const found = state.meetings.find((m) => m.id === meetingIdParam);
-      if (found) return found;
+      return state.meetings.find((m) => m.id === meetingIdParam) || null;
     }
     return (
       activeMeeting ||
@@ -92,8 +93,16 @@ function AdminAttendanceControlContent() {
 
   if (!meeting) {
     return (
-      <Card className="p-6 text-center text-[14px] text-[#4a5d7a]">
-        Belum ada pertemuan yang dipilih.
+      <Card className="space-y-4 p-6 text-center text-[14px] text-[#4a5d7a]">
+        <p>{meetingIdParam ? "Pertemuan tidak ditemukan." : "Belum ada pertemuan yang dipilih."}</p>
+        <div>
+          <Link
+            href="/admin/meetings"
+            className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-[#d8e2f2] px-4 text-[13px] font-bold text-[#162644] transition-colors hover:bg-[#f3f6fc]"
+          >
+            Kembali ke jadwal
+          </Link>
+        </div>
       </Card>
     );
   }
@@ -104,27 +113,41 @@ function AdminAttendanceControlContent() {
     stats.total > 0 ? Math.min(100, Math.round((stats.checkedIn / stats.total) * 100)) : 0;
 
   const handleRegenerateQr = async () => {
+    if (busy) return;
     setBusy(true);
     try {
       await regenerateSessionQr(meeting.id);
       showToast("QR diperbarui", "Kode QR lama telah dinonaktifkan.");
+    } catch (err) {
+      showToast("Gagal memperbarui QR", apiErrorMessage(err));
     } finally {
       setBusy(false);
     }
   };
 
   const handleGenerateToken = async () => {
+    if (busy) return;
     setBusy(true);
     try {
       await generateBackupToken(meeting.id);
       showToast("Token cadangan siap ditampilkan");
+    } catch (err) {
+      showToast("Gagal membuat token", apiErrorMessage(err));
     } finally {
       setBusy(false);
     }
   };
 
   const handleToggleToken = async () => {
-    await toggleBackupTokenVisibility(meeting.id);
+    if (busy) return;
+    setBusy(true);
+    try {
+      await toggleBackupTokenVisibility(meeting.id);
+    } catch (err) {
+      showToast("Gagal mengubah tampilan token", apiErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const qrValue = session?.qrCodeValue ?? null;
@@ -147,10 +170,10 @@ function AdminAttendanceControlContent() {
           schedule: `${formatDayLongDateNoYear(meeting.startsAt)} · ${formatTimeRangeWib(
             meeting.startsAt,
             meeting.endsAt
-          )} WIB`,
+          )}`,
           validity: `QR berlaku sampai ${formatTimeWib(
             session?.qrExpiresAt || meeting.checkinClosesAt
-          )} WIB`,
+          )}`,
         });
       }
       showToast("QR diunduh", `Format ${format.toUpperCase()} disimpan.`);
@@ -165,6 +188,7 @@ function AdminAttendanceControlContent() {
   };
 
   const handleConfirmClose = async () => {
+    if (busy) return;
     setBusy(true);
     try {
       await closeAttendanceSession(meeting.id);
@@ -173,6 +197,8 @@ function AdminAttendanceControlContent() {
         "Absensi ditutup",
         "Status seluruh peserta telah ditetapkan."
       );
+    } catch (err) {
+      showToast("Gagal menutup absensi", apiErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -257,7 +283,9 @@ function AdminAttendanceControlContent() {
               <div className="mt-6 flex flex-col items-center">
                 <QrCodeBox value={session.qrCodeValue} size={184} />
                 <p className="mt-3.5 text-[12.5px] text-[#4a5d7a]">
-                  QR demo · tampilkan kepada peserta
+                  {isMockMode
+                    ? "QR demo · tampilkan kepada peserta"
+                    : "Tampilkan kode QR kepada peserta"}
                 </p>
               </div>
 
@@ -349,11 +377,12 @@ function AdminAttendanceControlContent() {
                   data-testid="admin-backup-token"
                   className="text-[24px] font-bold tracking-[0.06em] text-[#162644]"
                 >
-                  {formatTokenDisplay(session.backupToken)}
+                  {formatTokenDisplay(session.backupToken, state.settings.backupTokenLength)}
                 </p>
                 <Button
                   variant="secondary"
                   size="sm"
+                  disabled={busy}
                   onClick={handleToggleToken}
                 >
                   Sembunyikan

@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Calendar } from "lucide-react";
@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/Card";
 import { InfoBanner } from "@/components/ui/InfoBanner";
 import { StatusBadge, leaveBadgeTone } from "@/components/ui/StatusBadge";
 import { useFlexMeet } from "@/context/FlexMeetContext";
+import { apiErrorMessage } from "@/lib/api/client";
 import {
   formatScheduleInline,
   formatShortDate,
@@ -21,11 +22,9 @@ export default function MemberPermissionDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const { state, withdrawLeaveRequest, showToast } = useFlexMeet();
+  const [withdrawing, setWithdrawing] = useState(false);
 
-  const request =
-    state.leaveRequests.find((lr) => lr.id === params.id) ||
-    state.leaveRequests.find((lr) => lr.id === "lr-nara-nov21") ||
-    state.leaveRequests[0];
+  const request = state.leaveRequests.find((lr) => lr.id === params.id);
 
   const meeting = request
     ? state.meetings.find((m) => m.id === request.meetingId)
@@ -36,8 +35,16 @@ export default function MemberPermissionDetailPage() {
       <div>
         <MemberHeader title="Detail izin" backHref="/permissions" />
         <main className="px-5 pt-6">
-          <Card className="p-6 text-center text-[14px] text-[#4a5d7a]">
-            Pengajuan izin tidak ditemukan.
+          <Card className="space-y-4 p-6 text-center text-[14px] text-[#4a5d7a]">
+            <p>Pengajuan izin tidak ditemukan.</p>
+            <div>
+              <Link
+                href="/permissions"
+                className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-[#d8e2f2] px-4 text-[13px] font-bold text-[#162644] transition-colors hover:bg-[#f3f6fc]"
+              >
+                Kembali ke riwayat izin
+              </Link>
+            </div>
           </Card>
         </main>
       </div>
@@ -58,9 +65,17 @@ export default function MemberPermissionDetailPage() {
       : "Belum ada catatan dari admin.");
 
   const handleWithdraw = async () => {
-    await withdrawLeaveRequest(request.id);
-    showToast("Pengajuan izin dibatalkan");
-    router.push("/permissions");
+    if (withdrawing) return;
+    setWithdrawing(true);
+    try {
+      await withdrawLeaveRequest(request.id);
+      showToast("Pengajuan izin dibatalkan");
+      router.push("/permissions");
+    } catch (err) {
+      showToast("Gagal membatalkan pengajuan", apiErrorMessage(err));
+    } finally {
+      setWithdrawing(false);
+    }
   };
 
   return (
@@ -82,12 +97,10 @@ export default function MemberPermissionDetailPage() {
             </div>
             <div className="min-w-0">
               <p className="truncate text-[14px] font-bold text-[#162644]">
-                {meeting?.title || "Sync Tim Mingguan"}
+                {meeting?.title || "Pertemuan FlexBox"}
               </p>
               <p className="mt-0.5 text-[12px] text-[#4a5d7a]">
-                {meeting
-                  ? formatScheduleInline(meeting.startsAt)
-                  : "21 Nov · 09.00 WIB"}
+                {meeting ? formatScheduleInline(meeting.startsAt) : "—"}
               </p>
             </div>
           </div>
@@ -129,8 +142,13 @@ export default function MemberPermissionDetailPage() {
             <Button fullWidth>Kembali ke riwayat izin</Button>
           </Link>
           {request.status === "pending" && (
-            <Button variant="secondary" fullWidth onClick={handleWithdraw}>
-              Batalkan pengajuan
+            <Button
+              variant="secondary"
+              fullWidth
+              disabled={withdrawing}
+              onClick={handleWithdraw}
+            >
+              {withdrawing ? "Membatalkan..." : "Batalkan pengajuan"}
             </Button>
           )}
         </div>

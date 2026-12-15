@@ -16,11 +16,33 @@ function PermissionSubmittedContent() {
   const id = searchParams.get("id");
   const { state } = useFlexMeet();
 
-  const request =
-    state.leaveRequests.find((lr) => lr.id === id) || state.leaveRequests[0];
+  const request = id
+    ? state.leaveRequests.find((lr) => lr.id === id)
+    : state.leaveRequests[0];
   const meeting = request
     ? state.meetings.find((m) => m.id === request.meetingId)
-    : state.meetings.find((m) => m.id === "mtg-dec12");
+    : undefined;
+
+  if (!request) {
+    return (
+      <div>
+        <MemberHeader title="Detail pengajuan" backHref="/permissions" />
+        <main className="px-5 pt-6">
+          <Card className="space-y-4 p-6 text-center text-[14px] text-[#4a5d7a]">
+            <p>Pengajuan izin tidak ditemukan.</p>
+            <div>
+              <Link
+                href="/permissions"
+                className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-[#d8e2f2] px-4 text-[13px] font-bold text-[#162644] transition-colors hover:bg-[#f3f6fc]"
+              >
+                Kembali ke riwayat izin
+              </Link>
+            </div>
+          </Card>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -41,12 +63,10 @@ function PermissionSubmittedContent() {
             </div>
             <div className="min-w-0">
               <p className="truncate text-[14px] font-bold text-[#162644]">
-                {meeting?.title || "Review Desain"}
+                {meeting?.title || "Pertemuan FlexBox"}
               </p>
               <p className="mt-0.5 text-[12px] text-[#4a5d7a]">
-                {meeting
-                  ? formatScheduleInline(meeting.startsAt)
-                  : "12 Des · 09.00 WIB"}
+                {meeting ? formatScheduleInline(meeting.startsAt) : "—"}
               </p>
             </div>
           </div>
@@ -56,9 +76,7 @@ function PermissionSubmittedContent() {
         <Card className="mt-4 p-5">
           <div>
             <p className="text-[13px] font-bold text-[#162644]">Alasan</p>
-            <p className="mt-1.5 text-[14px] text-[#4a5d7a]">
-              {request?.reason || "Agenda keluarga"}
-            </p>
+            <p className="mt-1.5 text-[14px] text-[#4a5d7a]">{request.reason}</p>
           </div>
 
           <hr className="my-4 border-[#d8e2f2]" />
@@ -66,9 +84,7 @@ function PermissionSubmittedContent() {
           <div>
             <p className="text-[13px] font-bold text-[#162644]">Dikirim pada</p>
             <p className="mt-1.5 text-[13.5px] text-[#4a5d7a]">
-              {request
-                ? formatSubmittedAt(request.createdAt)
-                : "5 Des 2026 · 09.18 WIB"}
+              {formatSubmittedAt(request.createdAt)}
             </p>
           </div>
         </Card>

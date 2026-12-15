@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Calendar, Clock } from "lucide-react";
@@ -16,7 +16,7 @@ import {
 
 function AdminRecordsContent() {
   const searchParams = useSearchParams();
-  const initialMeetingId = searchParams.get("meetingId") || "mtg-dec05";
+  const meetingIdParam = searchParams.get("meetingId");
   const { state } = useFlexMeet();
 
   const selectableMeetings = useMemo(
@@ -31,10 +31,31 @@ function AdminRecordsContent() {
   );
 
   const [selectedMeetingId, setSelectedMeetingId] = useState(
-    selectableMeetings.some((m) => m.id === initialMeetingId)
-      ? initialMeetingId
-      : selectableMeetings[0]?.id || "mtg-dec05"
+    () =>
+      (meetingIdParam &&
+      selectableMeetings.some((m) => m.id === meetingIdParam)
+        ? meetingIdParam
+        : selectableMeetings[0]?.id) || ""
   );
+
+  useEffect(() => {
+    if (selectableMeetings.length === 0) {
+      if (selectedMeetingId) setSelectedMeetingId("");
+      return;
+    }
+    if (
+      meetingIdParam &&
+      selectableMeetings.some((m) => m.id === meetingIdParam)
+    ) {
+      if (selectedMeetingId !== meetingIdParam) {
+        setSelectedMeetingId(meetingIdParam);
+      }
+      return;
+    }
+    if (!selectableMeetings.some((m) => m.id === selectedMeetingId)) {
+      setSelectedMeetingId(selectableMeetings[0].id);
+    }
+  }, [meetingIdParam, selectableMeetings, selectedMeetingId]);
 
   const rows = useMemo(() => {
     const userMap = new Map(state.users.map((u) => [u.id, u]));
@@ -97,7 +118,11 @@ function AdminRecordsContent() {
         </div>
 
         <Link
-          href={`/admin/records/logs?meetingId=${selectedMeetingId}`}
+          href={
+            selectedMeetingId
+              ? `/admin/records/logs?meetingId=${selectedMeetingId}`
+              : "/admin/records/logs"
+          }
           className="inline-flex h-[42px] items-center gap-2 rounded-[8px] border border-[#d8e2f2] bg-white px-4 text-[13.5px] font-bold text-[#162644] transition-colors hover:bg-[#f7faff]"
         >
           <Clock className="h-[15px] w-[15px]" strokeWidth={1.9} />

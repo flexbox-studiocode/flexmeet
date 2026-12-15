@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Calendar, Check, Clock, Users } from "lucide-react";
@@ -59,8 +59,23 @@ function CreateMeetingContent() {
   const [selectedIds, setSelectedIds] = useState<string[]>(() =>
     activeMembers.map((m) => m.id)
   );
+  const rosterEditedRef = useRef(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!rosterEditedRef.current && selectedIds.length === 0 && activeMembers.length > 0) {
+      setSelectedIds(activeMembers.map((m) => m.id));
+    }
+  }, [activeMembers, selectedIds.length]);
+
+  const weeklyWeekdayLabel = useMemo(() => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return "Sabtu";
+    const [y, mo, d] = date.split("-").map(Number);
+    const weekday = new Date(Date.UTC(y, mo - 1, d)).getUTCDay();
+    const names = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+    return names[weekday] ?? "Sabtu";
+  }, [date]);
 
   const handleModeSwitch = (next: "one-time" | "recurring") => {
     setMode(next);
@@ -217,6 +232,7 @@ function CreateMeetingContent() {
   };
 
   const toggleParticipant = (id: string) => {
+    rosterEditedRef.current = true;
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
@@ -227,7 +243,7 @@ function CreateMeetingContent() {
     const visibleRows = occurrences.slice(0, 4);
     const remainingRows = occurrences.slice(4);
     const freqLabel =
-      frequency === "weekly" ? "Setiap Sabtu" : "Setiap bulan";
+      frequency === "weekly" ? `Setiap ${weeklyWeekdayLabel}` : "Setiap bulan";
 
     return (
       <div className="space-y-6">
@@ -430,7 +446,7 @@ function CreateMeetingContent() {
                       setFrequency(e.target.value as RecurrenceFrequency)
                     }
                   >
-                    <option value="weekly">Setiap 1 minggu · Sabtu</option>
+                    <option value="weekly">Setiap 1 minggu · {weeklyWeekdayLabel}</option>
                     <option value="monthly">Setiap 1 bulan</option>
                   </SelectInput>
                 </FormField>

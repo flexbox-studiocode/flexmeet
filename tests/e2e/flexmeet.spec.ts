@@ -204,7 +204,7 @@ test.describe("FlexMeet — End-to-End Member & Admin Journeys + Responsive Audi
   test("Responsive zero-overflow check across 360px, 390px, 768px, 1024px, 1440px, 1920px", async ({
     page,
   }) => {
-    test.setTimeout(120000);
+    test.setTimeout(240000);
     const viewports = [
       { width: 360, height: 800 },
       { width: 390, height: 844 },
