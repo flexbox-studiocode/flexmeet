@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -69,6 +69,8 @@ export default function NewPermissionPage() {
   const {
     register,
     handleSubmit,
+    getValues,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<LeaveFormValues>({
     resolver: zodResolver(leaveRequestSchema),
@@ -78,6 +80,12 @@ export default function NewPermissionPage() {
       description: "",
     },
   });
+
+  useEffect(() => {
+    if (defaultMeetingId && !getValues("meetingId")) {
+      setValue("meetingId", defaultMeetingId);
+    }
+  }, [defaultMeetingId, getValues, setValue]);
 
   if (!member) return null;
 
@@ -159,11 +167,15 @@ export default function NewPermissionPage() {
               error={errors.meetingId?.message}
             >
               <SelectInput id="leave-meeting" {...register("meetingId")}>
-                {eligibleMeetings.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.title} · {formatShortDateYear(m.startsAt)}
-                  </option>
-                ))}
+                {eligibleMeetings.length === 0 ? (
+                  <option value="">Belum ada pertemuan yang dapat diajukan</option>
+                ) : (
+                  eligibleMeetings.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.title} · {formatShortDateYear(m.startsAt)}
+                    </option>
+                  ))
+                )}
               </SelectInput>
             </FormField>
 
@@ -252,7 +264,11 @@ export default function NewPermissionPage() {
             </p>
 
             <div className="pt-3">
-              <Button type="submit" fullWidth disabled={isSubmitting}>
+              <Button
+                type="submit"
+                fullWidth
+                disabled={isSubmitting || eligibleMeetings.length === 0}
+              >
                 {isSubmitting ? "Mengirim..." : "Kirim pengajuan"}
               </Button>
             </div>

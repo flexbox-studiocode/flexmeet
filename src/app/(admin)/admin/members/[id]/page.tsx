@@ -14,6 +14,7 @@ import { MemberAvatarUpload } from "@/components/members/MemberAvatarUpload";
 import { MemberIdentityCardDialog } from "@/components/members/MemberIdentityCardDialog";
 import { createMemberSchema, emptyToUndefined } from "@/lib/validation";
 import { useFlexMeet } from "@/context/FlexMeetContext";
+import { apiErrorMessage } from "@/lib/api/client";
 import { accountStatusLabel } from "@/lib/format";
 import { z } from "zod";
 
@@ -44,6 +45,7 @@ export default function AdminManageMemberPage() {
 
   const [justSuspended, setJustSuspended] = useState(false);
   const [statusBusy, setStatusBusy] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
 
   const {
     register,
@@ -102,46 +104,59 @@ export default function AdminManageMemberPage() {
   }
 
   const onSubmit = async (values: EditMemberValues) => {
-    await updateMember({
-      memberId: member.id,
-      name: values.name,
-      email: values.email,
-      memberCode: values.memberCode || undefined,
-    });
-    showToast("Data anggota diperbarui", values.name);
-    router.push("/admin/members");
+    setServerError(null);
+    try {
+      await updateMember({
+        memberId: member.id,
+        name: values.name,
+        email: values.email,
+        memberCode: values.memberCode || undefined,
+      });
+      showToast("Data anggota diperbarui", values.name);
+      router.push("/admin/members");
+    } catch (err) {
+      setServerError(apiErrorMessage(err));
+    }
   };
 
   const handleSuspend = async () => {
+    if (statusBusy) return;
     setStatusBusy(true);
     try {
       await setMemberStatus(member.id, "suspended");
       setJustSuspended(true);
       showToast("Akun ditangguhkan", `Akses ${member.name} telah dicabut.`);
+    } catch (err) {
+      showToast("Gagal menangguhkan akun", apiErrorMessage(err));
     } finally {
       setStatusBusy(false);
     }
   };
 
   const handleReactivate = async () => {
+    if (statusBusy) return;
     setStatusBusy(true);
     try {
       await setMemberStatus(member.id, "active");
       setJustSuspended(false);
       showToast("Akun diaktifkan kembali", `${member.name} dapat masuk kembali.`);
+    } catch (err) {
+      showToast("Gagal mengaktifkan akun", apiErrorMessage(err));
     } finally {
       setStatusBusy(false);
     }
   };
 
   const confirmResetPassword = async () => {
-    if (!pendingReset) return;
+    if (!pendingReset || resetBusy) return;
     setResetBusy(true);
     try {
       await setMemberPassword(member.id, pendingReset.newPassword);
       resetResetForm();
       setPendingReset(null);
       showToast("Kata sandi direset", `${member.name} harus login kembali.`);
+    } catch (err) {
+      showToast("Gagal mereset kata sandi", apiErrorMessage(err));
     } finally {
       setResetBusy(false);
     }
@@ -269,6 +284,15 @@ export default function AdminManageMemberPage() {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_310px] lg:items-start">
         <Card className="p-6">
           <h2 className="text-[18px] font-bold text-[#162644]">Data anggota</h2>
+
+          {serverError && (
+            <div
+              role="alert"
+              className="mt-4 rounded-[8px] border border-[#d8e2f2] bg-[#eaf0f9] px-4 py-3 text-[13px] text-[#162644]"
+            >
+              {serverError}
+            </div>
+          )}
 
           <form
             onSubmit={handleSubmit(onSubmit)}

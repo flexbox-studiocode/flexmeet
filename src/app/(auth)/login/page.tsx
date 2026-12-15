@@ -145,7 +145,11 @@ function LoginFormContent() {
               </FormField>
 
               <div className="pt-2">
-                <Button type="submit" fullWidth disabled={isSubmitting}>
+                <Button
+                  type="submit"
+                  fullWidth
+                  disabled={!hydrated || isSubmitting}
+                >
                   {isSubmitting ? "Memproses..." : "Masuk"}
                 </Button>
               </div>

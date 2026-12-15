@@ -93,10 +93,6 @@ function ScanQrContent() {
   }, [derivedState]);
 
   useEffect(() => {
-    setViewState(derivedState);
-  }, [derivedState]);
-
-  useEffect(() => {
     return () => {
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((t) => t.stop());
@@ -131,7 +127,19 @@ function ScanQrContent() {
                   router.push("/checkin/success?method=qr");
                 })
                 .catch((err) => {
-                  console.warn("[flexmeet] QR check-in error:", err);
+                  const code = err instanceof Error ? err.message : "";
+                  if (code === "ALREADY_CHECKED_IN") {
+                    setViewState("already-checked-in");
+                  } else if (code === "SESSION_CLOSED") {
+                    setViewState("closed");
+                  } else if (code === "NOT_PARTICIPANT" || code === "SUSPENDED") {
+                    setViewState("restricted");
+                  } else {
+                    showToast(
+                      "Gagal memproses QR",
+                      "Silakan coba lagi atau gunakan token."
+                    );
+                  }
                 })
                 .finally(() => setSubmitting(false));
             } else {
@@ -148,7 +156,7 @@ function ScanQrContent() {
     return () => {
       if (rafId !== null) cancelAnimationFrame(rafId);
     };
-  }, [hasLiveStream, viewState, activeMeeting?.id, router]);
+  }, [hasLiveStream, viewState, activeMeeting?.id, router, showToast]);
 
   const activateCamera = async () => {
     if (
@@ -210,13 +218,13 @@ function ScanQrContent() {
     }
   };
 
-  const meetingTitle = activeMeeting?.title || "Sync Tim Mingguan";
+  const meetingTitle = activeMeeting?.title || "Belum ada sesi absensi aktif";
   const meetingSchedule = activeMeeting
     ? formatScheduleInline(activeMeeting.startsAt)
-    : "5 Des · 09.00 WIB";
+    : "—";
   const closeLimit = activeMeeting
     ? formatTimeWib(activeMeeting.checkinClosesAt)
-    : "09.20 WIB";
+    : "—";
 
   if (!member) return null;
 
