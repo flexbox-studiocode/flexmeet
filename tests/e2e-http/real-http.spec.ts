@@ -250,3 +250,141 @@ test.describe("Meeting authorization (real HTTP)", () => {
   });
 });
 
+
+test.describe("Session lifecycle regressions (real HTTP)", () => {
+  test.skip(
+    !hasCredentials,
+    "Set FLEXMEET_ADMIN_*/FLEXMEET_MEMBER_* to run the real HTTP suite."
+  );
+
+  test("sign-out revokes the session and leaves the app on the login page", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page, adminEmail!, adminPassword!);
+    await expect(page).toHaveURL(/\/admin\/dashboard/);
+
+    const res = await page.request.post("/api/auth/sign-out");
+    expect(res.status()).toBe(200);
+
+    // The cookie must be gone: a protected call is unauthenticated again.
+    const bootstrap = await page.request.get("/api/bootstrap");
+    expect(bootstrap.status()).toBe(401);
+
+    await page.goto("/admin/dashboard");
+    await expect(page).toHaveURL(/\/login/);
+  });
+
+  test("repeated participant ids are accepted once, not a 500", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page, adminEmail!, adminPassword!);
+    await expect(page).toHaveURL(/\/admin\/dashboard/);
+
+    const snapshot = await (await page.request.get("/api/bootstrap")).json();
+    const member = snapshot.users.find(
+      (u: { role: string }) => u.role === "member"
+    );
+    expect(member).toBeTruthy();
+
+    const title = `Duplikat Peserta ${Date.now()}`;
+    const res = await page.request.post("/api/admin/meetings", {
+      data: meetingPayload(title, jakartaTodayIso(), {
+        participantIds: [member.id, member.id, member.id],
+      }),
+    });
+    expect(res.status()).toBe(201);
+
+    const after = await (await page.request.get("/api/bootstrap")).json();
+    const created = after.meetings.find(
+      (m: { title: string }) => m.title === title
+    );
+    expect(created).toBeTruthy();
+    expect(created.participantIds).toEqual([member.id]);
+  });
+
+  test("regenerating the QR rotates the backup token and revokes both old codes", async ({
+    page,
+    browser,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page, adminEmail!, adminPassword!);
+    await expect(page).toHaveURL(/\/admin\/dashboard/);
+
+    const snapshot = await (await page.request.get("/api/bootstrap")).json();
+    const member = snapshot.users.find(
+      (u: { email: string }) => u.email === memberEmail
+    );
+    expect(member).toBeTruthy();
+
+    const title = `Rotasi QR ${Date.now()}`;
+    const created = await (
+      await page.request.post("/api/admin/meetings", {
+        data: meetingPayload(title, jakartaTodayIso(), {
+          participantIds: [member.id],
+        }),
+      })
+    ).json();
+
+    const now = Date.now();
+    const opened = await page.request.post(
+      `/api/admin/meetings/${created.id}/session/open`,
+      {
+        data: {
+          checkinOpensAt: new Date(now - 5 * 60_000).toISOString(),
+          checkinClosesAt: new Date(now + 30 * 60_000).toISOString(),
+          lateAfter: new Date(now + 10 * 60_000).toISOString(),
+          qrExpiresAt: new Date(now + 20 * 60_000).toISOString(),
+        },
+      }
+    );
+    expect(opened.status()).toBe(200);
+    const firstSession = await opened.json();
+
+    const firstToken = await (
+      await page.request.post(
+        `/api/admin/meetings/${created.id}/session/token`
+      )
+    ).json();
+    expect(firstToken.backupToken).toMatch(/^\d{6,12}$/);
+
+    const rotated = await (
+      await page.request.post(
+        `/api/admin/meetings/${created.id}/session/qr/regenerate`
+      )
+    ).json();
+    expect(rotated.qrCodeValue).not.toBe(firstSession.qrCodeValue);
+    expect(rotated.backupTokenVisible).toBe(false);
+
+    const secondToken = await (
+      await page.request.post(
+        `/api/admin/meetings/${created.id}/session/token`
+      )
+    ).json();
+    expect(secondToken.backupToken).not.toBe(firstToken.backupToken);
+
+    const memberContext = await browser.newContext();
+    const memberPage = await memberContext.newPage();
+    await signIn(memberPage, memberEmail!, memberPassword!);
+    await expect(memberPage).toHaveURL(/\/dashboard/);
+
+    const oldQr = await memberPage.request.post("/api/attendance/check-in/qr", {
+      data: { qrCredential: firstSession.qrCodeValue, meetingId: created.id },
+    });
+    expect(oldQr.status()).toBeGreaterThanOrEqual(400);
+
+    const oldToken = await memberPage.request.post(
+      "/api/attendance/check-in/token",
+      { data: { token: firstToken.backupToken, meetingId: created.id } }
+    );
+    expect(oldToken.status()).toBeGreaterThanOrEqual(400);
+
+    const newQr = await memberPage.request.post("/api/attendance/check-in/qr", {
+      data: { qrCredential: rotated.qrCodeValue, meetingId: created.id },
+    });
+    expect(newQr.status()).toBe(200);
+
+    await memberContext.close();
+  });
+});
