@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { useRouter } from "next/navigation";
+import React, { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { BrandLogo } from "@/components/ui/BrandLogo";
@@ -9,14 +9,23 @@ import { Button } from "@/components/ui/Button";
 import { FormField, PasswordInput, TextInput } from "@/components/ui/FormControls";
 import { loginSchema } from "@/lib/validation";
 import { useFlexMeet } from "@/context/FlexMeetContext";
+import { resolvePostLoginDestination } from "@/lib/auth-routing";
 import type { z } from "zod";
 
 type LoginFormValues = z.infer<typeof loginSchema>;
 
-export default function LoginPage() {
+function LoginFormContent() {
   const router = useRouter();
-  const { login, showToast } = useFlexMeet();
+  const searchParams = useSearchParams();
+  const nextParam = searchParams.get("next");
+  const { login, hydrated, currentUser, showToast } = useFlexMeet();
   const [serverError, setServerError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (hydrated && currentUser) {
+      router.replace(resolvePostLoginDestination(currentUser.role, nextParam));
+    }
+  }, [hydrated, currentUser, nextParam, router]);
 
   const {
     register,
@@ -35,11 +44,7 @@ export default function LoginPage() {
     try {
       const session = await login(values.email, values.password);
       showToast(`Selamat datang, ${session.user.name}`);
-      if (session.user.role === "admin") {
-        router.push("/admin/dashboard");
-      } else {
-        router.push("/dashboard");
-      }
+      router.replace(resolvePostLoginDestination(session.user.role, nextParam));
     } catch (err) {
       setServerError(
         err instanceof Error ? err.message : "Gagal masuk ke akun."
@@ -153,5 +158,19 @@ export default function LoginPage() {
         </main>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-[#f3f6fc]">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#d8e2f2] border-t-[#183a71]" />
+        </div>
+      }
+    >
+      <LoginFormContent />
+    </Suspense>
   );
 }

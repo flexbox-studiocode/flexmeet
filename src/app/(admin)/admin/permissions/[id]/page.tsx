@@ -10,6 +10,7 @@ import { FormField, TextArea } from "@/components/ui/FormControls";
 import { Modal } from "@/components/ui/Modal";
 import { StatusBadge, leaveBadgeTone } from "@/components/ui/StatusBadge";
 import { useFlexMeet } from "@/context/FlexMeetContext";
+import { apiErrorMessage } from "@/lib/api/client";
 import { isMockMode } from "@/lib/api/service";
 import {
   formatLongDate,
@@ -70,6 +71,8 @@ export default function AdminReviewPermissionPage() {
           : "Pengajuan izin ditolak",
         `${user.name} · ${meeting.title}`
       );
+    } catch (err) {
+      showToast("Gagal memproses keputusan", apiErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -212,10 +215,10 @@ export default function AdminReviewPermissionPage() {
                 Keputusan tercatat
               </h2>
               <p className="mt-3 text-[13px] text-[#4a5d7a]">
-                {request.reviewedByName || "Raka Wijaya"} ·{" "}
+                {request.reviewedByName || "Admin FlexBox"} ·{" "}
                 {request.reviewedAt
                   ? `${formatShortDateYear(request.reviewedAt)}, ${formatTimeWib(request.reviewedAt)}`
-                  : "5 Des 2026, 09.30 WIB"}
+                  : "-"}
               </p>
 
               <p className="mt-3 text-[14px] font-bold text-[#162644]">

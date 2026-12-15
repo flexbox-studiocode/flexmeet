@@ -100,13 +100,19 @@ export async function loadSnapshot(actor: Actor): Promise<FlexMeetStateSnapshot>
 
   const self = accounts.find((a) => a.id === actor.userId) ?? null;
 
+  const visibleMeetings = myMeetingIds
+    ? meetingDtos
+        .filter((m) => myMeetingIds.has(m.id))
+        .map((m) => ({ ...m, participantIds: [actor.userId] }))
+    : meetingDtos;
+
   return {
     session: self
       ? { user: self, authenticatedAt: actor.authenticatedAt }
       : null,
-    users: accounts,
-    series: buildSeries(seriesRows),
-    meetings: meetingDtos,
+    users: isAdmin ? accounts : self ? [self] : [],
+    series: isAdmin ? buildSeries(seriesRows) : [],
+    meetings: visibleMeetings,
     attendanceSessions: sessionsDto,
     attendanceRecords: buildRecords(recordRows),
     leaveRequests: buildLeaves(leaveRows, names),

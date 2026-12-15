@@ -40,9 +40,7 @@ export default function AdminManageMemberPage() {
   const { state, updateMember, setMemberStatus, setMemberPassword, showToast } =
     useFlexMeet();
 
-  const member =
-    state.users.find((u) => u.id === params.id) ||
-    state.users.find((u) => u.id === "usr-nara");
+  const member = state.users.find((u) => u.id === params.id);
 
   const [justSuspended, setJustSuspended] = useState(false);
   const [statusBusy, setStatusBusy] = useState(false);
@@ -89,8 +87,16 @@ export default function AdminManageMemberPage() {
 
   if (!member) {
     return (
-      <Card className="p-6 text-center text-[14px] text-[#4a5d7a]">
-        Anggota tidak ditemukan.
+      <Card className="space-y-4 p-6 text-center text-[14px] text-[#4a5d7a]">
+        <p>Anggota tidak ditemukan.</p>
+        <div>
+          <Link
+            href="/admin/members"
+            className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-[#d8e2f2] px-4 text-[13px] font-bold text-[#162644] transition-colors hover:bg-[#f3f6fc]"
+          >
+            Kembali ke daftar anggota
+          </Link>
+        </div>
       </Card>
     );
   }

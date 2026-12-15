@@ -50,22 +50,22 @@ function ScanQrContent() {
     showToast,
   } = useFlexMeet();
 
-  const member =
-    currentUser?.role === "member"
-      ? currentUser
-      : state.users.find((u) => u.id === "usr-nara") || state.users[1];
+  const member = currentUser?.role === "member" ? currentUser : null;
 
-  const existingRecord = activeMeeting
-    ? state.attendanceRecords.find(
-        (r) =>
-          r.meetingId === activeMeeting.id &&
-          r.userId === member.id &&
-          (r.status === "present" || r.status === "late")
-      )
-    : undefined;
+  const existingRecord =
+    activeMeeting && member
+      ? state.attendanceRecords.find(
+          (r) =>
+            r.meetingId === activeMeeting.id &&
+            r.userId === member.id &&
+            (r.status === "present" || r.status === "late")
+        )
+      : undefined;
 
   const isNotParticipant =
-    activeMeeting && !activeMeeting.participantIds.includes(member.id);
+    activeMeeting && member
+      ? !activeMeeting.participantIds.includes(member.id)
+      : false;
   const isClosed = !activeSession || activeSession.status !== "open";
 
   const derivedState: ScanViewState =
@@ -217,6 +217,8 @@ function ScanQrContent() {
   const closeLimit = activeMeeting
     ? formatTimeWib(activeMeeting.checkinClosesAt)
     : "09.20 WIB";
+
+  if (!member) return null;
 
   // 1:467 — Kamera tidak diizinkan
   if (viewState === "camera-denied") {

@@ -11,7 +11,7 @@ import React, {
 } from "react";
 import type { FlexMeetStateSnapshot, MemberAvatarResult } from "@/lib/api/contracts";
 import { flexMeetService, isMockMode } from "@/lib/api/service";
-import { classifyBootstrapError } from "@/lib/api/client";
+import { ApiError, classifyBootstrapError } from "@/lib/api/client";
 import { createInitialSeed } from "@/mocks/seed";
 import type {
   AttendanceRecord,
@@ -46,7 +46,7 @@ interface FlexMeetContextValue {
   toast: ToastMessage | null;
   showToast: (title: string, description?: string) => void;
   dismissToast: () => void;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<FlexMeetStateSnapshot | null>;
 
   // Auth actions
   login: (email: string, password: string) => Promise<AuthSession>;
@@ -141,6 +141,18 @@ interface FlexMeetContextValue {
 
 const FlexMeetContext = createContext<FlexMeetContextValue | null>(null);
 
+const AUTH_SYNC_STORAGE_KEY = "flexmeet_auth_sync_v1";
+const MOCK_STATE_STORAGE_KEY = "flexmeet_frontend_mock_state_v1";
+
+function notifyAuthSync(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(AUTH_SYNC_STORAGE_KEY, String(Date.now()));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 const EMPTY_SNAPSHOT: FlexMeetStateSnapshot = {
   session: null,
   users: [],
@@ -169,8 +181,10 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
     useState<CheckinResult | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const refreshSeq = useRef(0);
+  const hasSessionRef = useRef(false);
+  hasSessionRef.current = Boolean(state.session?.user);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (): Promise<FlexMeetStateSnapshot | null> => {
     // Only the newest request may write state: a login-triggered refresh can
     // otherwise be clobbered by the slower 401 of the mount-time bootstrap.
     const seq = ++refreshSeq.current;
@@ -180,6 +194,7 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
         setState(snap);
         setBootstrapError(null);
       }
+      return snap;
     } catch (err) {
       // A missing/expired session is an expected bootstrap outcome in HTTP
       // mode: clear the snapshot instead of leaking mock/demo data.
@@ -193,15 +208,65 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
           kind === "server" ? "Terjadi gangguan server saat memuat data." : null
         );
       }
+      return null;
     }
   }, []);
+
+  const handleUnauthorizedError = useCallback((err: unknown) => {
+    if (isMockMode) return;
+    if (err instanceof ApiError && err.status === 401) {
+      ++refreshSeq.current;
+      setState(EMPTY_SNAPSHOT);
+      setBootstrapError(null);
+      notifyAuthSync();
+    }
+  }, []);
+
+  const runAuthed = useCallback(
+    async <T,>(operation: () => Promise<T>): Promise<T> => {
+      try {
+        return await operation();
+      } catch (err) {
+        handleUnauthorizedError(err);
+        throw err;
+      }
+    },
+    [handleUnauthorizedError]
+  );
 
   const retryBootstrap = useCallback(async () => {
     await refresh();
   }, [refresh]);
 
   useEffect(() => {
-    refresh().finally(() => setHydrated(true));
+    void refresh()
+      .catch(() => {})
+      .finally(() => setHydrated(true));
+  }, [refresh]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onStorage = (event: StorageEvent) => {
+      if (
+        event.key === AUTH_SYNC_STORAGE_KEY ||
+        (isMockMode && event.key === MOCK_STATE_STORAGE_KEY)
+      ) {
+        void refresh().catch(() => {});
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [refresh]);
+
+  useEffect(() => {
+    if (isMockMode || typeof document === "undefined") return;
+    const onVisibility = () => {
+      if (document.visibilityState === "visible" && hasSessionRef.current) {
+        void refresh().catch(() => {});
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
   }, [refresh]);
 
   const showToast = useCallback((title: string, description?: string) => {
@@ -269,17 +334,35 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
 
       login: async (email, password) => {
         const res = await flexMeetService.login({ email, password });
-        await refresh();
+        const snap = await refresh();
+        if (!isMockMode && !snap?.session?.user) {
+          throw new Error(
+            "Sesi tidak dapat diverifikasi setelah masuk. Pastikan cookie diizinkan lalu coba lagi."
+          );
+        }
+        notifyAuthSync();
         return res;
       },
       loginDemoAdmin: async () => {
         const res = await flexMeetService.loginDemoAdmin();
-        await refresh();
+        const snap = await refresh();
+        if (!isMockMode && !snap?.session?.user) {
+          throw new Error(
+            "Sesi admin tidak dapat diverifikasi setelah masuk."
+          );
+        }
+        notifyAuthSync();
         return res;
       },
       loginDemoMember: async () => {
         const res = await flexMeetService.loginDemoMember();
-        await refresh();
+        const snap = await refresh();
+        if (!isMockMode && !snap?.session?.user) {
+          throw new Error(
+            "Sesi anggota tidak dapat diverifikasi setelah masuk."
+          );
+        }
+        notifyAuthSync();
         return res;
       },
       activateAccount: async (email, password, token) => {
@@ -288,131 +371,172 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
           password,
           token,
         });
-        await refresh();
+        const snap = await refresh();
+        if (!isMockMode && !snap?.session?.user) {
+          throw new Error(
+            "Sesi tidak dapat diverifikasi setelah aktivasi akun."
+          );
+        }
+        notifyAuthSync();
         return res;
       },
       logout: async () => {
-        await flexMeetService.logout();
-        await refresh();
+        try {
+          await flexMeetService.logout();
+        } finally {
+          if (isMockMode) {
+            await refresh().catch(() => {});
+          } else {
+            ++refreshSeq.current;
+            setState(EMPTY_SNAPSHOT);
+            setBootstrapError(null);
+          }
+          setLastCheckinResult(null);
+          notifyAuthSync();
+        }
       },
 
-      checkinWithQr: async (qrCredential, meetingId) => {
-        const res = await flexMeetService.checkinWithQr({
-          qrCredential,
-          meetingId,
-        });
-        setLastCheckinResult(res);
-        await refresh();
-        return res;
-      },
-      checkinWithToken: async (token, meetingId) => {
-        const res = await flexMeetService.checkinWithToken({
-          token,
-          meetingId,
-        });
-        setLastCheckinResult(res);
-        await refresh();
-        return res;
-      },
-      submitLeaveRequest: async (input) => {
-        const res = await flexMeetService.submitLeaveRequest(input);
-        await refresh();
-        return res;
-      },
-      withdrawLeaveRequest: async (requestId) => {
-        const res = await flexMeetService.withdrawLeaveRequest(requestId);
-        await refresh();
-        return res;
-      },
+      checkinWithQr: async (qrCredential, meetingId) =>
+        runAuthed(async () => {
+          const res = await flexMeetService.checkinWithQr({
+            qrCredential,
+            meetingId,
+          });
+          setLastCheckinResult(res);
+          await refresh();
+          return res;
+        }),
+      checkinWithToken: async (token, meetingId) =>
+        runAuthed(async () => {
+          const res = await flexMeetService.checkinWithToken({
+            token,
+            meetingId,
+          });
+          setLastCheckinResult(res);
+          await refresh();
+          return res;
+        }),
+      submitLeaveRequest: async (input) =>
+        runAuthed(async () => {
+          const res = await flexMeetService.submitLeaveRequest(input);
+          await refresh();
+          return res;
+        }),
+      withdrawLeaveRequest: async (requestId) =>
+        runAuthed(async () => {
+          const res = await flexMeetService.withdrawLeaveRequest(requestId);
+          await refresh();
+          return res;
+        }),
 
-      createMember: async (input) => {
-        const res = await flexMeetService.createMember(input);
-        await refresh();
-        return res;
-      },
-      updateMember: async (input) => {
-        const res = await flexMeetService.updateMember(input);
-        await refresh();
-        return res;
-      },
-      setMemberStatus: async (memberId, status) => {
-        const res = await flexMeetService.setMemberStatus(memberId, status);
-        await refresh();
-        return res;
-      },
-      setMemberPassword: async (memberId, password) => {
-        await flexMeetService.setMemberPassword(memberId, password);
-        await refresh();
-      },
-      uploadMemberAvatar: async (memberId, dataUrl) => {
-        const res = await flexMeetService.uploadMemberAvatar(memberId, dataUrl);
-        await refresh();
-        return res;
-      },
-      removeMemberAvatar: async (memberId) => {
-        const res = await flexMeetService.removeMemberAvatar(memberId);
-        await refresh();
-        return res;
-      },
-      createOneTimeMeeting: async (dto) => {
-        const res = await flexMeetService.createOneTimeMeeting(dto);
-        await refresh();
-        return res;
-      },
-      createRecurringSeries: async (dto) => {
-        const res = await flexMeetService.createRecurringSeries(dto);
-        await refresh();
-        return res;
-      },
-      updateMeetingParticipants: async (meetingId, participantIds) => {
-        const res = await flexMeetService.updateMeetingParticipants(
-          meetingId,
-          participantIds
-        );
-        await refresh();
-        return res;
-      },
-      openAttendanceSession: async (dto) => {
-        const res = await flexMeetService.openAttendanceSession(dto);
-        await refresh();
-        return res;
-      },
-      closeAttendanceSession: async (meetingId) => {
-        const res = await flexMeetService.closeAttendanceSession(meetingId);
-        await refresh();
-        return res;
-      },
-      regenerateSessionQr: async (meetingId) => {
-        const res = await flexMeetService.regenerateSessionQr(meetingId);
-        await refresh();
-        return res;
-      },
-      generateBackupToken: async (meetingId) => {
-        const res = await flexMeetService.generateBackupToken(meetingId);
-        await refresh();
-        return res;
-      },
-      toggleBackupTokenVisibility: async (meetingId) => {
-        const res =
-          await flexMeetService.toggleBackupTokenVisibility(meetingId);
-        await refresh();
-        return res;
-      },
-      correctAttendance: async (dto) => {
-        const res = await flexMeetService.correctAttendance(dto);
-        await refresh();
-        return res;
-      },
-      reviewLeaveRequest: async (dto) => {
-        const res = await flexMeetService.reviewLeaveRequest(dto);
-        await refresh();
-        return res;
-      },
-      updateSettings: async (settings) => {
-        const res = await flexMeetService.updateSettings(settings);
-        await refresh();
-        return res;
-      },
+      createMember: async (input) =>
+        runAuthed(async () => {
+          const res = await flexMeetService.createMember(input);
+          await refresh();
+          return res;
+        }),
+      updateMember: async (input) =>
+        runAuthed(async () => {
+          const res = await flexMeetService.updateMember(input);
+          await refresh();
+          return res;
+        }),
+      setMemberStatus: async (memberId, status) =>
+        runAuthed(async () => {
+          const res = await flexMeetService.setMemberStatus(memberId, status);
+          await refresh();
+          return res;
+        }),
+      setMemberPassword: async (memberId, password) =>
+        runAuthed(async () => {
+          await flexMeetService.setMemberPassword(memberId, password);
+          await refresh();
+        }),
+      uploadMemberAvatar: async (memberId, dataUrl) =>
+        runAuthed(async () => {
+          const res = await flexMeetService.uploadMemberAvatar(
+            memberId,
+            dataUrl
+          );
+          await refresh();
+          return res;
+        }),
+      removeMemberAvatar: async (memberId) =>
+        runAuthed(async () => {
+          const res = await flexMeetService.removeMemberAvatar(memberId);
+          await refresh();
+          return res;
+        }),
+      createOneTimeMeeting: async (dto) =>
+        runAuthed(async () => {
+          const res = await flexMeetService.createOneTimeMeeting(dto);
+          await refresh();
+          return res;
+        }),
+      createRecurringSeries: async (dto) =>
+        runAuthed(async () => {
+          const res = await flexMeetService.createRecurringSeries(dto);
+          await refresh();
+          return res;
+        }),
+      updateMeetingParticipants: async (meetingId, participantIds) =>
+        runAuthed(async () => {
+          const res = await flexMeetService.updateMeetingParticipants(
+            meetingId,
+            participantIds
+          );
+          await refresh();
+          return res;
+        }),
+      openAttendanceSession: async (dto) =>
+        runAuthed(async () => {
+          const res = await flexMeetService.openAttendanceSession(dto);
+          await refresh();
+          return res;
+        }),
+      closeAttendanceSession: async (meetingId) =>
+        runAuthed(async () => {
+          const res = await flexMeetService.closeAttendanceSession(meetingId);
+          await refresh();
+          return res;
+        }),
+      regenerateSessionQr: async (meetingId) =>
+        runAuthed(async () => {
+          const res = await flexMeetService.regenerateSessionQr(meetingId);
+          await refresh();
+          return res;
+        }),
+      generateBackupToken: async (meetingId) =>
+        runAuthed(async () => {
+          const res = await flexMeetService.generateBackupToken(meetingId);
+          await refresh();
+          return res;
+        }),
+      toggleBackupTokenVisibility: async (meetingId) =>
+        runAuthed(async () => {
+          const res =
+            await flexMeetService.toggleBackupTokenVisibility(meetingId);
+          await refresh();
+          return res;
+        }),
+      correctAttendance: async (dto) =>
+        runAuthed(async () => {
+          const res = await flexMeetService.correctAttendance(dto);
+          await refresh();
+          return res;
+        }),
+      reviewLeaveRequest: async (dto) =>
+        runAuthed(async () => {
+          const res = await flexMeetService.reviewLeaveRequest(dto);
+          await refresh();
+          return res;
+        }),
+      updateSettings: async (settings) =>
+        runAuthed(async () => {
+          const res = await flexMeetService.updateSettings(settings);
+          await refresh();
+          return res;
+        }),
     }),
     [
       state,
@@ -428,6 +552,7 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
       showToast,
       dismissToast,
       refresh,
+      runAuthed,
     ]
   );
 

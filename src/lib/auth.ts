@@ -22,6 +22,11 @@ function resolveBaseUrl(): string {
 
 function trustedOrigins(): string[] {
   const list = new Set<string>([resolveBaseUrl(), "http://localhost:3000"]);
+  if (process.env.NODE_ENV !== "production") {
+    list.add("http://127.0.0.1:3000");
+    list.add("http://127.0.0.1:3100");
+    list.add("http://127.0.0.1:3200");
+  }
   if (process.env.TRUSTED_ORIGINS) {
     for (const origin of process.env.TRUSTED_ORIGINS.split(",")) {
       const trimmed = origin.trim();
@@ -39,7 +44,10 @@ function trustedOrigins(): string[] {
 function resolveSecret(): string {
   const secret = process.env.BETTER_AUTH_SECRET || process.env.AUTH_SECRET;
   if (secret) return secret;
-  if (process.env.NODE_ENV === "production") {
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.NEXT_PHASE !== "phase-production-build"
+  ) {
     throw new Error(
       "[flexmeet] BETTER_AUTH_SECRET is required in production. Set it in .env.local."
     );
@@ -50,38 +58,71 @@ function resolveSecret(): string {
   return "flexmeet-dev-secret-do-not-commit-change-me";
 }
 
-export const auth = betterAuth({
-  baseURL: resolveBaseUrl(),
-  secret: resolveSecret(),
-  trustedOrigins: trustedOrigins(),
-  database: drizzleAdapter(getDb(), {
-    provider: "pg",
-    schema,
-    transaction: true,
-  }),
-  emailAndPassword: {
-    enabled: true,
-    // BR-01: no public self-registration.
-    disableSignUp: true,
-    minPasswordLength: 8,
-    maxPasswordLength: 128,
-  },
-  session: {
-    expiresIn: 60 * 60 * 24 * 7,
-    updateAge: 60 * 60 * 24,
-    cookieCache: {
+function createAuthInstance() {
+  return betterAuth({
+    baseURL: resolveBaseUrl(),
+    secret: resolveSecret(),
+    trustedOrigins: trustedOrigins(),
+    database: drizzleAdapter(getDb(), {
+      provider: "pg",
+      schema,
+      transaction: true,
+    }),
+    emailAndPassword: {
       enabled: true,
-      maxAge: 60 * 5,
+      // BR-01: no public self-registration.
+      disableSignUp: true,
+      minPasswordLength: 8,
+      maxPasswordLength: 128,
     },
-  },
-  advanced: {
-    defaultCookieAttributes: {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+    session: {
+      expiresIn: 60 * 60 * 24 * 7,
+      updateAge: 60 * 60 * 24,
+      cookieCache: {
+        enabled: true,
+        maxAge: 60 * 5,
+      },
     },
-  },
-  plugins: [admin({ adminRoles: ["admin"] })],
-});
+    advanced: {
+      defaultCookieAttributes: {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: resolveBaseUrl().startsWith("https://"),
+      },
+    },
+    plugins: [admin({ adminRoles: ["admin"] })],
+  });
+}
 
-export type Auth = typeof auth;
+type BetterAuthInstance = ReturnType<typeof createAuthInstance>;
+
+let cachedAuth: BetterAuthInstance | null = null;
+
+export function getAuth(): BetterAuthInstance {
+  if (!cachedAuth) {
+    cachedAuth = createAuthInstance();
+  }
+  return cachedAuth;
+}
+
+export const auth: BetterAuthInstance = new Proxy(
+  {} as BetterAuthInstance,
+  {
+    get(_target, prop, receiver) {
+      const instance = getAuth();
+      const value = Reflect.get(instance, prop, receiver);
+      return typeof value === "function" ? value.bind(instance) : value;
+    },
+    has(_target, prop) {
+      return prop in getAuth();
+    },
+    ownKeys() {
+      return Reflect.ownKeys(getAuth());
+    },
+    getOwnPropertyDescriptor(_target, prop) {
+      return Reflect.getOwnPropertyDescriptor(getAuth(), prop);
+    },
+  }
+);
+
+export type Auth = BetterAuthInstance;
