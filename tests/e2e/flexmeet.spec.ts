@@ -193,10 +193,9 @@ test.describe("FlexMeet — End-to-End Member & Admin Journeys + Responsive Audi
     await page.getByRole("link", { name: "Per anggota" }).click();
     await expect(page.getByRole("heading", { name: "Laporan per anggota" })).toBeVisible();
 
-    // Settings
-    await page.goto("/admin/settings");
-    await expect(page.getByRole("heading", { name: "Pengaturan" })).toBeVisible();
-    await page.getByRole("button", { name: "Simpan pengaturan" }).click();
+    // Settings page was removed; the route must 404 instead of leaking an old shell.
+    const removedSettings = await page.goto("/admin/settings");
+    expect(removedSettings?.status()).toBe(404);
 
     expect(consoleErrors).toEqual([]);
   });
@@ -230,7 +229,6 @@ test.describe("FlexMeet — End-to-End Member & Admin Journeys + Responsive Audi
       "/admin/records",
       "/admin/permissions",
       "/admin/reports",
-      "/admin/settings",
     ];
 
     for (const vp of viewports) {

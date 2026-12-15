@@ -54,11 +54,6 @@ test.describe("FlexMeet — Comprehensive Functional QA & Regression Suite", () 
         heading: "Laporan kehadiran",
       },
       {
-        label: "Pengaturan",
-        url: /\/admin\/settings$/,
-        heading: "Pengaturan",
-      },
-      {
         label: "Ringkasan",
         url: /\/admin\/dashboard$/,
         heading: "Dashboard admin",
@@ -76,9 +71,9 @@ test.describe("FlexMeet — Comprehensive Functional QA & Regression Suite", () 
 
     // Browser back/forward navigation stays consistent and authenticated
     await page.goBack();
-    await expect(page).toHaveURL(/\/admin\/settings$/);
+    await expect(page).toHaveURL(/\/admin\/reports$/);
     await expect(
-      page.getByRole("heading", { name: "Pengaturan", exact: true })
+      page.getByRole("heading", { name: "Laporan kehadiran", exact: true })
     ).toBeVisible();
     await page.goForward();
     await expect(page).toHaveURL(/\/admin\/dashboard$/);
@@ -514,12 +509,13 @@ test.describe("FlexMeet — Comprehensive Functional QA & Regression Suite", () 
     await firstRow.press("Enter");
     await expect(firstRow).toHaveAttribute("aria-selected", "true");
 
-    // Admin Settings persistence
-    await page.goto("/admin/settings");
-    await page.locator("#settings-token-len").fill("10");
-    await page.getByRole("button", { name: "Simpan pengaturan" }).click();
-    await page.reload();
-    await expect(page.locator("#settings-token-len")).toHaveValue("10");
+    // Settings surface is removed; configuration now uses internal defaults.
+    const settingsRoute = await page.goto("/admin/settings");
+    expect(settingsRoute?.status()).toBe(404);
+    const settingsApi = await page.request.put("/api/admin/settings", {
+      data: { backupTokenLength: 10 },
+    });
+    expect(settingsApi.status()).toBe(404);
 
     // 4. DEF-003: Invalid dynamic route IDs must NEVER fall back to real records
     await page.goto("/admin/records/tidak-ada-999/correct");

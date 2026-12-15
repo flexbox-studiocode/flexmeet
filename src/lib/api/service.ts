@@ -155,12 +155,7 @@ class HttpFlexMeetService implements FlexMeetService {
       { method: "POST", body: JSON.stringify(dto) }
     );
 
-  updateSettings = (dto: Parameters<FlexMeetService["updateSettings"]>[0]) =>
-    apiRequest<Awaited<ReturnType<FlexMeetService["updateSettings"]>>>("/admin/settings", {
-      method: "PUT",
-      body: JSON.stringify(dto),
-    });
-}
+  }
 
 const useMock = process.env.NEXT_PUBLIC_USE_MOCK_API !== "false";
 

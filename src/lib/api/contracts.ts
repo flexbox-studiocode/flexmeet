@@ -181,7 +181,4 @@ export interface FlexMeetService {
   // Admin: Attendance Corrections & Permissions
   correctAttendance(dto: CorrectAttendanceDto): Promise<AttendanceRecord>;
   reviewLeaveRequest(dto: ReviewLeaveRequestDto): Promise<LeaveRequest>;
-
-  // Admin: Settings
-  updateSettings(dto: SystemSettings): Promise<SystemSettings>;
 }

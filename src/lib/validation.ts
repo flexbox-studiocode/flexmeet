@@ -121,10 +121,4 @@ export const correctionSchema = z.object({
     .min(5, "Alasan koreksi wajib diisi (minimal 5 karakter)."),
 });
 
-export const settingsSchema = z.object({
-  timezone: z.string().min(1, "Zona waktu wajib dipilih."),
-  checkinLeadMinutes: z.coerce.number().int().min(0).max(120),
-  checkinCloseMinutes: z.coerce.number().int().min(5).max(180),
-  lateAfterMinutes: z.coerce.number().int().min(0).max(120),
-  backupTokenLength: z.coerce.number().int().min(6).max(12),
-});
+

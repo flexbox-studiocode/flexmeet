@@ -12,7 +12,6 @@ import {
   LogOut,
   Menu,
   ScanLine,
-  Settings,
   Users,
   X,
 } from "lucide-react";
@@ -29,7 +28,6 @@ const ADMIN_NAV = [
   { label: "Rekap kehadiran", href: "/admin/records", icon: FileText, crumb: "Rekap kehadiran" },
   { label: "Pengajuan izin", href: "/admin/permissions", icon: Clock, crumb: "Pengajuan izin" },
   { label: "Laporan", href: "/admin/reports", icon: BarChart2, crumb: "Laporan" },
-  { label: "Pengaturan", href: "/admin/settings", icon: Settings, crumb: "Pengaturan" },
 ];
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
