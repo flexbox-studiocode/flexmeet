@@ -368,12 +368,12 @@ export function createInitialSeed(): FlexMeetStateSnapshot {
   // For Nara Putri:
   // - 18 Nov (Review Sprint): absent
   // - 21 Nov (Sync Tim Mingguan): excused (Izin disetujui) -> breaks streak
-  // - 25 Nov (Review Desain): present (14.02 WIB, QR) -> streak 1
-  // - 28 Nov (Sync Tim Mingguan): present (09.04 WIB, QR) -> streak 2
-  // - 2 Des (Review Sprint): late (14.13 WIB, Token) -> streak 3
+  // - 25 Nov (Review Desain): present (14:02 WIB, QR) -> streak 1
+  // - 28 Nov (Sync Tim Mingguan): present (09:04 WIB, QR) -> streak 2
+  // - 2 Des (Review Sprint): late (14:13 WIB, Token) -> streak 3
   // - 5 Des (Sync Tim Mingguan): Nara has NOT checked in yet on Beranda so user can perform live QR/Token check-in!
   //   Wait: let's add 14 Nov present + 18 Nov absent + 21 Nov excused + 25 Nov present + 28 Nov present + 2 Des late
-  //   And for Admin Rekap Kehadiran (5 Des), we show Nara Putri (present 09.08 QR), Bayu Pratama (late 09.13 Token),
+  //   And for Admin Rekap Kehadiran (5 Des), we show Nara Putri (present 09:08 QR), Bayu Pratama (late 09.13 Token),
   //   Ayu Lestari (excused), Dimas Prakoso (pending_review), Intan Sari (absent), plus 14 present & 2 late & 1 excused from the rest
   //   so Admin Kontrol Absensi displays 18 / 24 (15 tepat waktu, 3 terlambat, 2 izin disetujui, 4 belum check-in)!
   //   Wait — if Nara is already checked in on 5 Des, her streak is 4 (25 Nov, 28 Nov, 2 Des, 5 Des) matching Figma Streak screen `4` AND Beranda `4`!
@@ -382,7 +382,7 @@ export function createInitialSeed(): FlexMeetStateSnapshot {
   //   Even better: let's make Nara start with streak 4 (from 14 Nov, 25 Nov, 28 Nov, 2 Des — wait: 21 Nov breaks streak, so let's include 23 Nov or start Nara as NOT checked in on 5 Des with 4 prior consecutive check-ins OR already checked in).
   //   Let's check Figma carefully:
   //   - Beranda (1:2): Streak saat ini = `4`, Kehadiran bulan ini = `83%`, Sync Tim Mingguan = `Absensi dibuka` with `Scan QR` and `Input token`.
-  //   - Check-in berhasil (1:216): `Sync Tim Mingguan`, `Status: Hadir`, `Waktu: 09.08 WIB`, `Metode: QR`, `Streak bertambah menjadi 5`!!
+  //   - Check-in berhasil (1:216): `Sync Tim Mingguan`, `Status: Hadir`, `Waktu: 09:08 WIB`, `Metode: QR`, `Streak bertambah menjadi 5`!!
   //   OH!! LOOK AT THAT DETAIL IN FIGMA:
   //   Before check-in on 5 Des: streak is `4`!
   //   After check-in on 5 Des: `Streak bertambah menjadi 5`!!
@@ -467,7 +467,7 @@ export function createInitialSeed(): FlexMeetStateSnapshot {
 
     // Active meeting 5 Des 2026 (mtg-dec05) records:
     // Featured members matching Admin Rekap Kehadiran (a_rekap_kehadiran.png):
-    // Nara Putri (present 09.08 QR), Bayu Pratama (late 09.13 Token), Ayu Lestari (excused), Dimas Prakoso (pending_review), Intan Sari (absent)
+    // Nara Putri (present 09:08 QR), Bayu Pratama (late 09.13 Token), Ayu Lestari (excused), Dimas Prakoso (pending_review), Intan Sari (absent)
     // Wait: if Nara is present on mtg-dec05, her streak = 4 (25 Nov, 28 Nov, 2 Des, 5 Des), AND her 6 recent meetings have 4 attended + 1 excused + 1 absent.
     // Let's also support fresh check-in on Scan QR / Input Token cleanly (e.g. if user tests check-in from Scan QR / Token while already checked in, we show the exact Figma "Sudah check-in" screen AND allow switching to Demo Check-in or testing with an open meeting)!
     // Wait: let's think about the Member journey in Playwright E2E!
@@ -881,7 +881,7 @@ export function createInitialSeed(): FlexMeetStateSnapshot {
       reviewedBy: adminUser.id,
       reviewedByName: "Raka",
       reviewedAt: "2026-11-21T08:45:00+07:00",
-      reviewNote: "Disetujui oleh Raka · 21 Nov, 08.45 WIB",
+      reviewNote: "Disetujui oleh Raka · 21 Nov, 08:45 WIB",
       createdAt: "2026-11-20T19:10:00+07:00",
       updatedAt: "2026-11-21T08:45:00+07:00",
     },

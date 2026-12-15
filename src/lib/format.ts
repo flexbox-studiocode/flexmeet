@@ -69,7 +69,7 @@ export function pad2(n: number): string {
 
 export function formatTimeWib(iso: string, includeSuffix = true): string {
   const p = getJakartaParts(iso);
-  const t = `${pad2(p.hours)}.${pad2(p.minutes)}`;
+  const t = `${pad2(p.hours)}:${pad2(p.minutes)}`;
   return includeSuffix ? `${t} WIB` : t;
 }
 
