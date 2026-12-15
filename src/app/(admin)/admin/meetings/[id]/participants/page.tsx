@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { StatusBadge, accountBadgeTone } from "@/components/ui/StatusBadge";
 import { useFlexMeet } from "@/context/FlexMeetContext";
+import { apiErrorMessage } from "@/lib/api/client";
 import { accountStatusLabel } from "@/lib/format";
 
 export default function AdminMeetingParticipantsPage() {
@@ -15,13 +16,10 @@ export default function AdminMeetingParticipantsPage() {
   const router = useRouter();
   const { state, updateMeetingParticipants, showToast } = useFlexMeet();
 
-  const meeting =
-    state.meetings.find((m) => m.id === params.id) ||
-    state.meetings.find((m) => m.id === "mtg-dec12") ||
-    state.meetings[0];
+  const meeting = state.meetings.find((m) => m.id === params.id);
 
   const members = useMemo(
-    () => state.users.filter((u) => u.role === "member").slice(0, 24),
+    () => state.users.filter((u) => u.role === "member"),
     [state.users]
   );
 
@@ -29,6 +27,12 @@ export default function AdminMeetingParticipantsPage() {
     () => meeting?.participantIds || []
   );
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (meeting) {
+      setSelectedIds(meeting.participantIds);
+    }
+  }, [meeting?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggleMember = (userId: string) => {
     setSelectedIds((prev) =>
@@ -39,7 +43,7 @@ export default function AdminMeetingParticipantsPage() {
   };
 
   const handleSave = async () => {
-    if (!meeting) return;
+    if (!meeting || saving) return;
     setSaving(true);
     try {
       await updateMeetingParticipants(meeting.id, selectedIds);
@@ -48,10 +52,28 @@ export default function AdminMeetingParticipantsPage() {
         `${selectedIds.length} peserta untuk ${meeting.title}.`
       );
       router.push("/admin/meetings");
+    } catch (err) {
+      showToast("Gagal menyimpan peserta", apiErrorMessage(err));
     } finally {
       setSaving(false);
     }
   };
+
+  if (!meeting) {
+    return (
+      <Card className="space-y-4 p-6 text-center text-[14px] text-[#4a5d7a]">
+        <p>Pertemuan tidak ditemukan.</p>
+        <div>
+          <Link
+            href="/admin/meetings"
+            className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-[#d8e2f2] px-4 text-[13px] font-bold text-[#162644] transition-colors hover:bg-[#f3f6fc]"
+          >
+            Kembali ke jadwal
+          </Link>
+        </div>
+      </Card>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -61,8 +83,7 @@ export default function AdminMeetingParticipantsPage() {
             Daftar peserta
           </h1>
           <p className="mt-1 text-[14px] text-[#4a5d7a]">
-            Kelola peserta {meeting?.title || "Review Desain"} sebelum pertemuan
-            dimulai.
+            Kelola peserta {meeting.title} sebelum pertemuan dimulai.
           </p>
         </div>
 

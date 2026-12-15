@@ -11,7 +11,6 @@ import { Modal } from "@/components/ui/Modal";
 import { StatusBadge, leaveBadgeTone } from "@/components/ui/StatusBadge";
 import { useFlexMeet } from "@/context/FlexMeetContext";
 import { apiErrorMessage } from "@/lib/api/client";
-import { isMockMode } from "@/lib/api/service";
 import {
   formatLongDate,
   formatShortDateYear,
@@ -23,12 +22,7 @@ export default function AdminReviewPermissionPage() {
   const params = useParams<{ id: string }>();
   const { state, reviewLeaveRequest, showToast } = useFlexMeet();
 
-  const request =
-    state.leaveRequests.find((lr) => lr.id === params.id) ||
-    (isMockMode
-      ? state.leaveRequests.find((lr) => lr.id === "lr-dimas-dec05") ||
-        state.leaveRequests[0]
-      : undefined);
+  const request = state.leaveRequests.find((lr) => lr.id === params.id);
 
   const user = request
     ? state.users.find((u) => u.id === request.userId)
@@ -43,8 +37,16 @@ export default function AdminReviewPermissionPage() {
 
   if (!request || !user || !meeting) {
     return (
-      <Card className="p-6 text-center text-[14px] text-[#4a5d7a]">
-        Pengajuan izin tidak ditemukan.
+      <Card className="space-y-4 p-6 text-center text-[14px] text-[#4a5d7a]">
+        <p>Pengajuan izin tidak ditemukan.</p>
+        <div>
+          <Link
+            href="/admin/permissions"
+            className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-[#d8e2f2] px-4 text-[13px] font-bold text-[#162644] transition-colors hover:bg-[#f3f6fc]"
+          >
+            Kembali ke pengajuan
+          </Link>
+        </div>
       </Card>
     );
   }
@@ -54,7 +56,12 @@ export default function AdminReviewPermissionPage() {
   // (`/api/evidence/<id>`); in mock mode it can be an inline data URL. Either
   // way, if we have a name and a URL we must show the real photo.
   const hasEvidenceImage = Boolean(
-    request.evidenceName && request.evidencePreviewUrl
+    request.evidenceName &&
+      request.evidencePreviewUrl &&
+      (request.evidencePreviewUrl.startsWith("data:") ||
+        request.evidencePreviewUrl.startsWith("/") ||
+        request.evidencePreviewUrl.startsWith("http://") ||
+        request.evidencePreviewUrl.startsWith("https://"))
   );
 
   const handleDecision = async (decision: "approved" | "rejected") => {

@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -15,6 +15,7 @@ import {
 import { StatusBadge, attendanceBadgeTone } from "@/components/ui/StatusBadge";
 import { correctionSchema } from "@/lib/validation";
 import { useFlexMeet } from "@/context/FlexMeetContext";
+import { apiErrorMessage } from "@/lib/api/client";
 import {
   attendanceStatusLabel,
   checkinMethodLabel,
@@ -29,10 +30,9 @@ export default function AdminCorrectAttendancePage() {
   const params = useParams<{ recordId: string }>();
   const router = useRouter();
   const { state, correctAttendance, showToast } = useFlexMeet();
+  const [serverError, setServerError] = useState<string | null>(null);
 
-  const record =
-    state.attendanceRecords.find((r) => r.id === params.recordId) ||
-    state.attendanceRecords[0];
+  const record = state.attendanceRecords.find((r) => r.id === params.recordId);
 
   const meeting = record
     ? state.meetings.find((m) => m.id === record.meetingId)
@@ -55,23 +55,36 @@ export default function AdminCorrectAttendancePage() {
 
   if (!record || !meeting || !user) {
     return (
-      <Card className="p-6 text-center text-[14px] text-[#4a5d7a]">
-        Catatan kehadiran tidak ditemukan.
+      <Card className="space-y-4 p-6 text-center text-[14px] text-[#4a5d7a]">
+        <p>Catatan kehadiran tidak ditemukan.</p>
+        <div>
+          <Link
+            href="/admin/records"
+            className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-[#d8e2f2] px-4 text-[13px] font-bold text-[#162644] transition-colors hover:bg-[#f3f6fc]"
+          >
+            Kembali ke rekap
+          </Link>
+        </div>
       </Card>
     );
   }
 
   const onSubmit = async (values: CorrectionValues) => {
-    await correctAttendance({
-      recordId: record.id,
-      status: values.status,
-      reason: values.reason,
-    });
-    showToast(
-      "Koreksi kehadiran disimpan",
-      `Status ${user.name} diperbarui dan streak dihitung ulang.`
-    );
-    router.push(`/admin/records/logs?meetingId=${meeting.id}`);
+    setServerError(null);
+    try {
+      await correctAttendance({
+        recordId: record.id,
+        status: values.status,
+        reason: values.reason,
+      });
+      showToast(
+        "Koreksi kehadiran disimpan",
+        `Status ${user.name} diperbarui dan streak dihitung ulang.`
+      );
+      router.push(`/admin/records/logs?meetingId=${meeting.id}`);
+    } catch (err) {
+      setServerError(apiErrorMessage(err));
+    }
   };
 
   return (
@@ -109,6 +122,14 @@ export default function AdminCorrectAttendancePage() {
             noValidate
             className="mt-6 space-y-5"
           >
+            {serverError && (
+              <div
+                role="alert"
+                className="rounded-[8px] border border-[#d8e2f2] bg-[#eaf0f9] px-4 py-3 text-[13px] text-[#162644]"
+              >
+                {serverError}
+              </div>
+            )}
             <FormField
               label="Status baru"
               htmlFor="correct-status"
