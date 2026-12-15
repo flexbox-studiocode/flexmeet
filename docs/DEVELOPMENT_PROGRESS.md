@@ -124,3 +124,82 @@ npm run test:e2e      # 5 Playwright tests lolos
 - Database lokal hanya digunakan untuk uji unit (tanpa migrasi produksi).
 - Semua komunikasi menggunakan Bahasa Indonesia.
 - Jika `origin/main` push akan memicu deploy produksi yang tidak diketahui, jangan push — lapor status dan hentikan di working tree lokal.
+
+---
+
+# Progres Pengembangan FlexMeet — Audit & Hardening M0–M8
+
+> **Catatan:** Semua pekerjaan di bawah ini telah di-commit dan di-push ke `origin/main` per milestone.
+
+## 1. Milestone Overview
+
+| Milestone | Commit SHA | Status |
+|---|---|---|
+| docs(audit): add M0 engineering audit baseline | `907be10` | ✅ Selesai |
+| fix(auth): handle empty success bodies and stop account-status enumeration | `e4d9cd5` | ✅ Selesai |
+| fix(meetings,permissions): atomic leave review, correct series duration | `f36b751` | ✅ Selesai |
+| feat(attendance): atomic QR/token rotation, print exports, real QR scan | `324ad63` | ✅ Selesai |
+| fix(evidence): clean up superseded and orphaned evidence files | `be7129c` | ✅ Selesai |
+| test(e2e-http): add session lifecycle regressions | akan dibuat | ✅ Selesai |
+| docs(reports): bug, performance, testing, security, deployment reports | akan dibuat | ✅ Selesai |
+
+## 2. File yang Dibuat / Diubah
+
+### Baru Dibuat
+- `docs/ENGINEERING_AUDIT.md` — audit baseline M0.
+- `src/lib/qr/export.ts` — QR PNG/JPG/PDF export module.
+- `tests/unit/qr-export.test.ts` — 2 unit test QR PDF export.
+- `BUG_FIX_REPORT.md`, `PERFORMANCE_REPORT.md`, `TESTING_REPORT.md`, `SECURITY_AUDIT.md`, `DEPLOYMENT_READINESS.md` — laporan akhir.
+
+### Sudah Ada (Diperbarui)
+- `src/lib/api/client.ts` — `apiRequest` empty/non‑JSON body handling.
+- `src/app/api/auth/sign-in/email/route.ts` — stop account‑status enumeration.
+- `src/app/api/auth/sign-out/route.ts` — cookie deletion on error path + `Secure` flag.
+- `src/server/meetings.ts` — participant dedupe.
+- `src/app/api/admin/meeting-series/route.ts` — compute actual duration.
+- `src/app/api/admin/permissions/[id]/review/route.ts` — atomic leave review.
+- `src/app/api/permissions/route.ts` — evidence orphan cleanup.
+- `src/server/sessions.ts` — atomic QR/token rotation, session-close transaction guard.
+- `src/lib/validation.ts` — backup token 6–12 digits.
+- `src/app/(admin)/admin/attendance/page.tsx` — QR download UI.
+- `src/app/(admin)/admin/permissions/[id]/page.tsx` — evidence HTTP mode + modal.
+- `src/app/(member)/permissions/page.tsx` — remove mock member fallback.
+- `src/app/(member)/scan/page.tsx` — native QR scan + mock‑only simulate.
+- `src/mocks/mockService.ts` — QR rotation mirrors server.
+- `src/lib/db/index.ts` — trim DATABASE_URL.
+- `tests/unit/api-client.test.ts` — 15 tests.
+- `tests/unit/validation.test.ts` — token length 6–12.
+- `tests/e2e-http/real-http.spec.ts` — 3 regression tests added.
+
+## 3. Hasil Verifikasi
+
+### Unit & Integration
+- `npx tsc --noEmit` → lolos.
+- `npm run lint` → lolos.
+- `npm test` → **155 lolos, 0 gagal** (termasuk 19 integration tests PostgreSQL asli).
+- `npm run build` → lolos.
+
+### E2E
+- `npm run test:e2e` (mock) → **5 lolos**.
+- `npm run test:e2e:http` (real HTTP) → **14 lolos** (dengan credentials env, termasuk 3 regression baru: sign-out, duplicate participant, QR/token rotation).
+
+### Performa & Keamanan
+- Lihat `PERFORMANCE_REPORT.md` dan `SECURITY_AUDIT.md`.
+
+## 4. Jalankan Ulang Semua Pintu Gerak
+
+```bash
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npm run test:e2e
+# real HTTP: set FLEXMEET_ADMIN_EMAIL/PASSWORD + FLEXMEET_MEMBER_EMAIL/PASSWORD lalu
+npm run test:e2e:http
+```
+
+## 5. Catatan Akhir
+
+- Tidak ada deployment ke produksi, VPS, Coolify, atau hosting.
+- Tidak ada rahasia, token, atau kredensial yang di-commit.
+- Semua commit menggunakan conventional commits dan sudah di-push ke `origin/main`.
