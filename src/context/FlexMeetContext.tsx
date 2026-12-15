@@ -114,6 +114,8 @@ interface FlexMeetContextValue {
     meetingId: string,
     participantIds: string[]
   ) => Promise<Meeting>;
+  deleteMeeting: (meetingId: string) => Promise<void>;
+  cancelMeeting: (meetingId: string) => Promise<void>;
   openAttendanceSession: Parameters<
     typeof flexMeetService.openAttendanceSession
   >[0] extends infer P
@@ -294,14 +296,23 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
 
       login: async (email, password) => {
         const res = await flexMeetService.login({ email, password });
+        // Sign-in writes a tab-scoped bearer credential. Wait for the snapshot
+        // authenticated by that credential before navigation; otherwise shells
+        // can redirect using the guest state left by mount-time bootstrap.
+        const snap = await refresh();
+        if (!isMockMode && snap?.session?.user?.id !== res.user.id) {
+          throw new Error("Sesi tidak dapat diverifikasi setelah masuk.");
+        }
         return res;
       },
       loginDemoAdmin: async () => {
         const res = await flexMeetService.loginDemoAdmin();
+        await refresh();
         return res;
       },
       loginDemoMember: async () => {
         const res = await flexMeetService.loginDemoMember();
+        await refresh();
         return res;
       },
       activateAccount: async (email, password, token) => {
@@ -426,6 +437,16 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
           );
           await refresh();
           return res;
+        }),
+      deleteMeeting: async (meetingId) =>
+        runAuthed(async () => {
+          await flexMeetService.deleteMeeting(meetingId);
+          await refresh();
+        }),
+      cancelMeeting: async (meetingId) =>
+        runAuthed(async () => {
+          await flexMeetService.cancelMeeting(meetingId);
+          await refresh();
         }),
       openAttendanceSession: async (dto) =>
         runAuthed(async () => {

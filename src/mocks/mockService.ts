@@ -707,6 +707,49 @@ export class MockFlexMeetService implements FlexMeetService {
     return meeting;
   }
 
+  async deleteMeeting(meetingId: string): Promise<void> {
+    const state = loadState();
+    const meeting = state.meetings.find((m) => m.id === meetingId);
+    if (!meeting) throw new Error("Pertemuan tidak ditemukan.");
+    const session = state.attendanceSessions.find((s) => s.meetingId === meetingId);
+    if (session?.status === "open") {
+      throw new Error("Tutup sesi absensi sebelum menghapus pertemuan ini.");
+    }
+    const hasRecords = state.attendanceRecords.some(
+      (r) => r.meetingId === meetingId
+    );
+    if (hasRecords) {
+      throw new Error(
+        "Pertemuan memiliki riwayat kehadiran dan tidak dapat dihapus. Batalkan sebagai gantinya."
+      );
+    }
+    state.meetings = state.meetings.filter((m) => m.id !== meetingId);
+    state.attendanceSessions = state.attendanceSessions.filter(
+      (s) => s.meetingId !== meetingId
+    );
+    saveState(state);
+  }
+
+  async cancelMeeting(meetingId: string): Promise<void> {
+    const state = loadState();
+    const meeting = state.meetings.find((m) => m.id === meetingId);
+    if (!meeting) throw new Error("Pertemuan tidak ditemukan.");
+    if (meeting.status === "completed") {
+      throw new Error("Pertemuan yang sudah selesai tidak dapat dibatalkan.");
+    }
+    meeting.status = "cancelled";
+    const session = state.attendanceSessions.find((s) => s.meetingId === meetingId);
+    if (session) {
+      session.status = "closed";
+      session.closedAt = new Date().toISOString();
+      session.qrCodeValue = null;
+      session.qrExpiresAt = null;
+      session.backupToken = null;
+      session.backupTokenVisible = false;
+    }
+    saveState(state);
+  }
+
   async openAttendanceSession(
     dto: OpenAttendanceSessionDto
   ): Promise<AttendanceSession> {

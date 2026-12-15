@@ -2,41 +2,80 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { Plus, ScanLine, Users } from "lucide-react";
+import { Plus, Presentation, ScanLine, Users, Ban, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useFlexMeet } from "@/context/FlexMeetContext";
 import { formatScheduleInline, meetingStatusLabel } from "@/lib/format";
+import { apiErrorMessage } from "@/lib/api/client";
 
 export default function AdminMeetingsPage() {
-  const { state } = useFlexMeet();
+  const { state, deleteMeeting, cancelMeeting, showToast } = useFlexMeet();
   const [filter, setFilter] = useState<"all" | "recurring">("all");
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const sessionByMeeting = useMemo(
     () => new Map(state.attendanceSessions.map((s) => [s.meetingId, s])),
     [state.attendanceSessions]
   );
 
+  const recordCountByMeeting = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const record of state.attendanceRecords) {
+      counts.set(record.meetingId, (counts.get(record.meetingId) ?? 0) + 1);
+    }
+    return counts;
+  }, [state.attendanceRecords]);
+
   const meetings = useMemo(() => {
-    const featuredIds = ["mtg-dec05", "mtg-dec12", "mtg-dec19", "mtg-dec02"];
     const list = state.meetings.filter((m) =>
       filter === "recurring" ? m.seriesId !== null : true
     );
-
-    return [...list].sort((a, b) => {
-      const ia = featuredIds.indexOf(a.id);
-      const ib = featuredIds.indexOf(b.id);
-      if (ia !== -1 && ib !== -1) return ia - ib;
-      if (ia !== -1) return -1;
-      if (ib !== -1) return 1;
-      return new Date(b.startsAt).getTime() - new Date(a.startsAt).getTime();
-    });
+    return [...list].sort(
+      (a, b) => new Date(b.startsAt).getTime() - new Date(a.startsAt).getTime()
+    );
   }, [state.meetings, filter]);
 
   const scheduledMeeting =
-    state.meetings.find((m) => m.id === "mtg-dec12") ||
-    state.meetings.find((m) => m.status === "scheduled") ||
-    state.meetings[0];
+    state.meetings.find((m) => m.status === "scheduled") || state.meetings[0];
+
+  const handleDelete = async (meetingId: string, title: string) => {
+    if (
+      !window.confirm(
+        `Hapus pertemuan "${title}"? Tindakan ini permanen dan hanya berlaku untuk pertemuan tanpa riwayat kehadiran.`
+      )
+    ) {
+      return;
+    }
+    setBusyId(meetingId);
+    try {
+      await deleteMeeting(meetingId);
+      showToast("Pertemuan dihapus", title);
+    } catch (err) {
+      showToast("Gagal menghapus", apiErrorMessage(err));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleCancel = async (meetingId: string, title: string) => {
+    if (
+      !window.confirm(
+        `Batalkan pertemuan "${title}"? Riwayat kehadiran tetap tersimpan dan QR akan dicabut.`
+      )
+    ) {
+      return;
+    }
+    setBusyId(meetingId);
+    try {
+      await cancelMeeting(meetingId);
+      showToast("Pertemuan dibatalkan", title);
+    } catch (err) {
+      showToast("Gagal membatalkan", apiErrorMessage(err));
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -59,7 +98,7 @@ export default function AdminMeetingsPage() {
         </Link>
       </div>
 
-      {/* Filter & Quick Navigation Bar — Figma 1:954 */}
+      {/* Filter & Quick Navigation Bar */}
       <div className="flex flex-wrap items-center gap-2.5">
         <button
           type="button"
@@ -115,7 +154,7 @@ export default function AdminMeetingsPage() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[660px] border-collapse text-left">
+          <table className="w-full min-w-[820px] border-collapse text-left">
             <thead>
               <tr className="h-[41px] bg-[#e8eff9] text-[12px] font-bold text-[#4a5d7a]">
                 <th className="px-6 font-bold">Pertemuan</th>
@@ -145,6 +184,10 @@ export default function AdminMeetingsPage() {
                   );
                   const isOpen = statusLabel === "Dibuka";
                   const isDone = statusLabel === "Selesai";
+                  const isCancelled = statusLabel === "Dibatalkan";
+                  const hasHistory =
+                    (recordCountByMeeting.get(meeting.id) ?? 0) > 0;
+                  const rowBusy = busyId === meeting.id;
 
                   return (
                     <tr
@@ -169,28 +212,59 @@ export default function AdminMeetingsPage() {
                         </StatusBadge>
                       </td>
                       <td className="px-6">
-                        {isOpen ? (
-                          <Link
-                            href={`/admin/attendance?meetingId=${meeting.id}`}
-                            className="font-bold text-[#2052a0] hover:underline"
-                          >
-                            Kelola →
-                          </Link>
-                        ) : isDone ? (
-                          <Link
-                            href={`/admin/records?meetingId=${meeting.id}`}
-                            className="font-bold text-[#2052a0] hover:underline"
-                          >
-                            Rekap →
-                          </Link>
-                        ) : (
-                          <Link
-                            href={`/admin/meetings/${meeting.id}/participants`}
-                            className="font-bold text-[#2052a0] hover:underline"
-                          >
-                            Detail →
-                          </Link>
-                        )}
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] font-bold">
+                          {isOpen && (
+                            <Link
+                              href={`/admin/attendance?meetingId=${meeting.id}`}
+                              className="text-[#2052a0] hover:underline"
+                            >
+                              Kelola
+                            </Link>
+                          )}
+                          {!isCancelled && (
+                            <Link
+                              href={`/admin/meetings/${meeting.id}/presentation`}
+                              className="inline-flex items-center gap-1 text-[#2052a0] hover:underline"
+                            >
+                              <Presentation className="h-3.5 w-3.5" />
+                              Presentasi QR
+                            </Link>
+                          )}
+                          {isDone && (
+                            <Link
+                              href={`/admin/records?meetingId=${meeting.id}`}
+                              className="text-[#2052a0] hover:underline"
+                            >
+                              Rekap
+                            </Link>
+                          )}
+                          {!isDone && !isCancelled && !hasHistory && (
+                            <button
+                              type="button"
+                              disabled={rowBusy}
+                              onClick={() =>
+                                void handleDelete(meeting.id, meeting.title)
+                              }
+                              className="inline-flex items-center gap-1 text-red-600 hover:underline disabled:opacity-50 cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Hapus
+                            </button>
+                          )}
+                          {!isDone && !isCancelled && hasHistory && (
+                            <button
+                              type="button"
+                              disabled={rowBusy}
+                              onClick={() =>
+                                void handleCancel(meeting.id, meeting.title)
+                              }
+                              className="inline-flex items-center gap-1 text-[#a15a00] hover:underline disabled:opacity-50 cursor-pointer"
+                            >
+                              <Ban className="h-3.5 w-3.5" />
+                              Batalkan
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );

@@ -113,6 +113,15 @@ class HttpFlexMeetService implements FlexMeetService {
       { method: "PUT", body: JSON.stringify({ participantIds }) }
     );
 
+  deleteMeeting = (meetingId: string) =>
+    apiRequest<void>(`/admin/meetings/${meetingId}`, { method: "DELETE" });
+
+  cancelMeeting = (meetingId: string) =>
+    apiRequest<void>(`/admin/meetings/${meetingId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ status: "cancelled" }),
+    });
+
   openAttendanceSession = (dto: Parameters<FlexMeetService["openAttendanceSession"]>[0]) =>
     apiRequest<Awaited<ReturnType<FlexMeetService["openAttendanceSession"]>>>(
       `/admin/meetings/${dto.meetingId}/session/open`,

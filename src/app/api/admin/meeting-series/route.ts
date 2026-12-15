@@ -32,7 +32,7 @@ const schema = z.object({
   checkinCloseTime: z.string().regex(hhmm, "Format waktu HH:MM."),
   lateAfterTime: z.string().regex(hhmm, "Format waktu HH:MM."),
   countsForStreak: z.boolean(),
-  participantIds: z.array(z.string().min(1)).default([]),
+  participantIds: z.array(z.string().min(1)).min(1, "Pilih minimal 1 peserta."),
 });
 
 export async function POST(request: Request): Promise<Response> {

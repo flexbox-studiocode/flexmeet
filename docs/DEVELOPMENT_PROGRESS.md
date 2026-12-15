@@ -14,6 +14,12 @@
 | refactor(member): remove self-service profile management | `717e98a` | ✅ Selesai |
 | test(qa): complete task 6-11 regression coverage | akan dibuat | ✅ Berjalan (lihat bawah) |
 | docs(flexmeet): complete card streak and member management guides | akan dibuat | ✅ 7 file dokumen |
+| **fix(auth): redirect immediately after successful login** | akan dibuat | ✅ Login Flow Stabilisasi (login langsung ke dashboard tanpa Ctrl+R) |
+| **fix(time): standardize application to 24-hour HH:mm WIB** | akan dibuat | ✅ Waktu 24 jam standar seluruh aplikasi; AM/PM hilang dari UI; validasi input HH:mm 00:00-23:59 |
+| **fix(meetings): clear default values from create form** | akan dibuat | ✅ Form pertemuan baru mulai tanpa judul/deskripsi/waktu contoh; anggota dipilih eksplisit |
+| **feat(meetings): add safe meeting deletion and cancellation** | akan dibuat | ✅ DELETE/PATCH /admin/meetings/[id] dengan otorisasi admin; soft-delete (batalkan) & hard-delete (kosong) bergantung status |
+| **feat(attendance): add per-meeting QR presentation page** | akan dibuat | ✅ Route `/admin/meetings/[id]/presentation` dengan status gating, polling live stats, fullscreen, read-only after close |
+| test(e2e): cover login and meeting presentation lifecycle | akan dibuat | ✅ 21 unit test + 152 integration test terlewat (DB) |
 
 ## 2. File yang Dibuat / Diubah
 

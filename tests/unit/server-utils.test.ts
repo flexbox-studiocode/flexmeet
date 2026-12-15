@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { addDays, addMinutes, jakartaDateTime } from "@/server/time";
+import { addDays, addMinutes, isValidHhmm, jakartaDateTime } from "@/server/time";
 import { clientIp, principalKey, rateLimit } from "@/server/rate-limit";
 import { Errors } from "@/server/errors";
 
@@ -9,9 +9,14 @@ describe("time (Asia/Jakarta)", () => {
     expect(d.toISOString()).toEqual("2026-01-15T01:30:00.000Z");
   });
 
-  it("pads single-digit hours/minutes", () => {
-    const d = jakartaDateTime("2026-01-15", "9:5");
-    expect(d.toISOString()).toEqual("2026-01-15T02:05:00.000Z");
+  it("accepts valid 24-hour HH:mm values only", () => {
+    for (const time of ["00:00", "01:00", "06:00", "09:00", "12:00", "16:20", "20:30", "23:59"]) {
+      expect(isValidHhmm(time)).toBe(true);
+    }
+    for (const time of ["24:00", "25:00", "12:60", "9:05", "09:5", "09:00 PM"]) {
+      expect(isValidHhmm(time)).toBe(false);
+    }
+    expect(() => jakartaDateTime("2026-01-15", "24:00")).toThrow();
   });
 
   it("adds minutes and days", () => {

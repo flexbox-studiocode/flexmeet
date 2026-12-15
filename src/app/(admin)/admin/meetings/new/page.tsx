@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Calendar, Check, Clock, Users } from "lucide-react";
@@ -41,33 +41,32 @@ function CreateMeetingContent() {
   const [step, setStep] = useState<"form" | "preview">("form");
   const [rosterModalOpen, setRosterModalOpen] = useState(false);
 
-  const [title, setTitle] = useState(
-    initialMode === "recurring" ? "Sync Tim Mingguan" : "Review Desain"
-  );
-  const [description, setDescription] = useState(
-    "Sinkronisasi agenda dan progres tim."
-  );
-  const [date, setDate] = useState(() => jakartaTodayIso());
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [date, setDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [frequency, setFrequency] = useState<RecurrenceFrequency>("weekly");
-  const [startTime, setStartTime] = useState("09:00");
-  const [endTime, setEndTime] = useState("10:00");
-  const [checkinOpenTime, setCheckinOpenTime] = useState("08:55");
-  const [checkinCloseTime, setCheckinCloseTime] = useState("09:20");
-  const [lateAfterTime, setLateAfterTime] = useState("09:10");
+  const [startTime, setStartTime] = useState("");
+  const [endTime, setEndTime] = useState("");
+  const [checkinOpenTime, setCheckinOpenTime] = useState("");
+  const [checkinCloseTime, setCheckinCloseTime] = useState("");
+  const [lateAfterTime, setLateAfterTime] = useState("");
   const [countsForStreak, setCountsForStreak] = useState(true);
-  const [selectedIds, setSelectedIds] = useState<string[]>(() =>
-    activeMembers.map((m) => m.id)
-  );
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [rosterQuery, setRosterQuery] = useState("");
   const rosterEditedRef = useRef(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    if (!rosterEditedRef.current && selectedIds.length === 0 && activeMembers.length > 0) {
-      setSelectedIds(activeMembers.map((m) => m.id));
-    }
-  }, [activeMembers, selectedIds.length]);
+  const filteredMembers = useMemo(() => {
+    const q = rosterQuery.trim().toLowerCase();
+    if (!q) return activeMembers;
+    return activeMembers.filter(
+      (m) =>
+        m.name.toLowerCase().includes(q) ||
+        (m.memberCode ?? "").toLowerCase().includes(q)
+    );
+  }, [activeMembers, rosterQuery]);
 
   const weeklyWeekdayLabel = useMemo(() => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return "Sabtu";
@@ -81,11 +80,6 @@ function CreateMeetingContent() {
     setMode(next);
     setStep("form");
     setFormError(null);
-    if (next === "recurring" && title === "Review Desain") {
-      setTitle("Sync Tim Mingguan");
-    } else if (next === "one-time" && title === "Sync Tim Mingguan") {
-      setTitle("Review Desain");
-    }
   };
 
   const occurrences = useMemo(
@@ -133,12 +127,24 @@ function CreateMeetingContent() {
       setFormError("Tanggal akhir harus sama dengan atau setelah tanggal mulai.");
       return false;
     }
+    if (!startTime || !endTime) {
+      setFormError("Waktu mulai dan waktu selesai wajib diisi.");
+      return false;
+    }
     if (endTime <= startTime) {
       setFormError("Waktu selesai harus setelah waktu mulai.");
       return false;
     }
+    if (!checkinOpenTime || !checkinCloseTime) {
+      setFormError("Waktu buka dan tutup check-in wajib diisi.");
+      return false;
+    }
     if (checkinCloseTime <= checkinOpenTime) {
       setFormError("Waktu tutup check-in harus setelah waktu buka.");
+      return false;
+    }
+    if (!lateAfterTime) {
+      setFormError("Batas terlambat wajib diisi.");
       return false;
     }
     if (lateAfterTime < checkinOpenTime || lateAfterTime > checkinCloseTime) {
@@ -571,8 +577,43 @@ function CreateMeetingContent() {
         title="Pilih peserta pertemuan"
         description={`${selectedIds.length} dari ${activeMembers.length} anggota aktif dipilih.`}
       >
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <input
+            type="search"
+            value={rosterQuery}
+            onChange={(e) => setRosterQuery(e.target.value)}
+            placeholder="Cari nama atau kode anggota"
+            aria-label="Cari anggota"
+            className="h-[38px] flex-1 min-w-[200px] rounded-[8px] border border-[#d8e2f2] bg-white px-3 text-[13px] text-[#162644] outline-none focus:border-[#2052a0]"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              rosterEditedRef.current = true;
+              setSelectedIds(activeMembers.map((m) => m.id));
+            }}
+            className="h-[38px] rounded-[8px] border border-[#d8e2f2] bg-white px-3 text-[12px] font-bold text-[#162644] hover:bg-[#f7faff] cursor-pointer"
+          >
+            Pilih semua
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              rosterEditedRef.current = true;
+              setSelectedIds([]);
+            }}
+            className="h-[38px] rounded-[8px] border border-[#d8e2f2] bg-white px-3 text-[12px] font-bold text-[#162644] hover:bg-[#f7faff] cursor-pointer"
+          >
+            Hapus pilihan
+          </button>
+        </div>
         <div className="max-h-[280px] space-y-2 overflow-y-auto pr-1">
-          {activeMembers.map((member) => {
+          {activeMembers.length === 0 && (
+            <p className="rounded-[8px] border border-[#d8e2f2] bg-[#f8fbff] px-3.5 py-3 text-[13px] text-[#4a5d7a]">
+              Belum ada anggota aktif yang dapat dipilih.
+            </p>
+          )}
+          {filteredMembers.map((member) => {
             const included = selectedIds.includes(member.id);
             return (
               <div

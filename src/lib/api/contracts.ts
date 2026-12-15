@@ -168,6 +168,8 @@ export interface FlexMeetService {
     meetingId: string,
     participantIds: string[]
   ): Promise<Meeting>;
+  deleteMeeting(meetingId: string): Promise<void>;
+  cancelMeeting(meetingId: string): Promise<void>;
 
   // Admin: Attendance Session Control
   openAttendanceSession(

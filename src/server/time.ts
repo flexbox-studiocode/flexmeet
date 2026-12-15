@@ -11,12 +11,17 @@ export const DEFAULT_TIMEZONE = "Asia/Jakarta (WIB)";
 
 export { jakartaTodayIso };
 
-/** Build a Date from a `YYYY-MM-DD` date and `HH:mm` time interpreted as WIB. */
+/** True only for a 24-hour wall-clock time in canonical HH:mm form. */
+export function isValidHhmm(value: string): boolean {
+  return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
+
+/** Build a Date from a `YYYY-MM-DD` date and valid `HH:mm` time in WIB. */
 export function jakartaDateTime(dateStr: string, hhmm: string): Date {
-  const [rawH, rawM] = hhmm.split(":").map((v) => Number(v));
-  const h = String(Number.isFinite(rawH) ? rawH : 0).padStart(2, "0");
-  const m = String(Number.isFinite(rawM) ? rawM : 0).padStart(2, "0");
-  return new Date(`${dateStr}T${h}:${m}:00+07:00`);
+  if (!isValidHhmm(hhmm)) {
+    throw Errors.validation("Waktu harus memakai format HH:mm antara 00:00 dan 23:59.");
+  }
+  return new Date(`${dateStr}T${hhmm}:00+07:00`);
 }
 
 export function addMinutes(base: Date, minutes: number): Date {
