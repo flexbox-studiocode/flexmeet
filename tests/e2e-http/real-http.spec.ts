@@ -46,13 +46,28 @@ async function signIn(
 }
 
 test.describe("FlexMeet real HTTP runtime (no credentials needed)", () => {
-  test("admin dashboard route renders instead of a 500", async ({ page }) => {
-    // The regression: /admin/dashboard returned a bare HTTP 500. In real mode
-    // an unauthenticated visit must render the app shell (loading/redirect),
-    // never the generic Internal Server Error.
+  test("admin dashboard and /admin redirect cleanly instead of returning 404 or 500", async ({
+    page,
+  }) => {
+    // Unauthenticated visits must redirect cleanly to /login with next param,
+    // never returning 404 or a bare Internal Server Error.
     const res = await page.goto("/admin/dashboard");
     expect(res?.status()).toBe(200);
+    await expect(page).toHaveURL(/\/login\?next=%2Fadmin%2Fdashboard/);
     await expect(page.getByText("Internal Server Error")).toHaveCount(0);
+
+    const adminRes = await page.goto("/admin");
+    expect(adminRes?.status()).toBe(200);
+    await expect(page).toHaveURL(/\/login\?next=%2Fadmin%2Fdashboard/);
+
+    const permRes = await page.goto("/admin/permissions");
+    expect(permRes?.status()).toBe(200);
+    await expect(page).toHaveURL(/\/login\?next=%2Fadmin%2Fpermissions/);
+  });
+
+  test("nonexistent route returns 404", async ({ page }) => {
+    const res = await page.goto("/rute-tidak-ada-sama-sekali");
+    expect(res?.status()).toBe(404);
   });
 
   test("bootstrap returns 401 JSON for a guest", async ({ request }) => {
@@ -273,6 +288,29 @@ test.describe("Session lifecycle regressions (real HTTP)", () => {
 
     await page.goto("/admin/dashboard");
     await expect(page).toHaveURL(/\/login/);
+  });
+
+  test("member visiting /admin/permissions sees access denied and receives least-privilege bootstrap", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page, memberEmail!, memberPassword!);
+    await expect(page).toHaveURL(/\/dashboard/);
+
+    const bootstrapRes = await page.request.get("/api/bootstrap");
+    expect(bootstrapRes.status()).toBe(200);
+    const snapshot = await bootstrapRes.json();
+    expect(snapshot.users).toHaveLength(1);
+    expect(snapshot.users[0].email).toBe(memberEmail);
+    expect(snapshot.series).toEqual([]);
+
+    await page.goto("/admin/permissions");
+    await expect(
+      page.getByRole("heading", { name: "Akses ditolak" })
+    ).toBeVisible();
+    await expect(
+      page.getByText("Mengalihkan ke halaman masuk")
+    ).toHaveCount(0);
   });
 
   test("repeated participant ids are accepted once, not a 500", async ({
