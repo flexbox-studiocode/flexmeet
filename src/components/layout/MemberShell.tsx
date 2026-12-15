@@ -18,6 +18,7 @@ import {
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { Avatar } from "@/components/ui/Card";
 import { useFlexMeet } from "@/context/FlexMeetContext";
+import { ADMIN_HOME_PATH, buildLoginUrl } from "@/lib/auth-routing";
 
 interface MemberHeaderProps {
   mode?: "brand" | "subpage";
@@ -102,8 +103,11 @@ function MemberMobileDrawer({
   if (!open || !currentUser) return null;
 
   const handleLogout = async () => {
-    await logout();
-    router.push("/login");
+    try {
+      await logout();
+    } finally {
+      router.replace("/login");
+    }
   };
 
   return (
@@ -228,8 +232,11 @@ function MemberDesktopSidebar() {
   if (!currentUser) return null;
 
   const handleLogout = async () => {
-    await logout();
-    router.push("/login");
+    try {
+      await logout();
+    } finally {
+      router.replace("/login");
+    }
   };
 
   return (
@@ -315,14 +322,24 @@ function MemberDesktopSidebar() {
 }
 
 export function MemberShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const router = useRouter();
-  const { currentUser, hydrated } = useFlexMeet();
+  const { currentUser, hydrated, bootstrapError, retryBootstrap } =
+    useFlexMeet();
+  const [retrying, setRetrying] = useState(false);
 
   useEffect(() => {
-    if (hydrated && !currentUser) {
-      router.replace("/login");
+    if (!hydrated || bootstrapError) return;
+    if (!currentUser) {
+      const currentTarget =
+        typeof window !== "undefined"
+          ? `${window.location.pathname}${window.location.search}`
+          : pathname;
+      router.replace(buildLoginUrl(currentTarget));
+    } else if (currentUser.role === "admin") {
+      router.replace(ADMIN_HOME_PATH);
     }
-  }, [hydrated, currentUser, router]);
+  }, [hydrated, bootstrapError, currentUser, pathname, router]);
 
   if (!hydrated) {
     return (
@@ -332,10 +349,65 @@ export function MemberShell({ children }: { children: React.ReactNode }) {
     );
   }
 
+  if (bootstrapError && !currentUser) {
+    const handleRetry = async () => {
+      setRetrying(true);
+      try {
+        await retryBootstrap();
+      } finally {
+        setRetrying(false);
+      }
+    };
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f3f6fc] px-4">
+        <div className="w-full max-w-[440px] rounded-[12px] border border-[#d8e2f2] bg-white p-6 text-center">
+          <h1 className="text-[20px] font-bold leading-snug text-[#162644]">
+            Data gagal dimuat
+          </h1>
+          <p className="mt-2 text-[13px] text-[#4a5d7a]">{bootstrapError}</p>
+          <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-center">
+            <button
+              type="button"
+              onClick={handleRetry}
+              disabled={retrying}
+              className="inline-flex h-[44px] items-center justify-center rounded-[8px] bg-[#183a71] px-5 text-[14px] font-bold text-white transition-colors hover:bg-[#122d59] disabled:opacity-60 cursor-pointer"
+            >
+              {retrying ? "Mencoba lagi…" : "Coba lagi"}
+            </button>
+            <Link
+              href="/login"
+              className="inline-flex h-[44px] items-center justify-center rounded-[8px] border border-[#d8e2f2] px-5 text-[14px] font-bold text-[#162644] transition-colors hover:bg-[#f3f6fc]"
+            >
+              Masuk ulang
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!currentUser) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f3f6fc]">
-        <p className="text-[13px] text-[#4a5d7a]">Mengalihkan ke halaman masuk…</p>
+      <div className="flex min-h-screen items-center justify-center bg-[#f3f6fc] px-4">
+        <div className="text-center">
+          <p className="text-[13px] text-[#4a5d7a]">Mengalihkan ke halaman masuk…</p>
+          <Link
+            href="/login"
+            className="mt-2 inline-block text-[12px] font-bold text-[#2052a0] hover:underline"
+          >
+            Masuk sekarang
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (currentUser.role === "admin") {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f3f6fc] px-4">
+        <p className="text-[13px] text-[#4a5d7a]">
+          Mengalihkan ke dashboard admin…
+        </p>
       </div>
     );
   }

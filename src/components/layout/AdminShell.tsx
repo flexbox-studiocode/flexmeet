@@ -19,6 +19,7 @@ import {
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { Avatar } from "@/components/ui/Card";
 import { useFlexMeet } from "@/context/FlexMeetContext";
+import { ADMIN_HOME_PATH, buildLoginUrl } from "@/lib/auth-routing";
 
 const ADMIN_NAV = [
   { label: "Ringkasan", href: "/admin/dashboard", icon: Home, crumb: "Ringkasan" },
@@ -53,8 +54,18 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (hydrated && !currentUser) router.replace("/login");
-  }, [hydrated, currentUser, router]);
+    if (hydrated && !bootstrapError && !currentUser) {
+      const rawTarget =
+        typeof window !== "undefined"
+          ? `${window.location.pathname}${window.location.search}`
+          : pathname;
+      const currentTarget =
+        rawTarget === "/admin" || rawTarget.startsWith("/admin?")
+          ? ADMIN_HOME_PATH
+          : rawTarget;
+      router.replace(buildLoginUrl(currentTarget));
+    }
+  }, [hydrated, bootstrapError, currentUser, pathname, router]);
 
   const adminUser = currentUser?.role === "admin" ? currentUser : null;
 
@@ -64,8 +75,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     ) || ADMIN_NAV[0];
 
   const handleLogout = async () => {
-    await logout();
-    router.push("/login");
+    try {
+      await logout();
+    } finally {
+      router.replace("/login");
+    }
   };
 
   if (!hydrated) {
@@ -92,23 +106,60 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             Data admin gagal dimuat
           </h1>
           <p className="mt-2 text-[13px] text-[#4a5d7a]">{bootstrapError}</p>
-          <button
-            type="button"
-            onClick={handleRetry}
-            disabled={retrying}
-            className="mt-5 inline-flex h-[44px] items-center justify-center rounded-[8px] bg-[#183a71] px-5 text-[14px] font-bold text-white transition-colors hover:bg-[#122d59] disabled:opacity-60 cursor-pointer"
-          >
-            {retrying ? "Mencoba lagi…" : "Coba lagi"}
-          </button>
+          <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-center">
+            <button
+              type="button"
+              onClick={handleRetry}
+              disabled={retrying}
+              className="inline-flex h-[44px] items-center justify-center rounded-[8px] bg-[#183a71] px-5 text-[14px] font-bold text-white transition-colors hover:bg-[#122d59] disabled:opacity-60 cursor-pointer"
+            >
+              {retrying ? "Mencoba lagi…" : "Coba lagi"}
+            </button>
+            <Link
+              href="/login"
+              className="inline-flex h-[44px] items-center justify-center rounded-[8px] border border-[#d8e2f2] px-5 text-[14px] font-bold text-[#162644] transition-colors hover:bg-[#f3f6fc]"
+            >
+              Masuk ulang
+            </Link>
+          </div>
         </div>
       </div>
     );
   }
 
-  if (!currentUser || !adminUser) {
+  if (!currentUser) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f3f6fc]">
-        <p className="text-[13px] text-[#4a5d7a]">Mengalihkan ke halaman masuk…</p>
+      <div className="flex min-h-screen items-center justify-center bg-[#f3f6fc] px-4">
+        <div className="text-center">
+          <p className="text-[13px] text-[#4a5d7a]">Mengalihkan ke halaman masuk…</p>
+          <Link
+            href="/login"
+            className="mt-2 inline-block text-[12px] font-bold text-[#2052a0] hover:underline"
+          >
+            Masuk sekarang
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (!adminUser) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f3f6fc] px-4">
+        <div className="w-full max-w-[440px] rounded-[12px] border border-[#d8e2f2] bg-white p-6 text-center">
+          <h1 className="text-[20px] font-bold leading-snug text-[#162644]">
+            Akses ditolak
+          </h1>
+          <p className="mt-2 text-[13px] text-[#4a5d7a]">
+            Halaman ini hanya dapat diakses oleh admin FlexBox.
+          </p>
+          <Link
+            href="/dashboard"
+            className="mt-5 inline-flex h-[44px] items-center justify-center rounded-[8px] bg-[#183a71] px-5 text-[14px] font-bold text-white transition-colors hover:bg-[#122d59]"
+          >
+            Kembali ke beranda
+          </Link>
+        </div>
       </div>
     );
   }
