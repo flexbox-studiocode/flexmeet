@@ -20,8 +20,7 @@ export default function AdminReportsPerMemberPage() {
         if (ia !== -1) return -1;
         if (ib !== -1) return 1;
         return a.name.localeCompare(b.name);
-      })
-      .slice(0, 12);
+      });
 
     return members.map((member) => {
       const recs = state.attendanceRecords.filter((r) => r.userId === member.id);
@@ -70,7 +69,7 @@ export default function AdminReportsPerMemberPage() {
       <Card className="overflow-hidden">
         <div className="px-6 py-4">
           <h2 className="text-[18px] font-bold text-[#162644]">
-            Kehadiran anggota · 4 minggu terakhir
+            Kehadiran seluruh anggota
           </h2>
         </div>
 
@@ -87,23 +86,34 @@ export default function AdminReportsPerMemberPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#d8e2f2] text-[13.5px]">
-              {memberStats.map((row) => (
-                <tr
-                  key={row.member.id}
-                  className="h-[60px] bg-white transition-colors hover:bg-[#f8fbff]"
-                >
-                  <td className="px-6 font-bold text-[#162644]">
-                    {row.member.name}
-                  </td>
-                  <td className="px-4 text-[#162644]">{row.present}</td>
-                  <td className="px-4 text-[#162644]">{row.late}</td>
-                  <td className="px-4 text-[#162644]">{row.excused}</td>
-                  <td className="px-4 text-[#162644]">{row.absent}</td>
-                  <td className="px-6 font-bold text-[#2052a0]">
-                    {row.rate}%
+              {memberStats.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="px-6 py-8 text-center text-[#4a5d7a]"
+                  >
+                    Belum ada data anggota.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                memberStats.map((row) => (
+                  <tr
+                    key={row.member.id}
+                    className="h-[60px] bg-white transition-colors hover:bg-[#f8fbff]"
+                  >
+                    <td className="px-6 font-bold text-[#162644]">
+                      {row.member.name}
+                    </td>
+                    <td className="px-4 text-[#162644]">{row.present}</td>
+                    <td className="px-4 text-[#162644]">{row.late}</td>
+                    <td className="px-4 text-[#162644]">{row.excused}</td>
+                    <td className="px-4 text-[#162644]">{row.absent}</td>
+                    <td className="px-6 font-bold text-[#2052a0]">
+                      {row.rate}%
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
