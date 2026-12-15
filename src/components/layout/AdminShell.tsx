@@ -54,6 +54,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (!drawerOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setDrawerOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [drawerOpen]);
+
+  useEffect(() => {
     if (hydrated && !bootstrapError && !currentUser) {
       const rawTarget =
         typeof window !== "undefined"
@@ -255,7 +264,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile Drawer Sidebar */}
       {drawerOpen && (
-        <div className="fixed inset-0 z-50 flex md:hidden">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu navigasi admin"
+          className="fixed inset-0 z-50 flex md:hidden"
+        >
           <div
             className="fixed inset-0 bg-[#162644]/40"
             onClick={() => setDrawerOpen(false)}

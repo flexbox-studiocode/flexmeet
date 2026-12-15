@@ -14,9 +14,11 @@ import {
 } from "lucide-react";
 import { MemberHeader } from "@/components/layout/MemberShell";
 import { Card } from "@/components/ui/Card";
-import { StatusBadge } from "@/components/ui/StatusBadge";
+import { StatusBadge, attendanceBadgeTone } from "@/components/ui/StatusBadge";
 import { useFlexMeet } from "@/context/FlexMeetContext";
 import {
+  attendanceStatusLabel,
+  checkinMethodLabel,
   formatScheduleInline,
   formatTimeRangeWib,
   formatTimeWib,
@@ -244,10 +246,12 @@ export default function MemberDashboardPage() {
                               {meeting ? formatScheduleInline(meeting.startsAt) : "—"}
                             </td>
                             <td className="px-4 text-[#4a5d7a]">
-                              {record.checkinMethod ?? "—"}
+                              {checkinMethodLabel(record.checkinMethod)}
                             </td>
                             <td className="px-6 text-[#162644]">
-                              {record.status}
+                              <StatusBadge tone={attendanceBadgeTone(record.status)}>
+                                {attendanceStatusLabel(record.status, "member")}
+                              </StatusBadge>
                             </td>
                           </tr>
                         );

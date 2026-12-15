@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -15,12 +15,12 @@ import {
 
 function AdminCorrectionLogsContent() {
   const searchParams = useSearchParams();
-  const meetingId = searchParams.get("meetingId") || "mtg-dec05";
+  const meetingId = searchParams.get("meetingId");
   const { state } = useFlexMeet();
 
-  const meeting =
-    state.meetings.find((m) => m.id === meetingId) ||
-    state.meetings.find((m) => m.id === "mtg-dec05");
+  const meeting = meetingId
+    ? state.meetings.find((m) => m.id === meetingId)
+    : undefined;
 
   const logs = useMemo(() => {
     const correctionLogs = state.auditLogs.filter(
@@ -30,6 +30,11 @@ function AdminCorrectionLogsContent() {
   }, [state.auditLogs]);
 
   const [selectedId, setSelectedId] = useState<string>(logs[0]?.id || "");
+  useEffect(() => {
+    if (logs.length > 0 && !logs.some((l) => l.id === selectedId)) {
+      setSelectedId(logs[0].id);
+    }
+  }, [logs, selectedId]);
   const activeLog =
     logs.find((l) => l.id === selectedId) || logs[0] || null;
 
@@ -41,13 +46,14 @@ function AdminCorrectionLogsContent() {
             Log koreksi kehadiran
           </h1>
           <p className="mt-1 text-[14px] text-[#4a5d7a]">
-            Riwayat koreksi untuk {meeting?.title || "Sync Tim Mingguan"},{" "}
-            {meeting ? formatLongDate(meeting.startsAt) : "5 Desember 2026"}.
+            {meeting
+              ? `Riwayat koreksi untuk ${meeting.title}, ${formatLongDate(meeting.startsAt)}.`
+              : "Riwayat koreksi untuk semua pertemuan."}
           </p>
         </div>
 
         <Link
-          href={`/admin/records?meetingId=${meetingId}`}
+          href={meetingId ? `/admin/records?meetingId=${meetingId}` : "/admin/records"}
           className="inline-flex h-[42px] items-center gap-2 rounded-[8px] border border-[#d8e2f2] bg-white px-4 text-[13.5px] font-bold text-[#162644] transition-colors hover:bg-[#f7faff] self-start sm:self-auto"
         >
           <ArrowLeft className="h-[15px] w-[15px]" strokeWidth={2} />
@@ -94,8 +100,16 @@ function AdminCorrectionLogsContent() {
                   return (
                     <tr
                       key={log.id}
+                      tabIndex={0}
+                      aria-selected={selected}
                       onClick={() => setSelectedId(log.id)}
-                      className={`h-[60px] cursor-pointer transition-colors ${
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedId(log.id);
+                        }
+                      }}
+                      className={`h-[60px] cursor-pointer transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2052a0] ${
                         selected ? "bg-[#f4f8ff]" : "bg-white hover:bg-[#f8fbff]"
                       }`}
                     >

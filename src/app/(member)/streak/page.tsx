@@ -8,12 +8,12 @@ import { InfoBanner } from "@/components/ui/InfoBanner";
 import { StreakAchievementDialog } from "@/components/streak/StreakAchievementDialog";
 import { useFlexMeet } from "@/context/FlexMeetContext";
 
-import type { UserAccount } from "@/lib/types";
-
 export default function MemberStreakPage() {
   const { memberStreak, currentUser } = useFlexMeet();
-  const member = currentUser as UserAccount;
+  const member = currentUser?.role === "member" ? currentUser : null;
   const [openDialog, setOpenDialog] = useState(false);
+
+  if (!member) return null;
 
   const currentStreak = memberStreak?.currentStreak ?? 0;
   const longestStreak = memberStreak?.longestStreak ?? 0;
@@ -110,8 +110,9 @@ export default function MemberStreakPage() {
         {memberStreak && (
           <>
             <button
+              type="button"
               onClick={() => setOpenDialog(true)}
-              className="mt-6 w-full rounded-md bg-[#183a71] text-white px-6 py-3 text-[14px] font-bold hover:bg-[#122d59] transition-colors"
+              className="mt-6 w-full cursor-pointer rounded-md bg-[#183a71] px-6 py-3 text-[14px] font-bold text-white transition-colors hover:bg-[#122d59]"
             >
               Bagikan kartu pencapaian streak
             </button>
