@@ -70,6 +70,14 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     const db = getDb();
+    const durationMinutes = Math.max(
+      1,
+      Math.round(
+        (jakartaDateTime(dto.startDate, dto.endTime).getTime() -
+          jakartaDateTime(dto.startDate, dto.startTime).getTime()) /
+          60_000
+      )
+    );
     const [seriesRow] = await db
       .insert(meetingSeries)
       .values({
@@ -84,7 +92,7 @@ export async function POST(request: Request): Promise<Response> {
           endDate: dto.endDate,
         },
         defaultStartTime: dto.startTime,
-        durationMinutes: 60,
+        durationMinutes,
         countsForStreak: dto.countsForStreak,
         status: "active",
         createdBy: actor.userId,

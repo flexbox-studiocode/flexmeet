@@ -7,8 +7,10 @@ import { Check, Image as ImageIcon, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { FormField, TextArea } from "@/components/ui/FormControls";
+import { Modal } from "@/components/ui/Modal";
 import { StatusBadge, leaveBadgeTone } from "@/components/ui/StatusBadge";
 import { useFlexMeet } from "@/context/FlexMeetContext";
+import { isMockMode } from "@/lib/api/service";
 import {
   formatLongDate,
   formatShortDateYear,
@@ -22,8 +24,10 @@ export default function AdminReviewPermissionPage() {
 
   const request =
     state.leaveRequests.find((lr) => lr.id === params.id) ||
-    state.leaveRequests.find((lr) => lr.id === "lr-dimas-dec05") ||
-    state.leaveRequests[0];
+    (isMockMode
+      ? state.leaveRequests.find((lr) => lr.id === "lr-dimas-dec05") ||
+        state.leaveRequests[0]
+      : undefined);
 
   const user = request
     ? state.users.find((u) => u.id === request.userId)
@@ -34,6 +38,7 @@ export default function AdminReviewPermissionPage() {
 
   const [reviewNote, setReviewNote] = useState(request?.reviewNote || "");
   const [submitting, setSubmitting] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   if (!request || !user || !meeting) {
     return (
@@ -44,9 +49,12 @@ export default function AdminReviewPermissionPage() {
   }
 
   const isPending = request.status === "pending";
-  const hasUploadedDataUrl =
-    request.evidencePreviewUrl &&
-    request.evidencePreviewUrl.startsWith("data:image/");
+  // In HTTP mode the snapshot points at the authorized evidence endpoint
+  // (`/api/evidence/<id>`); in mock mode it can be an inline data URL. Either
+  // way, if we have a name and a URL we must show the real photo.
+  const hasEvidenceImage = Boolean(
+    request.evidenceName && request.evidencePreviewUrl
+  );
 
   const handleDecision = async (decision: "approved" | "rejected") => {
     setSubmitting(true);
@@ -109,13 +117,20 @@ export default function AdminReviewPermissionPage() {
           {request.evidenceName ? (
             <>
               <div className="mt-3.5 overflow-hidden rounded-[10px] border border-[#d8e2f2] bg-[#e8eff9]">
-                {hasUploadedDataUrl ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
-                    src={request.evidencePreviewUrl!}
-                    alt={`Bukti izin ${user.name}`}
-                    className="max-h-[260px] w-full object-contain bg-[#e8eff9]"
-                  />
+                {hasEvidenceImage ? (
+                  <button
+                    type="button"
+                    onClick={() => setPreviewOpen(true)}
+                    className="block w-full cursor-zoom-in"
+                    aria-label="Perbesar bukti foto"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={request.evidencePreviewUrl!}
+                      alt={`Bukti izin ${user.name}`}
+                      className="max-h-[260px] w-full object-contain bg-[#e8eff9]"
+                    />
+                  </button>
                 ) : (
                   <div className="flex h-[176px] flex-col items-center justify-center gap-3 px-4 text-center">
                     <ImageIcon
@@ -228,6 +243,30 @@ export default function AdminReviewPermissionPage() {
           )}
         </Card>
       </div>
+
+      {/* Full-size photo preview */}
+      {hasEvidenceImage && (
+        <Modal
+          open={previewOpen}
+          onClose={() => setPreviewOpen(false)}
+          title="Bukti foto"
+          description={`${user.name} · ${meeting.title}`}
+        >
+          <div className="overflow-hidden rounded-[10px] border border-[#d8e2f2] bg-[#0b1730]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={request.evidencePreviewUrl!}
+              alt={`Bukti izin ${user.name}`}
+              className="max-h-[70vh] w-full object-contain"
+            />
+          </div>
+          <div className="mt-4 flex justify-end">
+            <Button size="sm" onClick={() => setPreviewOpen(false)}>
+              Tutup
+            </Button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

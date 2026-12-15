@@ -12,15 +12,13 @@ import { formatScheduleInline, leaveStatusLabel } from "@/lib/format";
 export default function MemberPermissionsPage() {
   const { state, currentUser } = useFlexMeet();
 
-  const member =
-    currentUser?.role === "member"
-      ? currentUser
-      : state.users.find((u) => u.id === "usr-nara") || state.users[1];
+  const memberId = currentUser?.id ?? null;
 
   const requests = useMemo(() => {
+    if (!memberId) return [];
     const meetingMap = new Map(state.meetings.map((m) => [m.id, m]));
     return state.leaveRequests
-      .filter((lr) => lr.userId === member.id)
+      .filter((lr) => lr.userId === memberId)
       .map((lr) => ({ request: lr, meeting: meetingMap.get(lr.meetingId) }))
       .filter(
         (item): item is { request: typeof item.request; meeting: NonNullable<typeof item.meeting> } =>
@@ -31,7 +29,7 @@ export default function MemberPermissionsPage() {
           new Date(b.request.createdAt).getTime() -
           new Date(a.request.createdAt).getTime()
       );
-  }, [state.leaveRequests, state.meetings, member.id]);
+  }, [state.leaveRequests, state.meetings, memberId]);
 
   const latestDecided =
     requests.find(

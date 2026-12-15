@@ -63,8 +63,10 @@ export async function createMeetingRecord(input: NewMeetingInput): Promise<strin
       .returning({ id: meetings.id });
 
     if (input.participantIds.length > 0) {
+      // De-duplicate so a repeated id cannot violate the unique index.
+      const uniqueIds = [...new Set(input.participantIds)];
       await tx.insert(meetingParticipants).values(
-        input.participantIds.map((userId) => ({
+        uniqueIds.map((userId) => ({
           meetingId: meeting.id,
           userId,
           addedBy: input.createdBy,

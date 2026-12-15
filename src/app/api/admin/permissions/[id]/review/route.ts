@@ -3,10 +3,9 @@ import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
-import { attendanceRecords, attendanceSessions, leaveRequests, user } from "@/lib/db/schema";
+import { attendanceRecords, attendanceSessions, auditLogs, leaveRequests, user } from "@/lib/db/schema";
 import { requireAdmin, errorResponse, readJson, Errors } from "@/server/http";
 import { buildLeaves } from "@/server/serialize";
-import { logAudit } from "@/server/audit";
 import { recomputeStreak } from "@/server/streak";
 
 const schema = z.object({
@@ -35,72 +34,85 @@ export async function POST(
     }
 
     const now = new Date();
-    await db
-      .update(leaveRequests)
-      .set({
-        status: dto.decision,
-        reviewedBy: actor.userId,
-        reviewedAt: now,
-        reviewNote: dto.reviewNote ?? null,
-        updatedAt: now,
-      })
-      .where(eq(leaveRequests.id, id));
 
-    const [existingRecord] = await db
-      .select()
-      .from(attendanceRecords)
-      .where(
-        and(
-          eq(attendanceRecords.meetingId, leave.meetingId),
-          eq(attendanceRecords.userId, leave.userId)
+    // Decision, attendance record and audit must all land together. If any step
+    // fails the whole review is rolled back, so a leave can never be "approved"
+    // while its attendance record still says something else.
+    await db.transaction(async (tx) => {
+      await tx
+        .update(leaveRequests)
+        .set({
+          status: dto.decision,
+          reviewedBy: actor.userId,
+          reviewedAt: now,
+          reviewNote: dto.reviewNote ?? null,
+          updatedAt: now,
+        })
+        .where(eq(leaveRequests.id, id));
+
+      const [existingRecord] = await tx
+        .select()
+        .from(attendanceRecords)
+        .where(
+          and(
+            eq(attendanceRecords.meetingId, leave.meetingId),
+            eq(attendanceRecords.userId, leave.userId)
+          )
         )
-      )
-      .limit(1);
+        .limit(1);
 
-    const [session] = await db
-      .select()
-      .from(attendanceSessions)
-      .where(eq(attendanceSessions.meetingId, leave.meetingId))
-      .limit(1);
+      const [session] = await tx
+        .select()
+        .from(attendanceSessions)
+        .where(eq(attendanceSessions.meetingId, leave.meetingId))
+        .limit(1);
 
-    if (dto.decision === "approved") {
-      if (existingRecord) {
-        await db
-          .update(attendanceRecords)
-          .set({ status: "excused", updatedAt: now })
-          .where(eq(attendanceRecords.id, existingRecord.id));
-      } else {
-        await db.insert(attendanceRecords).values({
-          meetingId: leave.meetingId,
-          userId: leave.userId,
-          status: "excused",
-          recordedBy: actor.userId,
-          adminNote: dto.reviewNote || "Izin disetujui",
-        });
+      if (dto.decision === "approved") {
+        if (existingRecord) {
+          await tx
+            .update(attendanceRecords)
+            .set({ status: "excused", updatedAt: now })
+            .where(eq(attendanceRecords.id, existingRecord.id));
+        } else {
+          await tx
+            .insert(attendanceRecords)
+            .values({
+              meetingId: leave.meetingId,
+              userId: leave.userId,
+              status: "excused",
+              recordedBy: actor.userId,
+              adminNote: dto.reviewNote || "Izin disetujui",
+            })
+            .onConflictDoNothing();
+        }
+      } else if (dto.decision === "rejected" && session?.status === "closed") {
+        if (existingRecord) {
+          await tx
+            .update(attendanceRecords)
+            .set({ status: "absent", updatedAt: now })
+            .where(eq(attendanceRecords.id, existingRecord.id));
+        }
       }
-    } else if (dto.decision === "rejected" && session?.status === "closed") {
-      if (existingRecord) {
-        await db
-          .update(attendanceRecords)
-          .set({ status: "absent", updatedAt: now })
-          .where(eq(attendanceRecords.id, existingRecord.id));
-      }
-    }
 
-    const [target] = await db.select().from(user).where(eq(user.id, leave.userId)).limit(1);
+      const [target] = await tx
+        .select({ name: user.name })
+        .from(user)
+        .where(eq(user.id, leave.userId))
+        .limit(1);
 
-    await logAudit({
-      actorId: actor.userId,
-      action: dto.decision === "approved" ? "permission.approved" : "permission.rejected",
-      entityType: "permission",
-      entityId: id,
-      meetingId: leave.meetingId,
-      targetUserName: target?.name ?? null,
-      reason:
-        dto.reviewNote ||
-        (dto.decision === "approved"
-          ? "Pengajuan izin disetujui."
-          : "Pengajuan izin ditolak."),
+      await tx.insert(auditLogs).values({
+        actorId: actor.userId,
+        action: dto.decision === "approved" ? "permission.approved" : "permission.rejected",
+        entityType: "permission",
+        entityId: id,
+        meetingId: leave.meetingId,
+        targetUserName: target?.name ?? null,
+        reason:
+          dto.reviewNote ||
+          (dto.decision === "approved"
+            ? "Pengajuan izin disetujui."
+            : "Pengajuan izin ditolak."),
+      });
     });
 
     await recomputeStreak(leave.userId);
