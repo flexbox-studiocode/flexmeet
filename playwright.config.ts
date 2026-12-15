@@ -5,7 +5,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,
-  workers: process.env.CI ? 1 : undefined,
+  workers: 1,
   // The dev server compiles routes on first hit; give the long journeys room.
   timeout: 120_000,
   expect: { timeout: 15_000 },
