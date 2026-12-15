@@ -9,11 +9,12 @@ import {
   leaveRequests,
   meetingParticipants,
   meetings,
+  systemSettings,
 } from "@/lib/db/schema";
 import type { AttendanceRecord, CheckinResult, Meeting } from "@/lib/types";
 import { AppError } from "@/server/errors";
 import { hashSecret } from "@/server/crypto";
-import { buildMeetings, buildRecords } from "@/server/serialize";
+import { buildMeetings, buildRecords, defaultSettings } from "@/server/serialize";
 import type { Actor } from "@/server/http";
 import { rateLimit } from "@/server/rate-limit";
 import { calculateMemberStreak } from "@/lib/streak";
@@ -45,7 +46,30 @@ async function resolveSession(
     );
   }
 
-  const secretHash = hashSecret(input.credential.trim());
+  // Backup tokens are display-formatted with spaces (e.g. "48 27 19 04"), so
+  // normalize every whitespace run away before length/hash checks. QR values
+  // are opaque and only trimmed.
+  const credential =
+    input.method === "token"
+      ? input.credential.replace(/\s+/g, "")
+      : input.credential.trim();
+
+  if (input.method === "token") {
+    // Exact length must match the configured token length. Reject before any
+    // DB lookup; the generic copy keeps the expected length out of the reply.
+    const [settingsRow] = await db.select().from(systemSettings).limit(1);
+    const expectedLength =
+      (settingsRow ?? defaultSettings()).backupTokenLength ?? 8;
+    if (credential.length !== expectedLength) {
+      throw new AppError(
+        "TOKEN_INVALID",
+        "Token tidak cocok. Periksa kembali kode dari admin pertemuan.",
+        400
+      );
+    }
+  }
+
+  const secretHash = hashSecret(credential);
 
   // Find an active, unexpired code matching the credential hash
   const codeType = input.method === "qr" ? "qr" : "backup_token";

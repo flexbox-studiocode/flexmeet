@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/Card";
 import { InfoBanner } from "@/components/ui/InfoBanner";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useFlexMeet } from "@/context/FlexMeetContext";
+import { ApiError } from "@/lib/api/client";
 import { isMockMode } from "@/lib/api/service";
 import {
   formatScheduleInline,
@@ -63,7 +64,8 @@ function TokenCheckinContent() {
       await checkinWithToken(rawDigits, activeMeeting?.id);
       router.push("/checkin/success?method=token");
     } catch (err) {
-      const code = err instanceof Error ? err.message : "";
+      const apiErr = err as { code?: string; message?: string } & ApiError;
+      const code = apiErr.code ?? apiErr.message ?? "";
       if (code === "TOKEN_EXPIRED") {
         setExpiredMode(true);
       } else if (code === "TOKEN_INVALID") {
