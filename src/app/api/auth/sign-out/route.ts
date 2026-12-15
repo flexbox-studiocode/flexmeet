@@ -1,12 +1,9 @@
-import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { tabCredentialHeaders } from "@/server/http";
 
-export async function POST(): Promise<Response> {
-  const requestHeaders = await headers();
-  const isSecure =
-    requestHeaders.get("x-forwarded-proto") === "https" ||
-    process.env.NODE_ENV === "production";
+export async function POST(request: Request): Promise<Response> {
+  const requestHeaders = tabCredentialHeaders(request.headers);
 
   try {
     const { headers: responseHeaders } = await auth.api.signOut({
@@ -14,39 +11,22 @@ export async function POST(): Promise<Response> {
       returnHeaders: true,
     });
 
-    // A successful sign-out has an empty body (HTTP 200, no JSON). The client
-    // `apiRequest` treats an empty success body as `undefined` — see
-    // src/lib/api/client.ts. Do NOT add a body here without updating callers.
-    const res = new NextResponse(null, { status: 200 });
-    for (const cookie of responseHeaders.getSetCookie()) {
-      res.headers.append("set-cookie", cookie);
-    }
-    return res;
+    // The revocation is scoped to the tab bearer credential. Suppress Better
+    // Auth's shared-cookie deletion headers so other tabs keep their sessions.
+    // The empty response preserves the existing API client contract.
+    void responseHeaders;
+    return new NextResponse(null, { status: 200 });
   } catch (err) {
     console.error(
       "[flexmeet] sign-out error:",
       err instanceof Error ? err.message : err
     );
-    // Logout must remain safe if the backend session revoke fails. We cannot
-    // claim the session was revoked server-side, so we clear the Better Auth
-    // session cookie locally and tell the client to continue. If the cookie
-    // was not cleared the user would appear "logged in" after a refresh.
-    // `__Secure-` cookies require the Secure attribute over HTTPS or the
-    // browser silently ignores the deletion.
-    const secureSuffix = isSecure ? "; Secure" : "";
-    const res = new NextResponse(null, { status: 200 });
-    const expired = [
-      "better-auth.session_token",
-      "__Secure-better-auth.session_token",
-      "better-auth.session_data",
-      "__Secure-better-auth.session_data",
-    ];
-    for (const name of expired) {
-      res.headers.append(
-        "set-cookie",
-        `${name}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax${secureSuffix}`
-      );
-    }
-    return res;
+    // Do not clear shared origin cookies: doing so signs every tab out. Keep
+    // this tab's token client-side; caller clears it only after a successful
+    // response, so a failed revocation remains visible and retryable.
+    return NextResponse.json(
+      { code: "SIGN_OUT_FAILED", message: "Sesi tidak dapat diakhiri. Coba lagi." },
+      { status: 500 }
+    );
   }
 }

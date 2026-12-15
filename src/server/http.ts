@@ -39,6 +39,33 @@ export function cookieHeaderFromSetCookie(headers: Headers): Headers {
   return new Headers({ cookie });
 }
 
+/**
+ * Build the per-tab credential headers for a request: keep the `Authorization`
+ * bearer token a tab sends, but drop the shared origin `cookie`.
+ *
+ * Identity must come from the tab-scoped bearer credential, never from a
+ * cookie shared by every tab of the same browser profile — otherwise one tab's
+ * login/logout would leak into the others. Public endpoints (sign-in/activate)
+ * verify their own freshly-issued cookie separately.
+ */
+export function tabCredentialHeaders(incoming: Headers): Headers {
+  const headers = new Headers(incoming);
+  headers.delete("cookie");
+  return headers;
+}
+
+/**
+ * Copy Better Auth's auth response headers onto our own response: the session
+ * cookies and the `set-auth-token` bearer token the client stores per tab.
+ */
+export function forwardAuthHeaders(source: Headers, target: Response): void {
+  for (const cookie of source.getSetCookie()) {
+    target.headers.append("set-cookie", cookie);
+  }
+  const token = source.get("set-auth-token");
+  if (token) target.headers.set("set-auth-token", token);
+}
+
 export function errorResponse(err: unknown): NextResponse {
   if (err instanceof AppError) {
     return NextResponse.json(
@@ -79,9 +106,17 @@ export async function readJson<S extends ZodTypeAny>(
   return parseWith(schema, body);
 }
 
-/** Resolve the authenticated actor from the Better Auth session cookie. */
+/**
+ * Resolve the authenticated actor from this tab's bearer credential.
+ *
+ * The cookie header is deliberately dropped so a shared origin cookie can never
+ * authenticate a private operation; only the tab's own `Authorization: Bearer`
+ * token counts. A brand-new tab sends no token and is treated as a guest.
+ */
 export async function getActor(request: Request): Promise<Actor> {
-  const session = await auth.api.getSession({ headers: request.headers });
+  const session = await auth.api.getSession({
+    headers: tabCredentialHeaders(request.headers),
+  });
   if (!session?.user) throw Errors.unauthorized();
 
   const db = getDb();

@@ -7,7 +7,7 @@ import { getDb } from "@/lib/db";
 import { memberProfiles } from "@/lib/db/schema";
 import { getInitials } from "@/lib/format";
 import type { AuthSession } from "@/lib/types";
-import { cookieHeaderFromSetCookie } from "@/server/http";
+import { cookieHeaderFromSetCookie, forwardAuthHeaders } from "@/server/http";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 
 const schema = z.object({
@@ -129,9 +129,7 @@ export async function POST(request: Request): Promise<Response> {
     };
 
     const res = NextResponse.json(payload);
-    for (const cookie of responseHeaders.getSetCookie()) {
-      res.headers.append("set-cookie", cookie);
-    }
+    forwardAuthHeaders(responseHeaders, res);
     return res;
   } catch (err) {
     console.warn(

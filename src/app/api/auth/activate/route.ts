@@ -13,7 +13,7 @@ import {
 } from "@/lib/db/schema";
 import { getInitials } from "@/lib/format";
 import { hashSecret } from "@/server/crypto";
-import { cookieHeaderFromSetCookie } from "@/server/http";
+import { cookieHeaderFromSetCookie, forwardAuthHeaders } from "@/server/http";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 
 const schema = z.object({
@@ -178,8 +178,6 @@ export async function POST(request: Request): Promise<Response> {
       : now.toISOString(),
   });
 
-  for (const cookie of signInHeaders.getSetCookie()) {
-    res.headers.append("set-cookie", cookie);
-  }
+  forwardAuthHeaders(signInHeaders, res);
   return res;
 }

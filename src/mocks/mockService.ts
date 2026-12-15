@@ -23,7 +23,6 @@ import type {
   LeaveRequest,
   Meeting,
   MeetingSeries,
-  SystemSettings,
   UserAccount,
 } from "../lib/types";
 import { createInitialSeed } from "./seed";
@@ -31,17 +30,38 @@ import { calculateMemberStreak } from "../lib/streak";
 import { generateRecurringOccurrences } from "../lib/recurrence";
 import { getInitials } from "../lib/format";
 
-const STORAGE_KEY = "flexmeet_frontend_mock_state_v1";
+const AUTH_SESSION_STORAGE_KEY = "flexmeet_auth_session_mock_v1";
+const MOCK_STATE_STORAGE_KEY = "flexmeet_frontend_mock_state_v1";
+
+function loadAuthSession(): AuthSession | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(AUTH_SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as AuthSession;
+  } catch {
+    return null;
+  }
+}
+
+function saveAuthSession(session: AuthSession): void {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify(session));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 function loadState(): FlexMeetStateSnapshot {
   if (typeof window === "undefined") {
     return createInitialSeed();
   }
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(MOCK_STATE_STORAGE_KEY);
     if (!raw) {
       const seed = createInitialSeed();
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
+      window.localStorage.setItem(MOCK_STATE_STORAGE_KEY, JSON.stringify(seed));
       return seed;
     }
     return JSON.parse(raw) as FlexMeetStateSnapshot;
@@ -53,7 +73,7 @@ function loadState(): FlexMeetStateSnapshot {
 function saveState(state: FlexMeetStateSnapshot): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    window.localStorage.setItem(MOCK_STATE_STORAGE_KEY, JSON.stringify(state));
   } catch {
     // ignore storage quota errors
   }
@@ -73,7 +93,12 @@ function randomDigits(length: number): string {
 
 export class MockFlexMeetService implements FlexMeetService {
   async getSnapshot(): Promise<FlexMeetStateSnapshot> {
-    return loadState();
+    const state = loadState();
+    // Per-tab session: sessionStorage is isolated to this tab, so two tabs can
+    // hold different accounts (admin in tab A, member in tab B) simultaneously.
+    const tabSession = loadAuthSession();
+    state.session = tabSession;
+    return state;
   }
 
   async resetDemoData(): Promise<FlexMeetStateSnapshot> {
@@ -115,6 +140,7 @@ export class MockFlexMeetService implements FlexMeetService {
       authenticatedAt: new Date().toISOString(),
     };
     state.session = session;
+    saveAuthSession(session);
     saveState(state);
     return session;
   }
@@ -127,6 +153,7 @@ export class MockFlexMeetService implements FlexMeetService {
       authenticatedAt: new Date().toISOString(),
     };
     state.session = session;
+    saveAuthSession(session);
     saveState(state);
     return session;
   }
@@ -141,6 +168,7 @@ export class MockFlexMeetService implements FlexMeetService {
       authenticatedAt: new Date().toISOString(),
     };
     state.session = session;
+    saveAuthSession(session);
     saveState(state);
     return session;
   }
@@ -163,6 +191,7 @@ export class MockFlexMeetService implements FlexMeetService {
       authenticatedAt: new Date().toISOString(),
     };
     state.session = session;
+    saveAuthSession(session);
     saveState(state);
     return session;
   }
@@ -170,6 +199,13 @@ export class MockFlexMeetService implements FlexMeetService {
   async logout(): Promise<void> {
     const state = loadState();
     state.session = null;
+    if (typeof window !== "undefined") {
+      try {
+        sessionStorage.removeItem(AUTH_SESSION_STORAGE_KEY);
+      } catch {
+        // ignore storage errors
+      }
+    }
     saveState(state);
   }
 
@@ -180,7 +216,7 @@ export class MockFlexMeetService implements FlexMeetService {
   ): CheckinResult {
     const state = loadState();
     const activeUser =
-      state.session?.user || state.users.find((u) => u.id === "usr-nara")!;
+      loadAuthSession()?.user || state.users.find((u) => u.id === "usr-nara")!;
 
     if (activeUser.accountStatus === "suspended") {
       throw new Error("SUSPENDED");
@@ -294,7 +330,7 @@ export class MockFlexMeetService implements FlexMeetService {
   async submitLeaveRequest(dto: SubmitLeaveRequestDto): Promise<LeaveRequest> {
     const state = loadState();
     const activeUser =
-      state.session?.user || state.users.find((u) => u.id === "usr-nara")!;
+      loadAuthSession()?.user || state.users.find((u) => u.id === "usr-nara")!;
 
     const alreadyCheckedIn = state.attendanceRecords.some(
       (r) =>
@@ -377,8 +413,8 @@ export class MockFlexMeetService implements FlexMeetService {
 
     state.auditLogs.unshift({
       id: uid("aud"),
-      actorId: state.session?.user.id || "usr-admin-1",
-      actorName: state.session?.user.name || "Raka Wijaya",
+      actorId: loadAuthSession()?.user.id || "usr-admin-1",
+      actorName: loadAuthSession()?.user.name || "Raka Wijaya",
       action: "member.created",
       entityType: "member",
       entityId: member.id,
@@ -421,8 +457,8 @@ export class MockFlexMeetService implements FlexMeetService {
 
     state.auditLogs.unshift({
       id: uid("aud"),
-      actorId: state.session?.user.id || "usr-admin-1",
-      actorName: state.session?.user.name || "Raka Wijaya",
+      actorId: loadAuthSession()?.user.id || "usr-admin-1",
+      actorName: loadAuthSession()?.user.name || "Raka Wijaya",
       action: status === "suspended" ? "member.suspended" : "member.reactivated",
       entityType: "member",
       entityId: member.id,
@@ -449,8 +485,8 @@ export class MockFlexMeetService implements FlexMeetService {
 
     state.auditLogs.unshift({
       id: uid("aud"),
-      actorId: state.session?.user.id || "usr-admin-1",
-      actorName: state.session?.user.name || "Raka Wijaya",
+      actorId: loadAuthSession()?.user.id || "usr-admin-1",
+      actorName: loadAuthSession()?.user.name || "Raka Wijaya",
       action: "member.password_reset",
       entityType: "member",
       entityId: member.id,
@@ -488,8 +524,8 @@ export class MockFlexMeetService implements FlexMeetService {
 
     state.auditLogs.unshift({
       id: uid("aud"),
-      actorId: state.session?.user.id || "usr-admin-1",
-      actorName: state.session?.user.name || "Raka Wijaya",
+      actorId: loadAuthSession()?.user.id || "usr-admin-1",
+      actorName: loadAuthSession()?.user.name || "Raka Wijaya",
       action: "member.avatar_updated",
       entityType: "member",
       entityId: member.id,
@@ -512,8 +548,8 @@ export class MockFlexMeetService implements FlexMeetService {
 
     state.auditLogs.unshift({
       id: uid("aud"),
-      actorId: state.session?.user.id || "usr-admin-1",
-      actorName: state.session?.user.name || "Raka Wijaya",
+      actorId: loadAuthSession()?.user.id || "usr-admin-1",
+      actorName: loadAuthSession()?.user.name || "Raka Wijaya",
       action: "member.avatar_updated",
       entityType: "member",
       entityId: member.id,
@@ -544,7 +580,7 @@ export class MockFlexMeetService implements FlexMeetService {
       countsForStreak: dto.countsForStreak,
       status: "scheduled",
       participantIds: dto.participantIds,
-      createdBy: state.session?.user.id || "usr-admin-1",
+      createdBy: loadAuthSession()?.user.id || "usr-admin-1",
       createdAt: now,
     };
 
@@ -596,7 +632,7 @@ export class MockFlexMeetService implements FlexMeetService {
       defaultLateAfterMinutes: state.settings.lateAfterMinutes,
       countsForStreak: dto.countsForStreak,
       status: "active",
-      createdBy: state.session?.user.id || "usr-admin-1",
+      createdBy: loadAuthSession()?.user.id || "usr-admin-1",
       createdAt: now,
     };
 
@@ -629,7 +665,7 @@ export class MockFlexMeetService implements FlexMeetService {
       countsForStreak: dto.countsForStreak,
       status: "scheduled",
       participantIds: dto.participantIds,
-      createdBy: state.session?.user.id || "usr-admin-1",
+      createdBy: loadAuthSession()?.user.id || "usr-admin-1",
       createdAt: now,
     }));
 
@@ -699,7 +735,7 @@ export class MockFlexMeetService implements FlexMeetService {
         status: "open",
         openedAt: now,
         closedAt: null,
-        openedBy: state.session?.user.id || "usr-admin-1",
+        openedBy: loadAuthSession()?.user.id || "usr-admin-1",
         closedBy: null,
         qrCodeValue: qrSecret,
         qrExpiresAt: dto.qrExpiresAt,
@@ -715,7 +751,7 @@ export class MockFlexMeetService implements FlexMeetService {
       session.status = "open";
       session.openedAt = now;
       session.closedAt = null;
-      session.openedBy = state.session?.user.id || "usr-admin-1";
+      session.openedBy = loadAuthSession()?.user.id || "usr-admin-1";
       session.qrCodeValue = qrSecret;
       session.qrExpiresAt = dto.qrExpiresAt;
       session.backupToken = session.backupToken || randomDigits(8);
@@ -741,7 +777,7 @@ export class MockFlexMeetService implements FlexMeetService {
     const now = new Date().toISOString();
     session.status = "closed";
     session.closedAt = now;
-    session.closedBy = state.session?.user.id || "usr-admin-1";
+    session.closedBy = loadAuthSession()?.user.id || "usr-admin-1";
     session.qrCodeValue = null;
     session.backupToken = null;
     session.backupTokenVisible = false;
@@ -771,7 +807,7 @@ export class MockFlexMeetService implements FlexMeetService {
         status: finalStatus,
         checkinMethod: null,
         checkedInAt: null,
-        recordedBy: state.session?.user.id || "usr-admin-1",
+        recordedBy: loadAuthSession()?.user.id || "usr-admin-1",
         adminNote: "Penetapan otomatis saat sesi ditutup",
         createdAt: now,
         updatedAt: now,
@@ -840,7 +876,7 @@ export class MockFlexMeetService implements FlexMeetService {
     const previousStatus = rec.status;
     const now = new Date().toISOString();
     rec.status = dto.status;
-    rec.recordedBy = state.session?.user.id || "usr-admin-1";
+    rec.recordedBy = loadAuthSession()?.user.id || "usr-admin-1";
     rec.adminNote = dto.reason.trim();
     rec.updatedAt = now;
 
@@ -848,8 +884,8 @@ export class MockFlexMeetService implements FlexMeetService {
 
     state.auditLogs.unshift({
       id: uid("aud"),
-      actorId: state.session?.user.id || "usr-admin-1",
-      actorName: state.session?.user.name || "Raka Wijaya",
+      actorId: loadAuthSession()?.user.id || "usr-admin-1",
+      actorName: loadAuthSession()?.user.name || "Raka Wijaya",
       action: "attendance.corrected",
       entityType: "attendance",
       entityId: rec.id,
@@ -871,7 +907,7 @@ export class MockFlexMeetService implements FlexMeetService {
     const req = state.leaveRequests.find((r) => r.id === dto.requestId);
     if (!req) throw new Error("Pengajuan izin tidak ditemukan.");
 
-    const actor = state.session?.user || state.users[0];
+    const actor = loadAuthSession()?.user || state.users[0];
     const now = "2026-12-05T09:30:00+07:00";
 
     req.status = dto.decision;
@@ -939,10 +975,4 @@ export class MockFlexMeetService implements FlexMeetService {
     return req;
   }
 
-  async updateSettings(dto: SystemSettings): Promise<SystemSettings> {
-    const state = loadState();
-    state.settings = { ...dto };
-    saveState(state);
-    return state.settings;
   }
-}

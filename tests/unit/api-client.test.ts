@@ -34,6 +34,12 @@ describe("apiErrorMessage", () => {
     ).toBe("Tanggal pertemuan tidak boleh di masa lampau.");
   });
 
+  it("maps 400 to a message (token length mismatch)", () => {
+    expect(apiErrorMessage(new ApiError("Token tidak cocok.", 400))).toBe(
+      "Token tidak cocok."
+    );
+  });
+
   it("maps 429 to a rate-limit message", () => {
     expect(apiErrorMessage(new ApiError("slow down", 429))).toBe(
       "Terlalu banyak percobaan. Coba lagi sebentar lagi."

@@ -21,7 +21,6 @@ import type {
   LeaveRequest,
   Meeting,
   MemberStreak,
-  SystemSettings,
   UserAccount,
 } from "@/lib/types";
 import { calculateMemberStreak } from "@/lib/streak";
@@ -136,22 +135,9 @@ interface FlexMeetContextValue {
   >[0] extends infer P
     ? (dto: P) => Promise<LeaveRequest>
     : never;
-  updateSettings: (settings: SystemSettings) => Promise<SystemSettings>;
 }
 
 const FlexMeetContext = createContext<FlexMeetContextValue | null>(null);
-
-const AUTH_SYNC_STORAGE_KEY = "flexmeet_auth_sync_v1";
-const MOCK_STATE_STORAGE_KEY = "flexmeet_frontend_mock_state_v1";
-
-function notifyAuthSync(): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(AUTH_SYNC_STORAGE_KEY, String(Date.now()));
-  } catch {
-    // ignore storage errors
-  }
-}
 
 const EMPTY_SNAPSHOT: FlexMeetStateSnapshot = {
   session: null,
@@ -218,7 +204,6 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
       ++refreshSeq.current;
       setState(EMPTY_SNAPSHOT);
       setBootstrapError(null);
-      notifyAuthSync();
     }
   }, []);
 
@@ -242,31 +227,6 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
     void refresh()
       .catch(() => {})
       .finally(() => setHydrated(true));
-  }, [refresh]);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const onStorage = (event: StorageEvent) => {
-      if (
-        event.key === AUTH_SYNC_STORAGE_KEY ||
-        (isMockMode && event.key === MOCK_STATE_STORAGE_KEY)
-      ) {
-        void refresh().catch(() => {});
-      }
-    };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, [refresh]);
-
-  useEffect(() => {
-    if (isMockMode || typeof document === "undefined") return;
-    const onVisibility = () => {
-      if (document.visibilityState === "visible" && hasSessionRef.current) {
-        void refresh().catch(() => {});
-      }
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
   }, [refresh]);
 
   const showToast = useCallback((title: string, description?: string) => {
@@ -334,35 +294,14 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
 
       login: async (email, password) => {
         const res = await flexMeetService.login({ email, password });
-        const snap = await refresh();
-        if (!isMockMode && !snap?.session?.user) {
-          throw new Error(
-            "Sesi tidak dapat diverifikasi setelah masuk. Pastikan cookie diizinkan lalu coba lagi."
-          );
-        }
-        notifyAuthSync();
         return res;
       },
       loginDemoAdmin: async () => {
         const res = await flexMeetService.loginDemoAdmin();
-        const snap = await refresh();
-        if (!isMockMode && !snap?.session?.user) {
-          throw new Error(
-            "Sesi admin tidak dapat diverifikasi setelah masuk."
-          );
-        }
-        notifyAuthSync();
         return res;
       },
       loginDemoMember: async () => {
         const res = await flexMeetService.loginDemoMember();
-        const snap = await refresh();
-        if (!isMockMode && !snap?.session?.user) {
-          throw new Error(
-            "Sesi anggota tidak dapat diverifikasi setelah masuk."
-          );
-        }
-        notifyAuthSync();
         return res;
       },
       activateAccount: async (email, password, token) => {
@@ -377,24 +316,24 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
             "Sesi tidak dapat diverifikasi setelah aktivasi akun."
           );
         }
-        notifyAuthSync();
         return res;
       },
       logout: async () => {
-        try {
-          await flexMeetService.logout();
-        } finally {
-          if (isMockMode) {
-            await refresh().catch(() => {});
-          } else {
-            ++refreshSeq.current;
-            setState(EMPTY_SNAPSHOT);
-            setBootstrapError(null);
+        await flexMeetService.logout();
+        if (typeof window !== "undefined") {
+          try {
+            sessionStorage.removeItem("flexmeet_bearer_token_v1");
+            sessionStorage.removeItem("flexmeet_auth_session_mock_v1");
+          } catch {
+            // ignore storage errors
           }
-          setLastCheckinResult(null);
-          notifyAuthSync();
         }
+        ++refreshSeq.current;
+        setState(EMPTY_SNAPSHOT);
+        setBootstrapError(null);
+        setLastCheckinResult(null);
       },
+
 
       checkinWithQr: async (qrCredential, meetingId) =>
         runAuthed(async () => {
@@ -528,12 +467,6 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
       reviewLeaveRequest: async (dto) =>
         runAuthed(async () => {
           const res = await flexMeetService.reviewLeaveRequest(dto);
-          await refresh();
-          return res;
-        }),
-      updateSettings: async (settings) =>
-        runAuthed(async () => {
-          const res = await flexMeetService.updateSettings(settings);
           await refresh();
           return res;
         }),

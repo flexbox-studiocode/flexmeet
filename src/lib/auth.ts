@@ -3,6 +3,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { admin } from "better-auth/plugins";
 import { getDb, schema } from "./db";
+import { bearer } from "better-auth/plugins/bearer";
 
 /**
  * Better Auth server instance.
@@ -11,6 +12,7 @@ import { getDb, schema } from "./db";
  *   by an Admin through a trusted server operation).
  * - Database-backed sessions via the Drizzle PostgreSQL adapter.
  * - Admin plugin provides role + ban fields; product roles are `admin`/`member`.
+ * - Bearer token plugin enables per-tab session isolation via Authorization header.
  */
 function resolveBaseUrl(): string {
   return (
@@ -58,6 +60,12 @@ function resolveSecret(): string {
   return "flexmeet-dev-secret-do-not-commit-change-me";
 }
 
+/**
+ * Creates a Better Auth instance configured with bearer token support for
+ * per-tab session isolation. Each tab stores its session token in sessionStorage
+ * and sends it as `Authorization: Bearer <token>` on API requests. The bearer
+ * plugin handles the conversion back to a session on the server.
+ */
 function createAuthInstance() {
   return betterAuth({
     baseURL: resolveBaseUrl(),
@@ -90,7 +98,13 @@ function createAuthInstance() {
         secure: resolveBaseUrl().startsWith("https://"),
       },
     },
-    plugins: [admin({ adminRoles: ["admin"] })],
+    plugins: [
+      admin({ adminRoles: ["admin"] }),
+      bearer({
+        // The bearer token is the same signed value as the session cookie; we
+        // let Better Auth derive the cookie from the Authorization header.
+      }),
+    ],
   });
 }
 

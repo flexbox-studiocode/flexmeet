@@ -5,7 +5,7 @@ import { auth } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { user } from "@/lib/db/schema";
 import { getInitials } from "@/lib/format";
-import { cookieHeaderFromSetCookie } from "@/server/http";
+import { cookieHeaderFromSetCookie, forwardAuthHeaders } from "@/server/http";
 import type { AuthSession } from "@/lib/types";
 
 export async function POST(): Promise<Response> {
@@ -59,9 +59,7 @@ export async function POST(): Promise<Response> {
     };
 
     const res = NextResponse.json(payload);
-    for (const cookie of headers.getSetCookie()) {
-      res.headers.append("set-cookie", cookie);
-    }
+    forwardAuthHeaders(headers, res);
     return res;
   } catch (err) {
     console.error("[flexmeet] demo admin login failed:", err);

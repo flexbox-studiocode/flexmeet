@@ -63,18 +63,41 @@ export function classifyBootstrapError(err: unknown): BootstrapErrorKind {
   return "none";
 }
 
+function getAuthTokenFromStorage(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const token = sessionStorage.getItem("flexmeet_bearer_token_v1");
+    return token ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function apiRequest<T>(
   path: string,
   init: RequestInit = {}
 ): Promise<T> {
+  const token = getAuthTokenFromStorage();
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
     credentials: "include",
     headers: {
       "Content-Type": "application/json",
       ...(init.headers || {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
   });
+
+  // Better Auth signs a new session on login/activation and exposes its token
+  // here. sessionStorage is tab-scoped: another tab cannot read or overwrite it.
+  const issuedToken = res.headers.get("set-auth-token");
+  if (issuedToken && typeof window !== "undefined") {
+    try {
+      sessionStorage.setItem("flexmeet_bearer_token_v1", issuedToken);
+    } catch {
+      // Storage may be disabled. The next authenticated request will fail closed.
+    }
+  }
 
   // Handle HTTP error responses (4xx, 5xx) — parse error body if available
   if (!res.ok) {

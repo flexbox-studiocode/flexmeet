@@ -120,7 +120,7 @@ test.describe("FlexMeet — Auth, Routing & RBAC Regression Matrix", () => {
     expect(consoleErrors).toEqual([]);
   });
 
-  test("cross-tab logout synchronizes session state and protects open tabs", async ({
+  test("cross-tab logout isolates sessions — logging out from one tab does not affect the other", async ({
     context,
   }) => {
     const page1 = await context.newPage();
@@ -145,11 +145,13 @@ test.describe("FlexMeet — Auth, Routing & RBAC Regression Matrix", () => {
       page2.getByRole("heading", { name: "Dashboard admin" })
     ).toBeVisible();
 
+    // logout from tab2 should NOT redirect tab1 (per-tab isolation)
     await page2.getByRole("button", { name: "Keluar dari akun admin" }).click();
+    // tab2 should go to login
     await expect(page2).toHaveURL(/\/login$/);
+    // tab1 should stay on permissions (its session is isolated)
+    await expect(page1).toHaveURL(/\/admin\/permissions/);
 
-    // page1 must react to storage change and redirect to /login
-    await expect(page1).toHaveURL(/\/login/);
     await page2.close();
   });
 
