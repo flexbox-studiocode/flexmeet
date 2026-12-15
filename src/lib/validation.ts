@@ -36,7 +36,10 @@ export const tokenCheckinSchema = z.object({
   token: z
     .string()
     .transform((v) => v.replace(/\D/g, ""))
-    .refine((v) => v.length === 8, "Masukkan 8 digit token cadangan."),
+    .refine(
+      (v) => v.length >= 6 && v.length <= 12,
+      "Masukkan 6 sampai 12 digit token cadangan."
+    ),
 });
 
 export const leaveRequestSchema = z.object({

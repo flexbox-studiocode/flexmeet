@@ -17,6 +17,10 @@ import { encryptSecret, hashSecret, randomNumericToken, randomToken } from "@/se
 import { buildSessions, defaultSettings } from "@/server/serialize";
 import { logAudit } from "@/server/audit";
 import { recomputeStreak } from "@/server/streak";
+import type { Database } from "@/lib/db";
+
+/** A Drizzle executor: either the root db handle or a transaction handle. */
+type DbExecutor = Database | Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 async function getTokenLength(): Promise<number> {
   const db = getDb();
@@ -24,8 +28,12 @@ async function getTokenLength(): Promise<number> {
   return (row ?? defaultSettings()).backupTokenLength ?? 8;
 }
 
-async function revokeCodes(sessionId: string, type: "qr" | "backup_token"): Promise<void> {
-  await getDb()
+async function revokeCodes(
+  sessionId: string,
+  type: "qr" | "backup_token",
+  db: DbExecutor = getDb()
+): Promise<void> {
+  await db
     .update(attendanceCodes)
     .set({ revokedAt: new Date() })
     .where(
@@ -41,11 +49,12 @@ async function issueQr(
   sessionId: string,
   meetingId: string,
   expiresAt: Date,
-  actorId: string
+  actorId: string,
+  db: DbExecutor = getDb()
 ): Promise<void> {
-  await revokeCodes(sessionId, "qr");
+  await revokeCodes(sessionId, "qr", db);
   const raw = `FLEXBOX-QR-${meetingId.toUpperCase()}-${randomToken(18)}`;
-  await getDb().insert(attendanceCodes).values({
+  await db.insert(attendanceCodes).values({
     sessionId,
     codeType: "qr",
     secretHash: hashSecret(raw),
@@ -58,11 +67,13 @@ async function issueQr(
 async function issueToken(
   sessionId: string,
   expiresAt: Date,
-  actorId: string
+  actorId: string,
+  tokenLength: number,
+  db: DbExecutor = getDb()
 ): Promise<void> {
-  await revokeCodes(sessionId, "backup_token");
-  const raw = randomNumericToken(await getTokenLength());
-  await getDb().insert(attendanceCodes).values({
+  await revokeCodes(sessionId, "backup_token", db);
+  const raw = randomNumericToken(tokenLength);
+  await db.insert(attendanceCodes).values({
     sessionId,
     codeType: "backup_token",
     secretHash: hashSecret(raw),
@@ -113,59 +124,77 @@ export async function openSession(
 
   const now = new Date();
 
-  await db
-    .update(meetings)
-    .set({
-      status: "ongoing",
-      checkinOpensAt: input.checkinOpensAt,
-      checkinClosesAt: input.checkinClosesAt,
-      lateAfter: input.lateAfter,
-      updatedAt: now,
-    })
-    .where(eq(meetings.id, input.meetingId));
-
-  const [existing] = await db
-    .select()
-    .from(attendanceSessions)
-    .where(eq(attendanceSessions.meetingId, input.meetingId))
-    .limit(1);
-
-  let sessionId: string;
-  if (existing) {
-    sessionId = existing.id;
-    await db
-      .update(attendanceSessions)
-      .set({
-        status: "open",
-        openedAt: now,
-        closedAt: null,
-        openedBy: actor.userId,
-        closedBy: null,
-        checkinOpensAt: input.checkinOpensAt,
-        checkinClosesAt: input.checkinClosesAt,
-        lateAfter: input.lateAfter,
-        backupTokenVisible: false,
-      })
-      .where(eq(attendanceSessions.id, sessionId));
-  } else {
-    const [created] = await db
-      .insert(attendanceSessions)
-      .values({
-        meetingId: input.meetingId,
-        status: "open",
-        openedAt: now,
-        openedBy: actor.userId,
-        checkinOpensAt: input.checkinOpensAt,
-        checkinClosesAt: input.checkinClosesAt,
-        lateAfter: input.lateAfter,
-        backupTokenVisible: false,
-      })
-      .returning({ id: attendanceSessions.id });
-    sessionId = created.id;
+  // Opening attendance is only valid for a meeting that is still scheduled (or
+  // already ongoing). Cancelled/completed meetings must not be revived by a
+  // session open.
+  if (meeting.status !== "scheduled" && meeting.status !== "ongoing") {
+    throw Errors.conflict(
+      "MEETING_NOT_OPENABLE",
+      "Pertemuan ini tidak dapat dibuka sesi absensinya."
+    );
   }
 
-  await issueQr(sessionId, input.meetingId, input.qrExpiresAt, actor.userId);
-  await issueToken(sessionId, input.checkinClosesAt, actor.userId);
+  const tokenLength = await getTokenLength();
+
+  const sessionId = await db.transaction(async (tx) => {
+    await tx
+      .update(meetings)
+      .set({
+        status: "ongoing",
+        checkinOpensAt: input.checkinOpensAt,
+        checkinClosesAt: input.checkinClosesAt,
+        lateAfter: input.lateAfter,
+        updatedAt: now,
+      })
+      .where(eq(meetings.id, input.meetingId));
+
+    const [existing] = await tx
+      .select()
+      .from(attendanceSessions)
+      .where(eq(attendanceSessions.meetingId, input.meetingId))
+      .limit(1);
+
+    let id: string;
+    if (existing) {
+      id = existing.id;
+      await tx
+        .update(attendanceSessions)
+        .set({
+          status: "open",
+          openedAt: now,
+          closedAt: null,
+          openedBy: actor.userId,
+          closedBy: null,
+          checkinOpensAt: input.checkinOpensAt,
+          checkinClosesAt: input.checkinClosesAt,
+          lateAfter: input.lateAfter,
+          backupTokenVisible: false,
+        })
+        .where(eq(attendanceSessions.id, id));
+    } else {
+      const [created] = await tx
+        .insert(attendanceSessions)
+        .values({
+          meetingId: input.meetingId,
+          status: "open",
+          openedAt: now,
+          openedBy: actor.userId,
+          checkinOpensAt: input.checkinOpensAt,
+          checkinClosesAt: input.checkinClosesAt,
+          lateAfter: input.lateAfter,
+          backupTokenVisible: false,
+        })
+        .returning({ id: attendanceSessions.id });
+      id = created.id;
+    }
+
+    // QR + backup token must be issued atomically: never leave a session with a
+    // freshly rotated QR but a stale token (or vice-versa).
+    await issueQr(id, input.meetingId, input.qrExpiresAt, actor.userId, tx);
+    await issueToken(id, input.checkinClosesAt, actor.userId, tokenLength, tx);
+
+    return id;
+  });
 
   await logAudit({
     actorId: actor.userId,
@@ -190,67 +219,83 @@ export async function closeSession(
     .where(eq(attendanceSessions.meetingId, meetingId))
     .limit(1);
   if (!session) throw Errors.notFound("Sesi absensi tidak ditemukan.");
+  if (session.status !== "open") {
+    throw Errors.conflict("SESSION_CLOSED", "Sesi absensi belum dibuka atau sudah ditutup.");
+  }
 
   const now = new Date();
 
-  await db
-    .update(attendanceSessions)
-    .set({
-      status: "closed",
-      closedAt: now,
-      closedBy: actor.userId,
-      backupTokenVisible: false,
-    })
-    .where(eq(attendanceSessions.id, session.id));
+  // Close + finalize inside ONE transaction. Finalization (participant records)
+  // must commit with the session close, otherwise a failure mid-way leaves a
+  // completed meeting with missing attendance rows.
+  const affected = await db.transaction(async (tx) => {
+    await tx
+      .update(attendanceSessions)
+      .set({
+        status: "closed",
+        closedAt: now,
+        closedBy: actor.userId,
+        backupTokenVisible: false,
+      })
+      .where(eq(attendanceSessions.id, session.id));
 
-  await db
-    .update(attendanceCodes)
-    .set({ revokedAt: now })
-    .where(
-      and(eq(attendanceCodes.sessionId, session.id), isNull(attendanceCodes.revokedAt))
-    );
+    await tx
+      .update(attendanceCodes)
+      .set({ revokedAt: now })
+      .where(
+        and(eq(attendanceCodes.sessionId, session.id), isNull(attendanceCodes.revokedAt))
+      );
 
-  await db
-    .update(meetings)
-    .set({ status: "completed", updatedAt: now })
-    .where(eq(meetings.id, meetingId));
+    await tx
+      .update(meetings)
+      .set({ status: "completed", updatedAt: now })
+      .where(eq(meetings.id, meetingId));
 
-  // Finalize missing participants: approved leave -> excused, pending -> pending_review, else absent.
-  const participants = await db
-    .select()
-    .from(meetingParticipants)
-    .where(eq(meetingParticipants.meetingId, meetingId));
-  const existingRecords = await db
-    .select()
-    .from(attendanceRecords)
-    .where(eq(attendanceRecords.meetingId, meetingId));
-  const recordedUsers = new Set(existingRecords.map((r) => r.userId));
+    // Finalize missing participants: approved leave -> excused,
+    // pending -> pending_review, else absent.
+    const participants = await tx
+      .select()
+      .from(meetingParticipants)
+      .where(eq(meetingParticipants.meetingId, meetingId));
+    const existingRecords = await tx
+      .select()
+      .from(attendanceRecords)
+      .where(eq(attendanceRecords.meetingId, meetingId));
+    const recordedUsers = new Set(existingRecords.map((r) => r.userId));
 
-  const leaves = await db
-    .select()
-    .from(leaveRequests)
-    .where(eq(leaveRequests.meetingId, meetingId));
-  const leaveByUser = new Map(leaves.map((l) => [l.userId, l]));
+    const leaves = await tx
+      .select()
+      .from(leaveRequests)
+      .where(eq(leaveRequests.meetingId, meetingId));
+    const leaveByUser = new Map(leaves.map((l) => [l.userId, l]));
 
-  const affected = new Set<string>();
-  for (const p of participants) {
-    if (recordedUsers.has(p.userId)) continue;
-    const leave = leaveByUser.get(p.userId);
-    const status =
-      leave?.status === "approved"
-        ? "excused"
-        : leave?.status === "pending"
-          ? "pending_review"
-          : "absent";
-    await db.insert(attendanceRecords).values({
-      meetingId,
-      userId: p.userId,
-      status,
-      recordedBy: actor.userId,
-      adminNote: "Penetapan otomatis saat sesi ditutup",
-    });
-    affected.add(p.userId);
-  }
+    const missing = participants.filter((p) => !recordedUsers.has(p.userId));
+    if (missing.length > 0) {
+      await tx
+        .insert(attendanceRecords)
+        .values(
+          missing.map((p) => {
+            const leave = leaveByUser.get(p.userId);
+            const status: "excused" | "pending_review" | "absent" =
+              leave?.status === "approved"
+                ? "excused"
+                : leave?.status === "pending"
+                  ? "pending_review"
+                  : "absent";
+            return {
+              meetingId,
+              userId: p.userId,
+              status,
+              recordedBy: actor.userId,
+              adminNote: "Penetapan otomatis saat sesi ditutup",
+            };
+          })
+        )
+        .onConflictDoNothing();
+    }
+
+    return missing.map((p) => p.userId);
+  });
 
   await logAudit({
     actorId: actor.userId,
@@ -283,14 +328,33 @@ export async function regenerateQr(
     .limit(1);
   if (!session) throw Errors.notFound("Sesi absensi tidak ditemukan.");
 
-  await issueQr(session.id, meetingId, session.checkinClosesAt, actor.userId);
+  const tokenLength = await getTokenLength();
+
+  // Rotate QR *and* backup token in one transaction. Rotating only the QR would
+  // leave the previous backup token valid — a credential that should have been
+  // rotated with the QR it belongs to.
+  await db.transaction(async (tx) => {
+    await issueQr(session.id, meetingId, session.checkinClosesAt, actor.userId, tx);
+    await issueToken(
+      session.id,
+      session.checkinClosesAt,
+      actor.userId,
+      tokenLength,
+      tx
+    );
+    await tx
+      .update(attendanceSessions)
+      .set({ backupTokenVisible: false })
+      .where(eq(attendanceSessions.id, session.id));
+  });
+
   await logAudit({
     actorId: actor.userId,
     action: "qr.regenerated",
     entityType: "session",
     entityId: session.id,
     meetingId,
-    reason: "Kode QR diperbarui.",
+    reason: "Kode QR dan token cadangan diperbarui.",
   });
   return getSessionDto(meetingId);
 }
@@ -310,11 +374,14 @@ export async function generateToken(
     .limit(1);
   if (!session) throw Errors.notFound("Sesi absensi tidak ditemukan.");
 
-  await issueToken(session.id, session.checkinClosesAt, actor.userId);
-  await db
-    .update(attendanceSessions)
-    .set({ backupTokenVisible: true })
-    .where(eq(attendanceSessions.id, session.id));
+  const tokenLength = await getTokenLength();
+  await db.transaction(async (tx) => {
+    await issueToken(session.id, session.checkinClosesAt, actor.userId, tokenLength, tx);
+    await tx
+      .update(attendanceSessions)
+      .set({ backupTokenVisible: true })
+      .where(eq(attendanceSessions.id, session.id));
+  });
 
   await logAudit({
     actorId: actor.userId,

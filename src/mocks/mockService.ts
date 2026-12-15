@@ -794,6 +794,10 @@ export class MockFlexMeetService implements FlexMeetService {
       .toString(36)
       .slice(2, 8)
       .toUpperCase()}`;
+    // Mirror the server: rotating the QR also rotates the backup token and
+    // hides it until the admin explicitly reveals the new one.
+    session.backupToken = randomDigits(state.settings.backupTokenLength);
+    session.backupTokenVisible = false;
     saveState(state);
     return session;
   }

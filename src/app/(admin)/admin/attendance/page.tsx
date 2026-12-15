@@ -22,6 +22,11 @@ import {
   formatTimeWib,
   formatTokenDisplay,
 } from "@/lib/format";
+import {
+  downloadQrJpg,
+  downloadQrPdf,
+  downloadQrPng,
+} from "@/lib/qr/export";
 
 function AdminAttendanceControlContent() {
   const searchParams = useSearchParams();
@@ -39,6 +44,9 @@ function AdminAttendanceControlContent() {
 
   const [closeModalOpen, setCloseModalOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [downloading, setDownloading] = useState<"png" | "jpg" | "pdf" | null>(
+    null
+  );
 
   const meeting = useMemo(() => {
     if (meetingIdParam) {
@@ -117,6 +125,43 @@ function AdminAttendanceControlContent() {
 
   const handleToggleToken = async () => {
     await toggleBackupTokenVisibility(meeting.id);
+  };
+
+  const qrValue = session?.qrCodeValue ?? null;
+  const safeFileBase = `flexmeet-qr-${meeting.title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "") || "pertemuan"}-${meeting.startsAt.slice(0, 10)}`;
+
+  const handleDownload = async (format: "png" | "jpg" | "pdf") => {
+    if (!qrValue || downloading) return;
+    setDownloading(format);
+    try {
+      if (format === "png") {
+        await downloadQrPng(qrValue, `${safeFileBase}.png`);
+      } else if (format === "jpg") {
+        await downloadQrJpg(qrValue, `${safeFileBase}.jpg`);
+      } else {
+        await downloadQrPdf(qrValue, `${safeFileBase}.pdf`, {
+          title: meeting.title,
+          schedule: `${formatDayLongDateNoYear(meeting.startsAt)} · ${formatTimeRangeWib(
+            meeting.startsAt,
+            meeting.endsAt
+          )} WIB`,
+          validity: `QR berlaku sampai ${formatTimeWib(
+            session?.qrExpiresAt || meeting.checkinClosesAt
+          )} WIB`,
+        });
+      }
+      showToast("QR diunduh", `Format ${format.toUpperCase()} disimpan.`);
+    } catch (err) {
+      showToast(
+        "Gagal mengunduh QR",
+        err instanceof Error ? err.message : "Coba lagi."
+      );
+    } finally {
+      setDownloading(null);
+    }
   };
 
   const handleConfirmClose = async () => {
@@ -216,6 +261,41 @@ function AdminAttendanceControlContent() {
                 </p>
               </div>
 
+              <div className="mt-4">
+                <p className="text-[12px] font-bold text-[#4a5d7a]">
+                  Unduh QR (siap cetak)
+                </p>
+                <div className="mt-2 grid grid-cols-3 gap-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={downloading !== null}
+                    onClick={() => handleDownload("png")}
+                    aria-label="Unduh QR sebagai PNG"
+                  >
+                    {downloading === "png" ? "…" : "PNG"}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={downloading !== null}
+                    onClick={() => handleDownload("jpg")}
+                    aria-label="Unduh QR sebagai JPG"
+                  >
+                    {downloading === "jpg" ? "…" : "JPG"}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={downloading !== null}
+                    onClick={() => handleDownload("pdf")}
+                    aria-label="Unduh QR sebagai PDF"
+                  >
+                    {downloading === "pdf" ? "…" : "PDF"}
+                  </Button>
+                </div>
+              </div>
+
               <div className="mt-5">
                 <Button
                   variant="secondary"
@@ -231,6 +311,9 @@ function AdminAttendanceControlContent() {
                   />
                   <span>Perbarui QR</span>
                 </Button>
+                <p className="mt-2 text-center text-[11.5px] text-[#4a5d7a]">
+                  Perbarui QR juga mengganti token cadangan.
+                </p>
               </div>
             </>
           ) : (

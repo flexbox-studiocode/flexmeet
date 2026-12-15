@@ -28,11 +28,14 @@ describe("Frontend Zod validation schemas", () => {
     ).toBe(false);
   });
 
-  it("enforces 8 numeric digits on backup token", () => {
+  it("accepts 6-12 numeric digits on backup token (admin-configurable length)", () => {
     expect(tokenCheckinSchema.safeParse({ token: "4 8 2 7 1 9 0 4" }).success).toBe(
       true
     );
+    expect(tokenCheckinSchema.safeParse({ token: "123456" }).success).toBe(true);
+    expect(tokenCheckinSchema.safeParse({ token: "123456789012" }).success).toBe(true);
     expect(tokenCheckinSchema.safeParse({ token: "1234" }).success).toBe(false);
+    expect(tokenCheckinSchema.safeParse({ token: "1234567890123" }).success).toBe(false);
   });
 
   it("enforces required reason on leave request and attendance correction", () => {

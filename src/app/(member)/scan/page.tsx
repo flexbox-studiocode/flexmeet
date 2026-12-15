@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/Card";
 import { InfoBanner } from "@/components/ui/InfoBanner";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useFlexMeet } from "@/context/FlexMeetContext";
+import { isMockMode } from "@/lib/api/service";
 import { formatScheduleInline, formatTimeWib } from "@/lib/format";
 
 type ScanViewState =
@@ -19,6 +20,22 @@ type ScanViewState =
   | "already-checked-in"
   | "closed"
   | "restricted";
+
+// Native Barcode Detection API (Chromium/Android). No external decoder needed;
+// browsers without it fall back to the backup token flow.
+interface DetectedBarcode {
+  rawValue: string;
+}
+interface BarcodeDetectorLike {
+  detect(source: CanvasImageSource): Promise<DetectedBarcode[]>;
+}
+type BarcodeDetectorCtor = new (opts?: { formats?: string[] }) => BarcodeDetectorLike;
+
+function getBarcodeDetector(): BarcodeDetectorCtor | null {
+  if (typeof window === "undefined") return null;
+  return (window as unknown as { BarcodeDetector?: BarcodeDetectorCtor })
+    .BarcodeDetector ?? null;
+}
 
 function ScanQrContent() {
   const router = useRouter();
@@ -66,6 +83,14 @@ function ScanQrContent() {
   const [hasLiveStream, setHasLiveStream] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  // Keep the latest check-in callback in a ref so the scan loop does not restart
+  // on every provider re-render.
+  const checkinRef = useRef(checkinWithQr);
+  checkinRef.current = checkinWithQr;
+
+  useEffect(() => {
+    setViewState(derivedState);
+  }, [derivedState]);
 
   useEffect(() => {
     setViewState(derivedState);
@@ -78,6 +103,52 @@ function ScanQrContent() {
       }
     };
   }, []);
+
+  // Attempt native QR detection when a live stream is available.
+  useEffect(() => {
+    if (!hasLiveStream || viewState !== "active") return;
+    const detectorCtor = getBarcodeDetector();
+    if (!detectorCtor) return;
+    const detector = new detectorCtor({ formats: ["qr_code"] });
+    let rafId: number | null = null;
+    const scan = () => {
+      const video = videoRef.current;
+      if (!video || video.readyState < 2) return;
+      rafId = requestAnimationFrame(() => {
+        detector
+          .detect(video)
+          .then((results) => {
+            if (results.length && results[0].rawValue) {
+              // First detected QR wins; cancel further scans.
+              cancelAnimationFrame(rafId!);
+              rafId = null;
+              setSubmitting(true);
+              checkinRef.current(results[0].rawValue, activeMeeting?.id)
+                .then(() => {
+                  if (streamRef.current) {
+                    streamRef.current.getTracks().forEach((t) => t.stop());
+                  }
+                  router.push("/checkin/success?method=qr");
+                })
+                .catch((err) => {
+                  console.warn("[flexmeet] QR check-in error:", err);
+                })
+                .finally(() => setSubmitting(false));
+            } else {
+              rafId = requestAnimationFrame(scan);
+            }
+          })
+          .catch(() => {
+            // Swallow decoder errors; keep looping.
+            rafId = requestAnimationFrame(scan);
+          });
+      });
+    };
+    rafId = requestAnimationFrame(scan);
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+    };
+  }, [hasLiveStream, viewState, activeMeeting?.id, router]);
 
   const activateCamera = async () => {
     if (
@@ -375,20 +446,22 @@ function ScanQrContent() {
           </div>
 
           <div className="mt-6 space-y-3">
-            <Button
-              fullWidth
-              disabled={submitting}
-              onClick={handleSimulateScan}
-              className="relative"
-            >
-              <ScanLine
-                className="absolute left-4 h-[15px] w-[15px]"
-                strokeWidth={2}
-              />
-              <span>
-                {submitting ? "Memproses check-in..." : "Simulasikan pemindaian"}
-              </span>
-            </Button>
+            {isMockMode && (
+              <Button
+                fullWidth
+                disabled={submitting}
+                onClick={handleSimulateScan}
+                className="relative"
+              >
+                <ScanLine
+                  className="absolute left-4 h-[15px] w-[15px]"
+                  strokeWidth={2}
+                />
+                <span>
+                  {submitting ? "Memproses check-in..." : "Simulasikan pemindaian"}
+                </span>
+              </Button>
+            )}
 
             <Link
               href="/token"
