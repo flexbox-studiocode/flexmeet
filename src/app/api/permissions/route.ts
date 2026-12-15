@@ -5,7 +5,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { attendanceRecords, leaveRequests, meetingParticipants, meetings } from "@/lib/db/schema";
 import { getActor, errorResponse, readJson, Errors } from "@/server/http";
-import { saveEvidenceFromDataUrl } from "@/server/evidence";
+import { saveEvidenceFromDataUrl, deleteEvidence } from "@/server/evidence";
 import { buildLeaves } from "@/server/serialize";
 
 const schema = z.object({
@@ -73,50 +73,70 @@ export async function POST(request: Request): Promise<Response> {
       throw Errors.conflict("ALREADY_APPROVED", "Izin untuk pertemuan ini sudah disetujui.");
     }
 
-    // Store optional evidence privately (data URL from the browser preview).
+    // Store optional evidence privately (data URL from the browser preview). If
+    // the DB write that follows fails, remove the just-written file so it is
+    // not orphaned on disk.
     const stored = await saveEvidenceFromDataUrl(dto.evidencePreviewUrl);
     const now = new Date();
 
     let leaveId: string;
-    if (existingLeave) {
-      leaveId = existingLeave.id;
-      await db
-        .update(leaveRequests)
-        .set({
-          reason: dto.reason,
-          description: dto.description ?? null,
-          // Only overwrite evidence when a new file was provided.
-          ...(stored
-            ? {
-                evidencePath: stored.storedName,
-                evidenceName: dto.evidenceName ?? existingLeave.evidenceName,
-                evidenceMimeType: stored.mimeType,
-                evidenceSize: stored.size,
-              }
-            : {}),
-          status: "pending",
-          reviewedBy: null,
-          reviewedAt: null,
-          reviewNote: null,
-          updatedAt: now,
-        })
-        .where(eq(leaveRequests.id, leaveId));
-    } else {
-      const [created] = await db
-        .insert(leaveRequests)
-        .values({
-          meetingId: dto.meetingId,
-          userId: actor.userId,
-          reason: dto.reason,
-          description: dto.description ?? null,
-          evidencePath: stored?.storedName ?? null,
-          evidenceName: stored ? dto.evidenceName ?? "bukti" : null,
-          evidenceMimeType: stored?.mimeType ?? null,
-          evidenceSize: stored?.size ?? null,
-          status: "pending",
-        })
-        .returning({ id: leaveRequests.id });
-      leaveId = created.id;
+    try {
+      if (existingLeave) {
+        leaveId = existingLeave.id;
+        await db
+          .update(leaveRequests)
+          .set({
+            reason: dto.reason,
+            description: dto.description ?? null,
+            // Only overwrite evidence when a new file was provided.
+            ...(stored
+              ? {
+                  evidencePath: stored.storedName,
+                  evidenceName: dto.evidenceName ?? existingLeave.evidenceName,
+                  evidenceMimeType: stored.mimeType,
+                  evidenceSize: stored.size,
+                }
+              : {}),
+            status: "pending",
+            reviewedBy: null,
+            reviewedAt: null,
+            reviewNote: null,
+            updatedAt: now,
+          })
+          .where(eq(leaveRequests.id, leaveId));
+        // Remove the superseded file only after the row now points at the new one,
+        // so a failed update can never lose the evidence the row still references.
+        if (stored && existingLeave.evidencePath) {
+          try {
+            await deleteEvidence(existingLeave.evidencePath);
+          } catch (err) {
+            console.warn(
+              "[flexmeet] superseded evidence cleanup failed:",
+              err instanceof Error ? err.message : err
+            );
+          }
+        }
+      } else {
+        const [created] = await db
+          .insert(leaveRequests)
+          .values({
+            meetingId: dto.meetingId,
+            userId: actor.userId,
+            reason: dto.reason,
+            description: dto.description ?? null,
+            evidencePath: stored?.storedName ?? null,
+            evidenceName: stored ? dto.evidenceName ?? "bukti" : null,
+            evidenceMimeType: stored?.mimeType ?? null,
+            evidenceSize: stored?.size ?? null,
+            status: "pending",
+          })
+          .returning({ id: leaveRequests.id });
+        leaveId = created.id;
+      }
+    } catch (err) {
+      // The row was never written — drop the orphaned file and rethrow.
+      if (stored) await deleteEvidence(stored.storedName).catch(() => {});
+      throw err;
     }
 
     const [row] = await db.select().from(leaveRequests).where(eq(leaveRequests.id, leaveId));

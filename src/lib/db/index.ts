@@ -13,7 +13,7 @@ let cached: Database | null = null;
 
 export function getDb(): Database {
   if (cached) return cached;
-  const url = process.env.DATABASE_URL;
+  const url = process.env.DATABASE_URL?.trim();
   if (!url) {
     throw new Error(
       "Missing DATABASE_URL environment variable. Configure .env.local with the local runtime PostgreSQL connection string."
