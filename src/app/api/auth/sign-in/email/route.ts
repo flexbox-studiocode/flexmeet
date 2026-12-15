@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { memberProfiles, user } from "@/lib/db/schema";
+import { memberProfiles } from "@/lib/db/schema";
 import { getInitials } from "@/lib/format";
 import type { AuthSession } from "@/lib/types";
 import { cookieHeaderFromSetCookie } from "@/server/http";
@@ -50,24 +50,9 @@ export async function POST(request: Request): Promise<Response> {
   const email = parsed.data.email.toLowerCase();
   const db = getDb();
 
-  const [row] = await db
-    .select({ banned: user.banned, accountStatus: memberProfiles.accountStatus })
-    .from(user)
-    .leftJoin(memberProfiles, eq(memberProfiles.userId, user.id))
-    .where(eq(user.email, email))
-    .limit(1);
-
-  if (row?.banned || row?.accountStatus === "suspended") {
-    return NextResponse.json(
-      {
-        code: "SUSPENDED",
-        message:
-          "Akun kamu sedang ditangguhkan. Hubungi admin FlexBox untuk mengaktifkan kembali.",
-      },
-      { status: 403 }
-    );
-  }
-
+  // Do NOT disclose account status before verifying the password. A banned or
+  // suspended account must still respond with the same invalid-credentials
+  // error so sign-in cannot be used to enumerate registered emails.
   try {
     const { headers: responseHeaders } = await auth.api.signInEmail({
       body: { email, password: parsed.data.password },
@@ -92,7 +77,31 @@ export async function POST(request: Request): Promise<Response> {
 
     const role = session.user.role === "admin" ? "admin" : "member";
 
+    // Now that credentials are proven valid, surface the suspension/activation
+    // state. Revoke the session we just created so a blocked account cannot be
+    // used by reusing the cookie directly.
+    if (session.user.banned || profile?.accountStatus === "suspended") {
+      try {
+        await auth.api.signOut({ headers: cookieHeaderFromSetCookie(responseHeaders) });
+      } catch {
+        // best-effort
+      }
+      return NextResponse.json(
+        {
+          code: "SUSPENDED",
+          message:
+            "Akun kamu sedang ditangguhkan. Hubungi admin FlexBox untuk mengaktifkan kembali.",
+        },
+        { status: 403 }
+      );
+    }
+
     if (role !== "admin" && profile?.accountStatus === "invited") {
+      try {
+        await auth.api.signOut({ headers: cookieHeaderFromSetCookie(responseHeaders) });
+      } catch {
+        // best-effort
+      }
       return NextResponse.json(
         {
           code: "ACCOUNT_NOT_ACTIVE",

@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { ApiError, apiErrorMessage } from "@/lib/api/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError, apiErrorMessage, apiRequest } from "@/lib/api/client";
 
 describe("apiErrorMessage", () => {
   it("maps 401 to a session message", () => {
@@ -56,5 +56,69 @@ describe("apiErrorMessage", () => {
     expect(apiErrorMessage(undefined)).toBe(
       "Terjadi kesalahan yang tidak diketahui."
     );
+  });
+});
+
+describe("apiRequest body handling", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  function stubFetch(response: Response) {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+  }
+
+  it("returns parsed JSON on 200 with a body", async () => {
+    stubFetch(
+      new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })
+    );
+    await expect(apiRequest<{ ok: boolean }>("/x")).resolves.toEqual({ ok: true });
+  });
+
+  it("treats a 200 with an empty body as a successful no-content call (logout)", async () => {
+    // Regression: sign-out returns HTTP 200 with an empty body. The old client
+    // called res.json() unconditionally and threw SyntaxError: Unexpected end
+    // of JSON input, which surfaced during logout.
+    stubFetch(new Response(null, { status: 200 }));
+    await expect(apiRequest<void>("/auth/sign-out", { method: "POST" })).resolves.toBeUndefined();
+  });
+
+  it("treats 204 No Content as success", async () => {
+    stubFetch(new Response(null, { status: 204 }));
+    await expect(apiRequest("/x")).resolves.toBeUndefined();
+  });
+
+  it("treats a 200 non-JSON body as success with undefined", async () => {
+    stubFetch(
+      new Response("<html>ok</html>", {
+        status: 200,
+        headers: { "content-type": "text/html" },
+      })
+    );
+    await expect(apiRequest("/x")).resolves.toBeUndefined();
+  });
+
+  it("throws ApiError with server message/code on JSON error bodies", async () => {
+    stubFetch(
+      new Response(JSON.stringify({ message: "Nope", code: "FORBIDDEN" }), {
+        status: 403,
+        headers: { "content-type": "application/json" },
+      })
+    );
+    await expect(apiRequest("/x")).rejects.toMatchObject({
+      name: "ApiError",
+      status: 403,
+      code: "FORBIDDEN",
+      message: "Nope",
+    });
+  });
+
+  it("throws ApiError with a generic message on non-JSON error bodies", async () => {
+    stubFetch(new Response("<html>502</html>", { status: 502 }));
+    await expect(apiRequest("/x")).rejects.toBeInstanceOf(ApiError);
   });
 });

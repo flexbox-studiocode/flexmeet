@@ -76,22 +76,50 @@ export async function apiRequest<T>(
     },
   });
 
+  // Handle HTTP error responses (4xx, 5xx) — parse error body if available
   if (!res.ok) {
     let message = "Terjadi kesalahan saat menghubungi server.";
     let code: string | undefined;
+    // Try to parse JSON error body; some endpoints return HTML/plain text instead
+    let jsonBody: unknown;
     try {
-      const body = (await res.json()) as { message?: string; code?: string };
+      jsonBody = await res.json();
+    } catch {
+      // Non-JSON response (HTML, plain text, empty) — fall through
+      jsonBody = null;
+    }
+    if (typeof jsonBody === "object" && jsonBody !== null) {
+      const body = jsonBody as { message?: string; code?: string };
       if (body.message) message = body.message;
       if (body.code) code = body.code;
-    } catch {
-      // ignore non-JSON error body
+    } else if (jsonBody !== null && jsonBody !== undefined) {
+      // Non-object body (string, number); include as message
+      message = String(jsonBody);
     }
+    // 200 with no JSON body is NOT an error — handled below
     throw new ApiError(message, res.status, code);
   }
 
+  // HTTP 204 No Content — considered successful, return undefined
   if (res.status === 204) {
     return undefined as T;
   }
 
-  return (await res.json()) as T;
+  // Some servers omit Content-Length on an empty response; try to read the
+  // body as text first so we can distinguish "empty" from "JSON" without
+  // relying on a header that may be absent.
+  let text: string;
+  try {
+    text = await res.text();
+  } catch {
+    return undefined as T;
+  }
+  if (!text) return undefined as T;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    // Response claimed OK but body is not valid JSON. Return undefined;
+    // upstream can decide how to treat it.
+    return undefined as T;
+  }
 }
