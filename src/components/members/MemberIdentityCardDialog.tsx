@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { useFlexMeet } from "@/context/FlexMeetContext";
+import { apiErrorMessage } from "@/lib/api/client";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { MemberIdentityCard } from "./MemberIdentityCard";
@@ -18,7 +19,7 @@ export function MemberIdentityCardDialog({
   triggerLabel?: string;
   triggerClassName?: string;
 }) {
-  const { state, currentUser } = useFlexMeet();
+  const { state, currentUser, showToast } = useFlexMeet();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -30,18 +31,21 @@ export function MemberIdentityCardDialog({
 
   const handleDownload = async (format: "png" | "jpeg" | "webp" | "svg" | "pdf") => {
     setBusy(true);
+    const ext = format === "jpeg" ? "jpg" : format;
+    const filename = idCardFileName(member.name, ext);
     try {
       const scene = memberIdentityScene(member, "front");
       const canvas = await renderSceneToCanvas(scene, 1);
       const res = await exportCard(canvas, {
         format,
-        filename: idCardFileName(member.name, format),
+        filename,
         pdfPageSize: { width: 242.65, height: 153.01 },
       });
-      downloadBlob(res.blob, idCardFileName(member.name, format));
+      downloadBlob(res.blob, filename);
       if (res.url) URL.revokeObjectURL(res.url);
+      showToast("Kartu identitas diunduh", `Format ${ext.toUpperCase()} disimpan.`);
     } catch (err) {
-      console.error("Export gagal", err);
+      showToast("Gagal mengekspor kartu", apiErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -50,6 +54,7 @@ export function MemberIdentityCardDialog({
   return (
     <>
       <button
+        type="button"
         onClick={() => setOpen(true)}
         className={triggerClassName}
         aria-label={`Lihat kartu identitas ${member.name}`}
@@ -65,18 +70,23 @@ export function MemberIdentityCardDialog({
         <div className="space-y-4">
           <MemberIdentityCard memberId={member.id} />
 
-          <div className="flex flex-wrap gap-2 border-t border-[#d8e2f2] pt-4">
-            <Button variant="secondary" size="sm" disabled={busy} onClick={() => handleDownload("png")}>
-              PNG
-            </Button>
-            <Button variant="secondary" size="sm" disabled={busy} onClick={() => handleDownload("jpeg")}>
-              JPG
-            </Button>
-            <Button variant="secondary" size="sm" disabled={busy} onClick={() => handleDownload("svg")}>
-              SVG
-            </Button>
-            <Button variant="secondary" size="sm" disabled={busy} onClick={() => handleDownload("pdf")}>
-              PDF
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#d8e2f2] pt-4">
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" size="sm" disabled={busy} onClick={() => handleDownload("png")}>
+                PNG
+              </Button>
+              <Button variant="secondary" size="sm" disabled={busy} onClick={() => handleDownload("jpeg")}>
+                JPG
+              </Button>
+              <Button variant="secondary" size="sm" disabled={busy} onClick={() => handleDownload("svg")}>
+                SVG
+              </Button>
+              <Button variant="secondary" size="sm" disabled={busy} onClick={() => handleDownload("pdf")}>
+                PDF
+              </Button>
+            </div>
+            <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>
+              Tutup
             </Button>
           </div>
         </div>

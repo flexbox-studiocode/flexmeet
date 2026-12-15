@@ -15,23 +15,28 @@ export default function AdminMembersPage() {
   const [showAll, setShowAll] = useState(false);
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "invited" | "suspended">("all");
 
-  const members = useMemo(() => {
+  const filteredMembers = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = state.users.filter((u) => u.role === "member");
     let filtered = list;
     if (statusFilter !== "all") {
       filtered = filtered.filter((u) => u.accountStatus === statusFilter);
     }
-    if (!q) return showAll ? filtered : filtered.slice(0, 8);
+    if (!q) return filtered;
     return filtered.filter(
       (u) =>
         u.name.toLowerCase().includes(q) ||
         u.email.toLowerCase().includes(q) ||
         (u.memberCode || "").toLowerCase().includes(q)
     );
-  }, [state.users, query, showAll, statusFilter]);
+  }, [state.users, query, statusFilter]);
 
-  const totalMembers = state.users.filter((u) => u.role === "member").length;
+  const members = useMemo(
+    () => (showAll || query.trim() ? filteredMembers : filteredMembers.slice(0, 8)),
+    [filteredMembers, showAll, query]
+  );
+
+  const totalFilteredMembers = filteredMembers.length;
 
   return (
     <div className="space-y-6">
@@ -72,7 +77,10 @@ export default function AdminMembersPage() {
               <button
                 key={value}
                 type="button"
-                onClick={() => setStatusFilter(value)}
+                onClick={() => {
+                  setStatusFilter(value);
+                  setShowAll(false);
+                }}
                 className={
                   statusFilter === value
                     ? "px-4 py-2 rounded-[8px] text-[13px] transition-colors bg-[#183a71] text-white cursor-pointer"
@@ -161,7 +169,7 @@ export default function AdminMembersPage() {
           </table>
         </div>
 
-        {!query && totalMembers > 8 && (
+        {!query.trim() && totalFilteredMembers > 8 && (
           <div className="border-t border-[#d8e2f2] px-6 py-3 text-center">
             <button
               type="button"
@@ -170,7 +178,7 @@ export default function AdminMembersPage() {
             >
               {showAll
                 ? "Tampilkan lebih ringkas"
-                : `Lihat seluruh ${totalMembers} anggota`}
+                : `Lihat seluruh ${totalFilteredMembers} anggota`}
             </button>
           </div>
         )}

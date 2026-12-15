@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/Card";
 import { InfoBanner } from "@/components/ui/InfoBanner";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useFlexMeet } from "@/context/FlexMeetContext";
+import { isMockMode } from "@/lib/api/service";
 import {
   formatScheduleInline,
   formatTimeWib,
@@ -19,10 +20,11 @@ import {
 function TokenCheckinContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialExpired = searchParams.get("state") === "expired";
+  const initialExpired = isMockMode && searchParams.get("state") === "expired";
 
-  const { activeMeeting, activeSession, checkinWithToken } = useFlexMeet();
-  const defaultToken = activeSession?.backupToken || "48271904";
+  const { state, activeMeeting, activeSession, checkinWithToken } = useFlexMeet();
+  const tokenLength = Math.min(12, Math.max(6, state.settings.backupTokenLength || 8));
+  const defaultToken = isMockMode ? activeSession?.backupToken || "48271904" : "";
 
   const [rawDigits, setRawDigits] = useState(
     initialExpired ? "60271904" : defaultToken
@@ -32,16 +34,16 @@ function TokenCheckinContent() {
   const [submitting, setSubmitting] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  const meetingTitle = activeMeeting?.title || "Sync Tim Mingguan";
+  const meetingTitle = activeMeeting?.title || "Belum ada sesi absensi aktif";
   const meetingSchedule = activeMeeting
     ? formatScheduleInline(activeMeeting.startsAt)
-    : "5 Des · 09.00 WIB";
+    : "—";
   const closeLimit = activeMeeting
     ? formatTimeWib(activeMeeting.checkinClosesAt)
-    : "09.20 WIB";
+    : "—";
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const clean = e.target.value.replace(/\D/g, "").slice(0, 8);
+    const clean = e.target.value.replace(/\D/g, "").slice(0, 12);
     setRawDigits(clean);
     setExpiredMode(false);
     setErrorMsg(null);
@@ -51,8 +53,8 @@ function TokenCheckinContent() {
     e.preventDefault();
     setErrorMsg(null);
 
-    if (rawDigits.length !== 8) {
-      setErrorMsg("Masukkan 8 digit token cadangan dari admin.");
+    if (rawDigits.length < 6 || rawDigits.length > 12) {
+      setErrorMsg(`Masukkan ${tokenLength} digit token cadangan dari admin.`);
       return;
     }
 
@@ -107,7 +109,7 @@ function TokenCheckinContent() {
           Check-in pakai token
         </h2>
         <p className="mt-1.5 text-[14px] text-[#4a5d7a]">
-          Minta kode 8 digit dari admin pertemuan.
+          Minta kode {tokenLength} digit dari admin pertemuan.
         </p>
 
         {/* Active Meeting Card */}
@@ -144,10 +146,10 @@ function TokenCheckinContent() {
             id="backup-token-input"
             inputMode="numeric"
             autoComplete="one-time-code"
-            value={formatTokenSpaced(rawDigits)}
+            value={formatTokenSpaced(rawDigits, 12)}
             onChange={handleInputChange}
-            placeholder="0 0 0 0 0 0 0 0"
-            aria-label="Token cadangan 8 digit"
+            placeholder={Array.from({ length: tokenLength }, () => "0").join(" ")}
+            aria-label={`Token cadangan ${tokenLength} digit`}
             className={`mt-2 h-[64px] w-full rounded-[10px] border bg-white px-4 text-center text-[24px] font-bold tracking-[0.12em] text-[#162644] placeholder:text-[#c3d2ea] focus:outline-none ${
               expiredMode
                 ? "border-[#4a5d7a]"
@@ -184,20 +186,24 @@ function TokenCheckinContent() {
           ) : (
             <>
               <p className="mt-3 text-[12px] text-[#4a5d7a]">
-                Token contoh · berlaku sampai {closeLimit}
+                {isMockMode
+                  ? `Token contoh · berlaku sampai ${closeLimit}`
+                  : `Berlaku sampai ${closeLimit}`}
               </p>
 
               <div className="mt-6 space-y-3">
                 <Button type="submit" fullWidth disabled={submitting}>
                   {submitting ? "Memverifikasi..." : "Konfirmasi check-in"}
                 </Button>
-                <Button
-                  variant="secondary"
-                  fullWidth
-                  onClick={handleShowExpiredDemo}
-                >
-                  Lihat kondisi token kedaluwarsa
-                </Button>
+                {isMockMode && (
+                  <Button
+                    variant="secondary"
+                    fullWidth
+                    onClick={handleShowExpiredDemo}
+                  >
+                    Lihat kondisi token kedaluwarsa
+                  </Button>
+                )}
               </div>
             </>
           )}

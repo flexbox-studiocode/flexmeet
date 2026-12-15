@@ -119,14 +119,14 @@ export function formatCompactTimestamp(iso: string): string {
   return `${formatShortDate(iso)} · ${formatTimeWib(iso, false)}`;
 }
 
-export function formatTokenDisplay(raw: string): string {
-  const clean = raw.replace(/\D/g, "").slice(0, 8);
+export function formatTokenDisplay(raw: string, maxLength = 12): string {
+  const clean = raw.replace(/\D/g, "").slice(0, maxLength);
   if (clean.length <= 4) return clean;
-  return `${clean.slice(0, 4)} ${clean.slice(4)}`;
+  return clean.replace(/(.{4})(?=.)/g, "$1 ").trim();
 }
 
-export function formatTokenSpaced(raw: string): string {
-  return raw.replace(/\D/g, "").slice(0, 8).split("").join(" ");
+export function formatTokenSpaced(raw: string, maxLength = 12): string {
+  return raw.replace(/\D/g, "").slice(0, maxLength).split("").join(" ");
 }
 
 export function getInitials(name: string): string {

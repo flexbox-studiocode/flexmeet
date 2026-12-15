@@ -4,6 +4,8 @@ import { useState } from "react";
 import type { MemberStreak, UserAccount } from "@/lib/types";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
+import { useFlexMeet } from "@/context/FlexMeetContext";
+import { apiErrorMessage } from "@/lib/api/client";
 import { exportCard, downloadBlob, streakCardFileName } from "@/lib/card/export";
 import { renderSceneToCanvas } from "@/lib/card/render";
 import { sceneToSvg } from "@/lib/card/scene";
@@ -24,36 +26,48 @@ export function StreakAchievementDialog({
   open: boolean;
   onClose: () => void;
 }) {
+  const { showToast } = useFlexMeet();
   const [size, setSize] = useState<StreakCardSize>("portrait");
-  const fileName = streakCardFileName(member.name, "png");
+  const [busy, setBusy] = useState(false);
 
   async function download(format: Format) {
+    if (busy) return;
+    setBusy(true);
+    const ext = format === "jpeg" ? "jpg" : format;
+    const filename = streakCardFileName(member.name, ext);
     try {
       const scene = streakAchievementScene(member, streak, size);
       if (format === "svg") {
         const blob = new Blob([sceneToSvg(scene)], { type: "image/svg+xml;charset=utf-8" });
-        downloadBlob(blob, `${fileName}.svg`);
+        downloadBlob(blob, filename);
+        showToast("Kartu streak diunduh", `Format SVG disimpan (${filename}).`);
         return;
       }
       const canvas = await renderSceneToCanvas(scene);
       const result = await exportCard(canvas, {
         format,
-        filename: `${fileName}.${format === "jpeg" ? "jpg" : format}`,
+        filename,
       });
-      downloadBlob(result.blob, `${fileName}.${format === "jpeg" ? "jpg" : format}`);
+      downloadBlob(result.blob, filename);
       if (result.url) URL.revokeObjectURL(result.url);
-    } catch {
-      window.alert("Ekspor kartu gagal. Coba format lain atau unduh kartu.");
+      showToast("Kartu streak diunduh", `Format ${ext.toUpperCase()} disimpan.`);
+    } catch (err) {
+      showToast("Ekspor kartu gagal", apiErrorMessage(err));
+    } finally {
+      setBusy(false);
     }
   }
 
   async function share() {
+    if (busy) return;
+    setBusy(true);
+    const filename = streakCardFileName(member.name, "png");
     const scene = streakAchievementScene(member, streak, size);
     try {
       if (navigator.share && navigator.canShare) {
         const canvas = await renderSceneToCanvas(scene);
-        const result = await exportCard(canvas, { format: "png", filename: `${fileName}.png` });
-        const file = new File([result.blob], `${fileName}.png`, { type: "image/png" });
+        const result = await exportCard(canvas, { format: "png", filename });
+        const file = new File([result.blob], filename, { type: "image/png" });
         if (navigator.canShare({ files: [file] })) {
           await navigator.share({ files: [file], title: "Pencapaian streak FlexMeet" });
           if (result.url) URL.revokeObjectURL(result.url);
@@ -63,6 +77,8 @@ export function StreakAchievementDialog({
       }
     } catch {
       // User cancellation or unsupported share: use download fallback.
+    } finally {
+      setBusy(false);
     }
     await download("png");
   }
@@ -83,15 +99,33 @@ export function StreakAchievementDialog({
           </select>
         </label>
         <StreakAchievementCard member={member} streak={streak} size={size} />
-        <p className="text-xs text-[#4a5d7a]">{STREAK_CARD_SIZES[size].width} × {STREAK_CARD_SIZES[size].height} px</p>
-        <div className="flex flex-wrap gap-2">
-          {FORMATS.map((format) => (
-            <Button key={format} variant="secondary" size="sm" onClick={() => void download(format)}>
-              {format === "jpeg" ? "JPG" : format.toUpperCase()}
+        <p className="text-xs text-[#4a5d7a]">
+          {STREAK_CARD_SIZES[size].width} × {STREAK_CARD_SIZES[size].height} px
+        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-2">
+            {FORMATS.map((format) => (
+              <Button
+                key={format}
+                variant="secondary"
+                size="sm"
+                disabled={busy}
+                onClick={() => void download(format)}
+              >
+                {format === "jpeg" ? "JPG" : format.toUpperCase()}
+              </Button>
+            ))}
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={busy}
+              onClick={() => void share()}
+            >
+              Bagikan
             </Button>
-          ))}
-          <Button variant="primary" size="sm" onClick={() => void share()}>
-            Bagikan
+          </div>
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            Tutup
           </Button>
         </div>
       </div>
