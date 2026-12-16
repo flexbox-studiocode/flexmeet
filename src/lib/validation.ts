@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidCalendarDate } from "@/lib/datetime";
 
 export const loginSchema = z.object({
   email: z.string().trim().email("Masukkan alamat email yang valid."),
@@ -42,12 +43,22 @@ export const tokenCheckinSchema = z.object({
     ),
 });
 
+/** A date field that is absent in the other request mode is an empty string. */
+const optionalDateField = z
+  .string()
+  .optional()
+  .transform((v) => (v && v.trim() !== "" ? v : undefined))
+  .refine(
+    (v) => v === undefined || isValidCalendarDate(v),
+    "Tanggal tidak valid."
+  );
+
 export const leaveRequestSchema = z
   .object({
     requestType: z.enum(["meeting", "period"]).optional(),
     meetingId: z.string().min(1, "Pilih pertemuan terlebih dahulu.").optional(),
-    startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal harus YYYY-MM-DD.").optional(),
-    endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal harus YYYY-MM-DD.").optional(),
+    startDate: optionalDateField,
+    endDate: optionalDateField,
     reason: z.string().trim().min(4, "Alasan wajib diisi (minimal 4 karakter)."),
     description: z.string().trim().max(500, "Maksimal 500 karakter.").optional(),
   })

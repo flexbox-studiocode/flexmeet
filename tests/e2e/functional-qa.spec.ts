@@ -285,8 +285,12 @@ test.describe("FlexMeet — Comprehensive Functional QA & Regression Suite", () 
     });
     await expect(page.getByText("surat-tugas.png")).toBeVisible();
     await page.getByRole("button", { name: "Kirim pengajuan" }).click();
-    await expect(page).toHaveURL(/\/permissions\/submitted\?id=/);
-    const submittedId = new URL(page.url()).searchParams.get("id");
+    await expect(
+      page.getByRole("heading", { name: "Pengajuan berhasil dikirim" })
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Lihat pengajuan" }).click();
+    await expect(page).toHaveURL(/\/permissions\/[a-z0-9-]+$/);
+    const submittedId = new URL(page.url()).pathname.split("/").pop();
     expect(submittedId).toBeTruthy();
 
     await page.goto(`/permissions/${submittedId}`);

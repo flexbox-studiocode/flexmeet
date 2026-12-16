@@ -38,6 +38,53 @@ describe("Frontend Zod validation schemas", () => {
     expect(tokenCheckinSchema.safeParse({ token: "1234567890123" }).success).toBe(false);
   });
 
+  it("accepts meeting leave with empty period dates and validates period leave", () => {
+    // A meeting request keeps the period inputs mounted-but-empty.
+    expect(
+      leaveRequestSchema.safeParse({
+        requestType: "meeting",
+        meetingId: "mtg-1",
+        startDate: "",
+        endDate: "",
+        reason: "Agenda keluarga",
+      }).success
+    ).toBe(true);
+
+    expect(
+      leaveRequestSchema.safeParse({
+        requestType: "period",
+        startDate: "2026-12-01",
+        endDate: "2026-12-03",
+        reason: "Sakit",
+      }).success
+    ).toBe(true);
+
+    // Period needs both dates, must be real calendar order, and rejects 24:00-style junk.
+    expect(
+      leaveRequestSchema.safeParse({
+        requestType: "period",
+        startDate: "2026-12-01",
+        reason: "Sakit",
+      }).success
+    ).toBe(false);
+    expect(
+      leaveRequestSchema.safeParse({
+        requestType: "period",
+        startDate: "2026-12-03",
+        endDate: "2026-12-01",
+        reason: "Sakit",
+      }).success
+    ).toBe(false);
+    expect(
+      leaveRequestSchema.safeParse({
+        requestType: "period",
+        startDate: "2026-13-01",
+        endDate: "2026-13-05",
+        reason: "Sakit",
+      }).success
+    ).toBe(false);
+  });
+
   it("enforces required reason on leave request and attendance correction", () => {
     expect(
       leaveRequestSchema.safeParse({ meetingId: "mtg-1", reason: "No" }).success

@@ -76,8 +76,13 @@ test.describe("FlexMeet — End-to-End Member & Admin Journeys + Responsive Audi
     await page.getByLabel("Keterangan tambahan (opsional)").fill("Ada acara keluarga di luar kota.");
     await page.getByRole("button", { name: "Kirim pengajuan" }).click();
 
-    await expect(page).toHaveURL(/\/permissions\/submitted/);
-    await expect(page.getByRole("heading", { name: "Pengajuan terkirim" })).toBeVisible();
+    // Success popup only appears after the API call succeeds.
+    await expect(
+      page.getByRole("heading", { name: "Pengajuan berhasil dikirim" })
+    ).toBeVisible();
+    await expect(page.getByText("Menunggu", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Lihat pengajuan" }).click();
+    await expect(page).toHaveURL(/\/permissions\/[a-z0-9-]+$/);
 
     // Detail izin
     await page.goto("/permissions/lr-nara-nov21");
