@@ -183,6 +183,7 @@ export async function POST(request: Request): Promise<Response> {
       avatarUrl: null,
       createdAt: now.toISOString(),
       updatedAt: now.toISOString(),
+      archivedAt: null,
     };
 
     if (activationToken) {

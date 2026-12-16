@@ -87,14 +87,13 @@ export function computeReportSummary(
   const present = validRecords.filter((r) => r.status === "present").length;
   const late = validRecords.filter((r) => r.status === "late").length;
   const excused = validRecords.filter((r) => r.status === "excused").length;
-  const absent = validRecords.filter(
-    (r) => r.status === "absent" || r.status === "pending_review"
-  ).length;
+  // Approved leave (excused) and an unresolved review never penalize the
+  // attendance percentage. Only an explicit absent record is denominator.
+  const absent = validRecords.filter((r) => r.status === "absent").length;
 
   const totalCheckins = present + late;
-  const totalRecords = validRecords.length;
-  const rate =
-    totalRecords > 0 ? Math.round((totalCheckins / totalRecords) * 100) : 0;
+  const denominator = totalCheckins + absent;
+  const rate = denominator > 0 ? Math.round((totalCheckins / denominator) * 100) : 0;
 
   return {
     rate,

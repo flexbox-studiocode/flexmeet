@@ -15,6 +15,13 @@
       "when": 1797401153715,
       "tag": "0001_leave_request_period",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797408611436,
+      "tag": "0002_member_archive_and_report_policy",
+      "breakpoints": true
     }
   ]
 }

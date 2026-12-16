@@ -69,6 +69,7 @@ export function buildUserAccounts(rows: UserWithProfile[]): UserAccount[] {
       avatarUrl: p?.avatarPath ? `/api/members/${u.id}/avatar` : null,
       createdAt: u.createdAt.toISOString(),
       updatedAt: u.updatedAt.toISOString(),
+      archivedAt: iso(p?.archivedAt ?? null),
     };
   });
 }
@@ -127,6 +128,7 @@ export function buildMeetings(
     checkinClosesAt: r.checkinClosesAt.toISOString(),
     lateAfter: r.lateAfter.toISOString(),
     countsForStreak: r.countsForStreak,
+    isRequired: r.isRequired,
     status: r.status,
     participantIds: partsByMeeting.get(r.id) ?? [],
     createdBy: r.createdBy,
@@ -202,10 +204,53 @@ export function buildRecords(rows: RecordRow[]): AttendanceRecord[] {
   }));
 }
 
+export interface LeaveAttendanceContext {
+  records: RecordRow[];
+  meetings: MeetingRow[];
+}
+
 export function buildLeaves(
   rows: LeaveRow[],
-  names: Map<string, string>
+  names: Map<string, string>,
+  attendance?: LeaveAttendanceContext
 ): LeaveRequest[] {
+  const meetingById = new Map(
+    (attendance?.meetings ?? []).map((m) => [m.id, m])
+  );
+
+  const relatedFor = (r: LeaveRow) => {
+    if (!attendance) return [];
+    const records = attendance.records.filter((record) => {
+      if (record.userId !== r.userId) return false;
+      if (r.requestType === "period") {
+        if (!r.startDate || !r.endDate) return false;
+        const from = new Date(`${r.startDate}T00:00:00+07:00`).getTime();
+        const to = new Date(`${r.endDate}T23:59:59.999+07:00`).getTime();
+        const meeting = meetingById.get(record.meetingId);
+        if (!meeting) return false;
+        const at = meeting.startsAt.getTime();
+        return at >= from && at <= to;
+      }
+      return record.meetingId === r.meetingId;
+    });
+    return records
+      .map((record) => {
+        const meeting = meetingById.get(record.meetingId);
+        if (!meeting) return null;
+        return {
+          meetingId: record.meetingId,
+          meetingTitle: meeting.title,
+          startsAt: meeting.startsAt.toISOString(),
+          status: record.status,
+          checkedInAt: iso(record.checkedInAt),
+          checkinMethod: record.checkinMethod,
+          adminNote: record.adminNote,
+        };
+      })
+      .filter((row): row is NonNullable<typeof row> => row !== null)
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  };
+
   return rows.map((r) => ({
     id: r.id,
     requestType: r.requestType,
@@ -218,6 +263,11 @@ export function buildLeaves(
     evidenceName: r.evidenceName,
     evidencePreviewUrl: r.evidencePath ? `/api/evidence/${r.id}` : null,
     status: r.status,
+    submittedAfterCheckin: r.submittedAfterCheckin,
+    attendanceAction: r.attendanceAction,
+    previousAttendanceStatus: r.previousAttendanceStatus,
+    newAttendanceStatus: r.newAttendanceStatus,
+    relatedAttendance: relatedFor(r),
     reviewedBy: r.reviewedBy,
     reviewedByName: r.reviewedBy ? names.get(r.reviewedBy) ?? null : null,
     reviewedAt: iso(r.reviewedAt),

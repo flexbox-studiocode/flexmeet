@@ -6,7 +6,6 @@ import {
   attendanceRecords,
   attendanceSessions,
   attendanceCodeAttempts,
-  leaveRequests,
   meetingParticipants,
   meetings,
   systemSettings,
@@ -18,6 +17,18 @@ import { buildMeetings, buildRecords, defaultSettings } from "@/server/serialize
 import type { Actor } from "@/server/http";
 import { rateLimit } from "@/server/rate-limit";
 import { calculateMemberStreak } from "@/lib/streak";
+
+/** PostgreSQL unique violation, possibly wrapped by Drizzle. */
+function isUniqueViolation(err: unknown): boolean {
+  let current: unknown = err;
+  for (let depth = 0; depth < 5 && current; depth += 1) {
+    if (typeof current !== "object" || current === null) return false;
+    const candidate = current as { code?: unknown; cause?: unknown };
+    if (candidate.code === "23505") return true;
+    current = candidate.cause;
+  }
+  return false;
+}
 
 export type CheckinMethod = "qr" | "token";
 
@@ -219,29 +230,34 @@ export async function performCheckin(input: CheckinInput): Promise<CheckinResult
       .where(eq(attendanceRecords.id, existing.id))
       .returning();
   } else {
-    [recordRow] = await db
-      .insert(attendanceRecords)
-      .values({
-        meetingId,
-        userId: actor.userId,
-        status,
-        checkinMethod: input.method,
-        checkedInAt: now,
-      })
-      .returning();
+    try {
+      [recordRow] = await db
+        .insert(attendanceRecords)
+        .values({
+          meetingId,
+          userId: actor.userId,
+          status,
+          checkinMethod: input.method,
+          checkedInAt: now,
+        })
+        .returning();
+    } catch (err) {
+      // Two concurrent check-ins: the unique (meeting, user) index wins and the
+      // loser must see a duplicate-check-in conflict, not a 500.
+      if (isUniqueViolation(err)) {
+        throw new AppError(
+          "ALREADY_CHECKED_IN",
+          "Kamu sudah tercatat check-in untuk pertemuan ini.",
+          409
+        );
+      }
+      throw err;
+    }
   }
 
-  // Withdraw any pending leave request for this meeting
-  await db
-    .update(leaveRequests)
-    .set({ status: "withdrawn", updatedAt: now })
-    .where(
-      and(
-        eq(leaveRequests.meetingId, meetingId),
-        eq(leaveRequests.userId, actor.userId),
-        eq(leaveRequests.status, "pending")
-      )
-    );
+  // A pending leave request is intentionally left untouched: checking in never
+  // silently withdraws a submitted request. The admin reviews it explicitly and
+  // the attendance record keeps the member's actual presence.
 
   // Audit attempt
   await db.insert(attendanceCodeAttempts).values({

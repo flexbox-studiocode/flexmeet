@@ -52,6 +52,13 @@ export interface ReviewLeaveRequestDto {
   requestId: string;
   decision: "approved" | "rejected";
   reviewNote?: string;
+  /**
+   * Explicit attendance correction chosen by the admin. Omit to leave the
+   * attendance record untouched (approving never silently rewrites a present).
+   */
+  attendanceAction?: AttendanceStatus;
+  /** Required whenever `attendanceAction` is set. */
+  correctionReason?: string;
 }
 
 export interface CreateMemberDto {
@@ -157,6 +164,12 @@ export interface FlexMeetService {
     memberId: string,
     status: "active" | "suspended"
   ): Promise<UserAccount>;
+  /** Archive a membership; history is preserved and login is blocked. */
+  archiveMember(memberId: string, reason?: string): Promise<UserAccount>;
+  /** Restore an archived membership. Old sessions are never restored. */
+  restoreMember(memberId: string, reason?: string): Promise<UserAccount>;
+  /** Hard delete an account with no business history. */
+  deleteMember(memberId: string): Promise<void>;
   setMemberPassword(memberId: string, password: string): Promise<void>;
   uploadMemberAvatar(
     memberId: string,

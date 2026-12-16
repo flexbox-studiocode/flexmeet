@@ -115,7 +115,10 @@ export async function loadSnapshot(actor: Actor): Promise<FlexMeetStateSnapshot>
     meetings: visibleMeetings,
     attendanceSessions: sessionsDto,
     attendanceRecords: buildRecords(recordRows),
-    leaveRequests: buildLeaves(leaveRows, names),
+    leaveRequests: buildLeaves(leaveRows, names, {
+      records: recordRows,
+      meetings: meetingRows,
+    }),
     auditLogs: buildAudit(auditRows, names),
     settings: buildSettings(settingsRow ?? null),
   };

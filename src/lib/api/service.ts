@@ -77,6 +77,21 @@ class HttpFlexMeetService implements FlexMeetService {
       { method: "PATCH", body: JSON.stringify({ status }) }
     );
 
+  archiveMember = (memberId: string, reason?: string) =>
+    apiRequest<Awaited<ReturnType<FlexMeetService["archiveMember"]>>>(
+      `/admin/members/${memberId}/archive`,
+      { method: "POST", body: JSON.stringify({ archived: true, reason }) }
+    );
+
+  restoreMember = (memberId: string, reason?: string) =>
+    apiRequest<Awaited<ReturnType<FlexMeetService["restoreMember"]>>>(
+      `/admin/members/${memberId}/archive`,
+      { method: "POST", body: JSON.stringify({ archived: false, reason }) }
+    );
+
+  deleteMember = (memberId: string) =>
+    apiRequest<void>(`/admin/members/${memberId}/delete`, { method: "DELETE" });
+
   setMemberPassword = (memberId: string, password: string) =>
     apiRequest<void>(`/admin/members/${memberId}/password`, {
       method: "POST",

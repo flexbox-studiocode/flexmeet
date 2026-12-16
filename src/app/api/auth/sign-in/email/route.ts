@@ -80,6 +80,21 @@ export async function POST(request: Request): Promise<Response> {
     // Now that credentials are proven valid, surface the suspension/activation
     // state. Revoke the session we just created so a blocked account cannot be
     // used by reusing the cookie directly.
+    if (profile?.accountStatus === "archived") {
+      try {
+        await auth.api.signOut({ headers: cookieHeaderFromSetCookie(responseHeaders) });
+      } catch {
+        // best-effort
+      }
+      return NextResponse.json(
+        {
+          code: "ACCOUNT_ARCHIVED",
+          message: "Keanggotaan akun ini sudah diarsipkan. Hubungi admin FlexBox.",
+        },
+        { status: 403 }
+      );
+    }
+
     if (session.user.banned || profile?.accountStatus === "suspended") {
       try {
         await auth.api.signOut({ headers: cookieHeaderFromSetCookie(responseHeaders) });
@@ -124,6 +139,7 @@ export async function POST(request: Request): Promise<Response> {
         avatarUrl: profile?.avatarPath ? `/api/members/${session.user.id}/avatar` : null,
         createdAt: new Date(session.user.createdAt).toISOString(),
         updatedAt: new Date(session.user.updatedAt).toISOString(),
+        archivedAt: profile?.archivedAt ? profile.archivedAt.toISOString() : null,
       },
       authenticatedAt: new Date(session.session.createdAt).toISOString(),
     };

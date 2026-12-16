@@ -1,6 +1,6 @@
 export type UserRole = "admin" | "member";
 
-export type AccountStatus = "invited" | "active" | "suspended";
+export type AccountStatus = "invited" | "active" | "suspended" | "archived";
 
 export type MeetingStatus = "scheduled" | "ongoing" | "completed" | "cancelled";
 
@@ -37,6 +37,8 @@ export interface UserAccount {
   avatarUrl: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Set when the membership was archived; null for every live account. */
+  archivedAt?: string | null;
 }
 
 export interface RecurrenceRule {
@@ -78,6 +80,8 @@ export interface Meeting {
   checkinClosesAt: string;
   lateAfter: string;
   countsForStreak: boolean;
+  /** Required meetings count towards the attendance report denominator. */
+  isRequired?: boolean;
   status: MeetingStatus;
   participantIds: string[];
   createdBy: string;
@@ -115,6 +119,17 @@ export interface AttendanceRecord {
   updatedAt: string;
 }
 
+/** Attendance rows linked to a leave request, shown to the member and admin. */
+export interface LeaveRequestAttendance {
+  meetingId: string;
+  meetingTitle: string;
+  startsAt: string;
+  status: AttendanceStatus;
+  checkedInAt: string | null;
+  checkinMethod: CheckinMethod | null;
+  adminNote: string | null;
+}
+
 export interface LeaveRequest {
   id: string;
   requestType?: LeaveRequestType;
@@ -127,6 +142,13 @@ export interface LeaveRequest {
   evidenceName: string | null;
   evidencePreviewUrl: string | null; // Client-side preview URL; production uses authenticated stream route
   status: LeaveRequestStatus;
+  /** True when the member already had a present/late record at submission. */
+  submittedAfterCheckin?: boolean;
+  /** Explicit attendance correction chosen by the admin; null = none. */
+  attendanceAction?: AttendanceStatus | null;
+  previousAttendanceStatus?: AttendanceStatus | null;
+  newAttendanceStatus?: AttendanceStatus | null;
+  relatedAttendance?: LeaveRequestAttendance[];
   reviewedBy: string | null;
   reviewedByName: string | null;
   reviewedAt: string | null;
@@ -155,12 +177,17 @@ export interface AuditLog {
   actorName: string;
   action:
     | "member.created"
+    | "member.updated"
     | "member.avatar_updated"
     | "member.suspended"
     | "member.reactivated"
     | "member.password_reset"
+    | "member.archived"
+    | "member.unarchived"
+    | "member.deleted"
     | "permission.approved"
     | "permission.rejected"
+    | "permission.withdrawn"
     | "attendance.corrected"
     | "session.opened"
     | "session.closed"

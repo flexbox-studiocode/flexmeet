@@ -26,3 +26,8 @@ test-results/
 Thumbs.db
 *.tsbuildinfo
 next-env.d.ts
+
+# Local lerd/project probes
+.lerd.yaml
+.node-version
+scripts/inspect-tmp.ts

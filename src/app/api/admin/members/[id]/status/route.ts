@@ -8,6 +8,7 @@ import { getInitials } from "@/lib/format";
 import type { UserAccount } from "@/lib/types";
 import { requireAdmin, errorResponse, readJson, Errors } from "@/server/http";
 import { logAudit } from "@/server/audit";
+import { assertNotSelf, loadManageableMember } from "@/server/members";
 
 const schema = z.object({
   status: z.enum(["active", "suspended"]),
@@ -24,17 +25,16 @@ export async function PATCH(
 
     // Guard murni tanpa baca DB: admin tidak boleh menanggalkan (atau
     // mengaktifkan kembali) hak aksesnya sendiri, apa pun statusnya.
-    if (id === actor.userId && actor.role === "admin") {
+    assertNotSelf(actor, id);
+    const target = await loadManageableMember(getDb(), id);
+    if (target.accountStatus === "archived") {
       throw Errors.conflict(
-        "SELF_SUSPEND_NOT_ALLOWED",
-        "Admin tidak boleh menanggalkan hak akses dirinya sendiri."
+        "ARCHIVED_MEMBERSHIP",
+        "Keanggotaan sudah diarsipkan. Pulihkan dari arsip terlebih dahulu."
       );
     }
 
     const db = getDb();
-
-    const [target] = await db.select().from(user).where(eq(user.id, id)).limit(1);
-    if (!target) throw Errors.notFound("Anggota tidak ditemukan.");
 
     const now = new Date();
     const suspended = status === "suspended";
@@ -46,7 +46,14 @@ export async function PATCH(
 
     await db
       .update(user)
-      .set({ banned: suspended, banReason: suspended ? "Ditangguhkan oleh admin." : null, updatedAt: now })
+      .set({
+        banned: suspended,
+        banReason: suspended ? "Ditangguhkan oleh admin." : null,
+        banExpires: null,
+        // Reactivating a membership verifies the account so it can sign in.
+        ...(suspended ? {} : { emailVerified: true }),
+        updatedAt: now,
+      })
       .where(eq(user.id, id));
 
     if (suspended) {
@@ -82,6 +89,7 @@ export async function PATCH(
       avatarUrl: profile?.avatarPath ? `/api/members/${target.id}/avatar` : null,
       createdAt: target.createdAt.toISOString(),
       updatedAt: target.updatedAt.toISOString(),
+      archivedAt: profile?.archivedAt ? profile.archivedAt.toISOString() : null,
     };
 
     return NextResponse.json(account);

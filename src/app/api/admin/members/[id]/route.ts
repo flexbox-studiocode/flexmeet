@@ -3,10 +3,12 @@ import { NextResponse } from "next/server";
 import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
-import { memberProfiles, user } from "@/lib/db/schema";
+import { user, memberProfiles } from "@/lib/db/schema";
 import { getInitials } from "@/lib/format";
 import type { UserAccount } from "@/lib/types";
 import { requireAdmin, errorResponse, readJson, Errors } from "@/server/http";
+import { logAudit } from "@/server/audit";
+import { assertMemberCodeAvailable, loadManageableMember } from "@/server/members";
 
 const schema = z.object({
   name: z.string().trim().min(2, "Nama lengkap wajib diisi.").max(120),
@@ -19,14 +21,14 @@ export async function PATCH(
   ctx: { params: Promise<{ id: string }> }
 ): Promise<Response> {
   try {
-    await requireAdmin(request);
+    const actor = await requireAdmin(request);
     const { id } = await ctx.params;
     const dto = await readJson(request, schema);
-    const email = dto.email.toLowerCase();
-    const db = getDb();
 
-    const [target] = await db.select().from(user).where(eq(user.id, id)).limit(1);
-    if (!target) throw Errors.notFound("Anggota tidak ditemukan.");
+    const db = getDb();
+    const target = await loadManageableMember(db, id);
+
+    const email = dto.email.toLowerCase();
 
     const [dupe] = await db
       .select({ id: user.id })
@@ -40,17 +42,31 @@ export async function PATCH(
       );
     }
 
-    await db
-      .update(user)
-      .set({ name: dto.name, email, updatedAt: new Date() })
-      .where(eq(user.id, id));
+    const trimmedCode = dto.memberCode?.trim() || null;
 
-    await db
-      .update(memberProfiles)
-      .set({ memberCode: dto.memberCode?.trim() || null, updatedAt: new Date() })
-      .where(eq(memberProfiles.userId, id));
+    await db.transaction(async (tx) => {
+      // Same advisory lock as creation: serialize member-code edits.
+      await assertMemberCodeAvailable(tx, trimmedCode, id);
+      await tx
+        .update(user)
+        .set({ name: dto.name, email, updatedAt: new Date() })
+        .where(eq(user.id, id));
+      await tx
+        .update(memberProfiles)
+        .set({ memberCode: trimmedCode, updatedAt: new Date() })
+        .where(eq(memberProfiles.userId, id));
+    });
 
-    const [updated] = await db.select().from(user).where(eq(user.id, id));
+    await logAudit({
+      actorId: actor.userId,
+      action: "member.updated",
+      entityType: "member",
+      entityId: id,
+      targetUserName: dto.name,
+      reason: `Admin telah mengubah data anggota ${dto.name}.`,
+    });
+
+    const [updated] = await db.select().from(user).where(eq(user.id, id)).limit(1);
     const [profile] = await db
       .select()
       .from(memberProfiles)
@@ -63,11 +79,12 @@ export async function PATCH(
       email: updated.email,
       role: updated.role === "admin" ? "admin" : "member",
       memberCode: profile?.memberCode ?? null,
-      accountStatus: profile?.accountStatus ?? "active",
+      accountStatus: profile?.accountStatus ?? target.accountStatus,
       initials: getInitials(updated.name),
       avatarUrl: profile?.avatarPath ? `/api/members/${updated.id}/avatar` : null,
       createdAt: updated.createdAt.toISOString(),
       updatedAt: updated.updatedAt.toISOString(),
+      archivedAt: profile?.archivedAt ? profile.archivedAt.toISOString() : null,
     };
 
     return NextResponse.json(account);

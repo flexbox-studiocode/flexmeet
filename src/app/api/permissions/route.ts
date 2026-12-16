@@ -119,11 +119,15 @@ export async function POST(request: Request): Promise<Response> {
     const db = getDb();
     const requestType = dto.requestType ?? "meeting";
 
-    // Present/late members cannot ask for leave: they already attended.
-    const assertNotCheckedIn = async (meetingIds: string[]) => {
-      if (meetingIds.length === 0) return;
-      const [record] = await db
-        .select({ id: attendanceRecords.id })
+    /**
+     * Members may submit leave even after a check-in. Submission never rewrites
+     * attendance; the returned flag tells the review UI that the member already
+     * attended, so the admin has to decide explicitly whether to correct it.
+     */
+    const checkedInMeetings = async (meetingIds: string[]) => {
+      if (meetingIds.length === 0) return [] as string[];
+      const rows = await db
+        .select({ meetingId: attendanceRecords.meetingId })
         .from(attendanceRecords)
         .where(
           and(
@@ -131,18 +135,24 @@ export async function POST(request: Request): Promise<Response> {
             inArray(attendanceRecords.meetingId, meetingIds),
             inArray(attendanceRecords.status, ["present", "late"])
           )
-        )
-        .limit(1);
-      if (record) {
+        );
+      return rows.map((row) => row.meetingId);
+    };
+
+    const requireExplanation = (alreadyCheckedIn: string[]) => {
+      if (alreadyCheckedIn.length === 0) return;
+      const description = (dto.description ?? "").trim();
+      if (description.length < 10) {
         throw Errors.conflict(
           "ALREADY_CHECKED_IN",
-          "Kamu sudah tercatat check-in pada pertemuan di rentang ini sehingga tidak dapat mengajukan izin."
+          "Kamu sudah tercatat hadir pada pertemuan terkait. Jelaskan alasan pengajuan izin setelah check-in (minimal 10 karakter) pada keterangan tambahan."
         );
       }
     };
 
     let leaveId: string | null = null;
     let existingLeave: typeof leaveRequests.$inferSelect | undefined;
+    let submittedAfterCheckin = false;
 
     if (requestType === "period") {
       const startDate = dto.startDate!;
@@ -160,9 +170,14 @@ export async function POST(request: Request): Promise<Response> {
         );
       }
 
-      await assertNotCheckedIn(required.map((row) => row.meetingId));
+      const attended = await checkedInMeetings(
+        required.map((row) => row.meetingId)
+      );
+      requireExplanation(attended);
+      submittedAfterCheckin = attended.length > 0;
 
-      // Overlap guard: one live period request per overlapping range.
+      // Overlap guard: one live period request per overlapping range. The
+      // attended meetings are kept as-is; the admin reviews them explicitly.
       const [overlap] = await db
         .select({ id: leaveRequests.id, status: leaveRequests.status })
         .from(leaveRequests)
@@ -193,6 +208,12 @@ export async function POST(request: Request): Promise<Response> {
         .where(eq(meetings.id, meetingId))
         .limit(1);
       if (!meeting) throw Errors.notFound("Pertemuan tidak ditemukan.");
+      if (meeting.status === "cancelled") {
+        throw Errors.conflict(
+          "MEETING_CANCELLED",
+          "Pertemuan ini sudah dibatalkan dan tidak dapat diajukan izin."
+        );
+      }
 
       const [part] = await db
         .select()
@@ -206,7 +227,9 @@ export async function POST(request: Request): Promise<Response> {
         .limit(1);
       if (!part) throw Errors.forbidden("Kamu bukan peserta pertemuan ini.");
 
-      await assertNotCheckedIn([meetingId]);
+      const attended = await checkedInMeetings([meetingId]);
+      requireExplanation(attended);
+      submittedAfterCheckin = attended.length > 0;
 
       [existingLeave] = await db
         .select()
@@ -248,6 +271,11 @@ export async function POST(request: Request): Promise<Response> {
                 }
               : {}),
             status: "pending",
+            submittedAfterCheckin,
+            // A fresh submission clears any previous decision/correction.
+            attendanceAction: null,
+            previousAttendanceStatus: null,
+            newAttendanceStatus: null,
             reviewedBy: null,
             reviewedAt: null,
             reviewNote: null,
@@ -282,6 +310,7 @@ export async function POST(request: Request): Promise<Response> {
             evidenceMimeType: stored?.mimeType ?? null,
             evidenceSize: stored?.size ?? null,
             status: "pending",
+            submittedAfterCheckin,
           })
           .returning({ id: leaveRequests.id });
         leaveId = created.id;

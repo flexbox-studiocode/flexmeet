@@ -195,6 +195,8 @@ export function accountStatusLabel(status: AccountStatus): string {
       return "Belum aktif";
     case "suspended":
       return "Ditangguhkan";
+    case "archived":
+      return "Diarsipkan";
   }
 }
 

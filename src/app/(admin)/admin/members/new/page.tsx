@@ -6,7 +6,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { FormField, TextInput } from "@/components/ui/FormControls";
+import { FormField, PasswordInput, TextInput } from "@/components/ui/FormControls";
 import { createMemberSchema, emptyToUndefined } from "@/lib/validation";
 import { useFlexMeet } from "@/context/FlexMeetContext";
 import { apiErrorMessage } from "@/lib/api/client";
@@ -221,9 +221,8 @@ export default function AdminCreateMemberPage() {
                 htmlFor="member-password"
                 error={errors.password?.message}
               >
-                <TextInput
+                <PasswordInput
                   id="member-password"
-                  type="password"
                   placeholder="Rahasia123"
                   {...register("password", {
                     setValueAs: (val: string) => (val ? val : undefined),

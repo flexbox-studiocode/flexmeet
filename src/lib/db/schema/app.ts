@@ -30,6 +30,9 @@ export const accountStatusEnum = pgEnum("account_status", [
   "invited",
   "active",
   "suspended",
+  // Archived membership: cannot sign in, kept out of the active member list,
+  // but every historical attendance/leave row is preserved for reporting.
+  "archived",
 ]);
 
 export const meetingStatusEnum = pgEnum("meeting_status", [
@@ -96,20 +99,31 @@ const timestamps = {
 /* Members                                                                    */
 /* -------------------------------------------------------------------------- */
 
-export const memberProfiles = pgTable("member_profiles", {
-  userId: text("user_id")
-    .primaryKey()
-    .references(() => user.id, { onDelete: "cascade" }),
-  memberCode: text("member_code").unique(),
-  accountStatus: accountStatusEnum("account_status")
-    .default("invited")
-    .notNull(),
-  avatarPath: text("avatar_path"),
-  createdBy: text("created_by").references(() => user.id, {
-    onDelete: "set null",
-  }),
-  ...timestamps,
-});
+export const memberProfiles = pgTable(
+  "member_profiles",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .references(() => user.id, { onDelete: "cascade" }),
+    memberCode: text("member_code").unique(),
+    accountStatus: accountStatusEnum("account_status")
+      .default("invited")
+      .notNull(),
+    avatarPath: text("avatar_path"),
+    // Archived memberships keep their identity and history; `suspended` stays
+    // reversible (can be reactivated as-is), `archived` marks the membership as
+    // closed for good while the historical rows remain reportable.
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    archivedBy: text("archived_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdBy: text("created_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    ...timestamps,
+  },
+  (table) => [index("member_profiles_status_idx").on(table.accountStatus)]
+);
 
 export const accountActivationTokens = pgTable(
   "account_activation_tokens",
@@ -181,6 +195,9 @@ export const meetings = pgTable(
     }).notNull(),
     lateAfter: timestamp("late_after", { withTimezone: true }).notNull(),
     countsForStreak: boolean("counts_for_streak").default(true).notNull(),
+    // Required meetings are part of the attendance-report denominator. An
+    // optional meeting is still visible/history-only and never counted absent.
+    isRequired: boolean("is_required").default(true).notNull(),
     status: meetingStatusEnum("status").default("scheduled").notNull(),
     createdBy: text("created_by")
       .notNull()
@@ -362,6 +379,17 @@ export const leaveRequests = pgTable(
     evidenceMimeType: text("evidence_mime_type"),
     evidenceSize: integer("evidence_size"),
     status: leaveStatusEnum("status").default("pending").notNull(),
+    // A member may already have checked in when submitting (e.g. filed leave
+    // after attending). The submission never rewrites attendance; the flag lets
+    // the admin review see that the member attended before asking for leave.
+    submittedAfterCheckin: boolean("submitted_after_checkin")
+      .default(false)
+      .notNull(),
+    // Explicit, admin-chosen attendance correction attached to the decision.
+    // Null means "no correction": the original attendance record is untouched.
+    attendanceAction: attendanceStatusEnum("attendance_action"),
+    previousAttendanceStatus: attendanceStatusEnum("previous_attendance_status"),
+    newAttendanceStatus: attendanceStatusEnum("new_attendance_status"),
     reviewedBy: text("reviewed_by").references(() => user.id, {
       onDelete: "set null",
     }),

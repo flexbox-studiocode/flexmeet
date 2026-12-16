@@ -52,6 +52,7 @@ export async function POST(): Promise<Response> {
         avatarUrl: null,
         createdAt: admin.createdAt.toISOString(),
         updatedAt: admin.updatedAt.toISOString(),
+        archivedAt: null,
       },
       authenticatedAt: session?.session
         ? new Date(session.session.createdAt).toISOString()

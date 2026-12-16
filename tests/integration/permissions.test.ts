@@ -147,7 +147,7 @@ suite("Period leave requests (integrasi PostgreSQL)", () => {
     expect(res.status).toBe(403);
   });
 
-  it("menolak rentang yang memuat check-in present (409)", async () => {
+  it("menolak pengajuan izin periode setelah check-in tanpa keterangan (409)", async () => {
     const res = await submit({
       requestType: "period",
       startDate: "2035-01-02",
@@ -156,6 +156,28 @@ suite("Period leave requests (integrasi PostgreSQL)", () => {
     });
     expect(res.status).toBe(409);
     expect((await res.json()).code).toBe("ALREADY_CHECKED_IN");
+  });
+
+  it("menerima izin periode setelah check-in bila menyertakan penjelasan tanpa mengubah kehadiran", async () => {
+    const res = await submit({
+      requestType: "period",
+      startDate: "2035-01-02",
+      endDate: "2035-01-03",
+      reason: "Acara keluarga",
+      description: "Sudah check-in tetapi tetap mengajukan izin untuk keperluan keluarga.",
+    });
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.submittedAfterCheckin).toBe(true);
+    expect(body.status).toBe("pending");
+
+    // Attendance record remains present: submission never overwrites it.
+    const [record] = await sql`
+      SELECT ar.status FROM attendance_records ar
+      JOIN meetings m ON m.id = ar.meeting_id
+      WHERE ar.user_id = ${hoisted.memberId} AND m.title LIKE 'Izin Hadir %'
+    `;
+    expect(record.status).toBe("present");
   });
 
   it("menyetujui periode mengisi excused tanpa menimpa present", async () => {

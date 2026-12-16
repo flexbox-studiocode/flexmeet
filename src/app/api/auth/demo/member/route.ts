@@ -58,6 +58,7 @@ export async function POST(): Promise<Response> {
         avatarUrl: member.p.avatarPath ? `/api/members/${member.u.id}/avatar` : null,
         createdAt: member.u.createdAt.toISOString(),
         updatedAt: member.u.updatedAt.toISOString(),
+        archivedAt: null,
       },
       authenticatedAt: session?.session
         ? new Date(session.session.createdAt).toISOString()

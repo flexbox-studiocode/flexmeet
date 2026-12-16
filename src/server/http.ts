@@ -10,7 +10,7 @@ import { AppError, Errors } from "./errors";
 export { AppError, Errors } from "./errors";
 
 export type ProductRole = "admin" | "member";
-export type ProfileStatus = "invited" | "active" | "suspended";
+export type ProfileStatus = "invited" | "active" | "suspended" | "archived";
 
 export interface Actor {
   userId: string;
@@ -141,6 +141,13 @@ export async function getActor(request: Request): Promise<Actor> {
   const role: ProductRole = row.role === "admin" ? "admin" : "member";
   const accountStatus = (row.accountStatus ?? "active") as ProfileStatus;
 
+  if (accountStatus === "archived") {
+    throw new AppError(
+      "ACCOUNT_ARCHIVED",
+      "Keanggotaan akun ini sudah diarsipkan.",
+      403
+    );
+  }
   if (accountStatus === "suspended") throw Errors.suspended();
   if (accountStatus === "invited" && role !== "admin") {
     throw new AppError(

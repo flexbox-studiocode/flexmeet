@@ -535,6 +535,74 @@ export class MockFlexMeetService implements FlexMeetService {
     return member;
   }
 
+  async archiveMember(memberId: string, reason?: string): Promise<UserAccount> {
+    const state = loadState();
+    const member = state.users.find((u) => u.id === memberId);
+    if (!member) throw new Error("Anggota tidak ditemukan.");
+    member.accountStatus = "archived";
+    member.archivedAt = new Date().toISOString();
+    member.updatedAt = member.archivedAt;
+    state.auditLogs.unshift({
+      id: uid("aud"),
+      actorId: loadAuthSession()?.user.id || "usr-admin-1",
+      actorName: loadAuthSession()?.user.name || "Raka Wijaya",
+      action: "member.archived",
+      entityType: "member",
+      entityId: member.id,
+      targetUserName: member.name,
+      reason: reason || "Keanggotaan diarsipkan oleh admin.",
+      createdAt: member.updatedAt,
+    });
+    saveState(state);
+    return member;
+  }
+
+  async restoreMember(memberId: string, reason?: string): Promise<UserAccount> {
+    const state = loadState();
+    const member = state.users.find((u) => u.id === memberId);
+    if (!member) throw new Error("Anggota tidak ditemukan.");
+    member.accountStatus = "active";
+    member.archivedAt = null;
+    member.updatedAt = new Date().toISOString();
+    state.auditLogs.unshift({
+      id: uid("aud"),
+      actorId: loadAuthSession()?.user.id || "usr-admin-1",
+      actorName: loadAuthSession()?.user.name || "Raka Wijaya",
+      action: "member.unarchived",
+      entityType: "member",
+      entityId: member.id,
+      targetUserName: member.name,
+      reason: reason || "Keanggotaan dipulihkan dari arsip.",
+      createdAt: member.updatedAt,
+    });
+    saveState(state);
+    return member;
+  }
+
+  async deleteMember(memberId: string): Promise<void> {
+    const state = loadState();
+    const index = state.users.findIndex((u) => u.id === memberId);
+    if (index < 0) throw new Error("Anggota tidak ditemukan.");
+    const member = state.users[index];
+    const hasHistory = state.attendanceRecords.some((row) => row.userId === memberId) ||
+      state.leaveRequests.some((row) => row.userId === memberId) ||
+      state.meetings.some((meeting) => meeting.participantIds.includes(memberId));
+    if (hasHistory) throw new Error("Anggota memiliki histori dan harus diarsipkan.");
+    state.users.splice(index, 1);
+    state.auditLogs.unshift({
+      id: uid("aud"),
+      actorId: loadAuthSession()?.user.id || "usr-admin-1",
+      actorName: loadAuthSession()?.user.name || "Raka Wijaya",
+      action: "member.deleted",
+      entityType: "member",
+      entityId: member.id,
+      targetUserName: member.name,
+      reason: "Anggota tanpa histori dihapus oleh admin.",
+      createdAt: new Date().toISOString(),
+    });
+    saveState(state);
+  }
+
   /**
    * Mode mock tidak menyimpan kata sandi (akun demo), jadi hanya mencatat
    * audit; kontraknya tetap `void` sama seperti implementasi HTTP.
