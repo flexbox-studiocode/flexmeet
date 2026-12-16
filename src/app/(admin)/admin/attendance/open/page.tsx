@@ -7,6 +7,7 @@ import { ScanLine, Users } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { FormField } from "@/components/ui/FormControls";
+import { CheckinTimeline } from "@/components/meetings/CheckinTimeline";
 import { TimePicker24 } from "@/components/ui/TimePicker24";
 import { useFlexMeet } from "@/context/FlexMeetContext";
 import { apiErrorMessage } from "@/lib/api/client";
@@ -83,8 +84,14 @@ function OpenAttendanceContent() {
   const handleOpenSession = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
+    if (!openTime || !closeTime || !lateTime || !qrExpiryTime) {
+      setError("Lengkapi seluruh waktu check-in dengan format 24 jam (HH:mm).");
+      return;
+    }
     if (closeTime <= openTime) {
-      setError("Waktu tutup harus lebih lambat dari waktu buka.");
+      setError(
+        "Waktu tutup harus lebih lambat dari waktu buka. Check-in lintas tengah malam belum didukung."
+      );
       return;
     }
     if (lateTime < openTime || lateTime > closeTime) {
@@ -93,6 +100,10 @@ function OpenAttendanceContent() {
     }
     if (qrExpiryTime <= openTime) {
       setError("Batas berlaku QR harus lebih lambat dari waktu buka.");
+      return;
+    }
+    if (qrExpiryTime > closeTime) {
+      setError("Batas berlaku QR tidak boleh melewati waktu tutup check-in.");
       return;
     }
     setError(null);
@@ -160,6 +171,46 @@ function OpenAttendanceContent() {
               <FormField label="QR berlaku hingga" htmlFor="qr-expiry">
                 <TimePicker24 id="qr-expiry" value={qrExpiryTime} onChange={setQrExpiryTime} />
               </FormField>
+            </div>
+
+            <div className="mt-6 rounded-[10px] border border-[#d8e2f2] bg-[#f8fbff] p-4">
+              <p className="text-[13px] font-bold text-[#162644]">
+                Pratinjau jadwal check-in
+              </p>
+              <ul className="mt-2 space-y-1 text-[12.5px] text-[#4a5d7a]">
+                <li>
+                  Rapat:{" "}
+                  <span className="font-bold tabular-nums text-[#162644]">
+                    {isoToJakartaHHmm(meeting.startsAt)}–{isoToJakartaHHmm(meeting.endsAt)}
+                  </span>
+                </li>
+                <li>
+                  Check-in dibuka:{" "}
+                  <span className="font-bold tabular-nums text-[#162644]">{openTime || "—"}</span>
+                </li>
+                <li>
+                  Batas tepat waktu:{" "}
+                  <span className="font-bold tabular-nums text-[#162644]">{lateTime || "—"}</span>
+                </li>
+                <li>
+                  Check-in ditutup:{" "}
+                  <span className="font-bold tabular-nums text-[#162644]">{closeTime || "—"}</span>
+                </li>
+                <li>
+                  QR berlaku hingga:{" "}
+                  <span className="font-bold tabular-nums text-[#162644]">{qrExpiryTime || "—"}</span>
+                </li>
+              </ul>
+            </div>
+
+            <div className="mt-4">
+              <CheckinTimeline
+                startTime={isoToJakartaHHmm(meeting.startsAt)}
+                endTime={isoToJakartaHHmm(meeting.endsAt)}
+                checkinOpenTime={openTime}
+                checkinCloseTime={closeTime}
+                lateAfterTime={lateTime}
+              />
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
