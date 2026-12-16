@@ -8,6 +8,7 @@ export interface FieldProps {
   htmlFor?: string;
   error?: string;
   hint?: string;
+  required?: boolean;
   children: React.ReactNode;
   className?: string;
 }
@@ -17,6 +18,7 @@ export function FormField({
   htmlFor,
   error,
   hint,
+  required = false,
   children,
   className = "",
 }: FieldProps) {
@@ -27,6 +29,11 @@ export function FormField({
         className="block text-[13px] font-bold text-[#162644]"
       >
         {label}
+        {required && (
+          <span aria-hidden="true" className="ml-1 text-[#9f2d2d]">
+            *
+          </span>
+        )}
       </label>
       {children}
       {error && (

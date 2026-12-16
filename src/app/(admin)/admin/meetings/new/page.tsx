@@ -3,47 +3,46 @@
 import React, { Suspense, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Calendar, Check, Clock, Users } from "lucide-react";
+import { Calendar, Check, Clock, Info, MapPin, Users } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import {
-  FormField,
-  SelectInput,
-  TextInput,
-} from "@/components/ui/FormControls";
-import { Modal } from "@/components/ui/Modal";
+import { FormField, SelectInput, TextArea, TextInput } from "@/components/ui/FormControls";
+import { TimeInput24 } from "@/components/ui/TimeInput24";
+import { CheckinTimeline } from "@/components/meetings/CheckinTimeline";
+import { MeetingSummary, type MeetingSummaryData } from "@/components/meetings/MeetingSummary";
 import { useFlexMeet } from "@/context/FlexMeetContext";
 import { generateRecurringOccurrences } from "@/lib/recurrence";
-import { isPastJakartaDate, jakartaTodayIso } from "@/lib/datetime";
+import { jakartaTodayIso } from "@/lib/datetime";
+import { validateMeetingSchedule } from "@/lib/meeting-schedule";
 import { ApiError, apiErrorMessage } from "@/lib/api/client";
 import type { RecurrenceFrequency } from "@/lib/types";
+
+type Errors = Partial<Record<
+  | "title" | "description" | "location" | "date" | "startTime" | "endTime"
+  | "checkinOpenTime" | "checkinCloseTime" | "lateAfterTime" | "endDate" | "participants",
+  string
+>>;
+
+const WEEKDAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 
 function CreateMeetingContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialMode =
-    searchParams.get("type") === "recurring" ? "recurring" : "one-time";
+  const initialMode = searchParams.get("type") === "recurring" ? "recurring" : "one-time";
 
-  const { state, createOneTimeMeeting, createRecurringSeries, showToast, refresh } =
-    useFlexMeet();
-
+  const { state, createOneTimeMeeting, createRecurringSeries, showToast, refresh } = useFlexMeet();
   const today = jakartaTodayIso();
-
   const activeMembers = useMemo(
-    () =>
-      state.users.filter(
-        (u) => u.role === "member" && u.accountStatus === "active"
-      ),
+    () => state.users.filter((u) => u.role === "member" && u.accountStatus === "active"),
     [state.users]
   );
 
   const [mode, setMode] = useState<"one-time" | "recurring">(initialMode);
   const [step, setStep] = useState<"form" | "preview">("form");
-  const [rosterModalOpen, setRosterModalOpen] = useState(false);
-
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [date, setDate] = useState("");
+  const [location, setLocation] = useState("");
+  const [date, setDate] = useState(today);
   const [endDate, setEndDate] = useState("");
   const [frequency, setFrequency] = useState<RecurrenceFrequency>("weekly");
   const [startTime, setStartTime] = useState("");
@@ -54,33 +53,24 @@ function CreateMeetingContent() {
   const [countsForStreak, setCountsForStreak] = useState(true);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [rosterQuery, setRosterQuery] = useState("");
-  const rosterEditedRef = useRef(false);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Errors>({});
+  const [serverError, setServerError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const submittingRef = useRef(false);
 
   const filteredMembers = useMemo(() => {
     const q = rosterQuery.trim().toLowerCase();
     if (!q) return activeMembers;
     return activeMembers.filter(
-      (m) =>
-        m.name.toLowerCase().includes(q) ||
-        (m.memberCode ?? "").toLowerCase().includes(q)
+      (m) => m.name.toLowerCase().includes(q) || (m.memberCode ?? "").toLowerCase().includes(q)
     );
   }, [activeMembers, rosterQuery]);
 
   const weeklyWeekdayLabel = useMemo(() => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return "Sabtu";
     const [y, mo, d] = date.split("-").map(Number);
-    const weekday = new Date(Date.UTC(y, mo - 1, d)).getUTCDay();
-    const names = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
-    return names[weekday] ?? "Sabtu";
+    return WEEKDAYS[new Date(Date.UTC(y, mo - 1, d)).getUTCDay()] ?? "Sabtu";
   }, [date]);
-
-  const handleModeSwitch = (next: "one-time" | "recurring") => {
-    setMode(next);
-    setStep("form");
-    setFormError(null);
-  };
 
   const occurrences = useMemo(
     () =>
@@ -97,96 +87,103 @@ function CreateMeetingContent() {
         participantCount: selectedIds.length,
         maxOccurrences: 8,
       }),
-    [
-      date,
-      endDate,
-      frequency,
-      startTime,
-      endTime,
-      checkinOpenTime,
-      checkinCloseTime,
-      lateAfterTime,
-      selectedIds.length,
-    ]
+    [date, endDate, frequency, startTime, endTime, checkinOpenTime, checkinCloseTime, lateAfterTime, selectedIds.length]
   );
 
-  const validateBase = (): boolean => {
-    if (title.trim().length < 3) {
-      setFormError("Nama pertemuan minimal 3 karakter.");
-      return false;
-    }
-    if (!date) {
-      setFormError("Tanggal pertemuan wajib diisi.");
-      return false;
-    }
-    if (isPastJakartaDate(date)) {
-      setFormError("Tanggal pertemuan tidak boleh di masa lampau.");
-      return false;
-    }
-    if (mode === "recurring" && endDate && endDate < date) {
-      setFormError("Tanggal akhir harus sama dengan atau setelah tanggal mulai.");
-      return false;
-    }
-    if (!startTime || !endTime) {
-      setFormError("Waktu mulai dan waktu selesai wajib diisi.");
-      return false;
-    }
-    if (endTime <= startTime) {
-      setFormError("Waktu selesai harus setelah waktu mulai.");
-      return false;
-    }
-    if (!checkinOpenTime || !checkinCloseTime) {
-      setFormError("Waktu buka dan tutup check-in wajib diisi.");
-      return false;
-    }
-    if (checkinCloseTime <= checkinOpenTime) {
-      setFormError("Waktu tutup check-in harus setelah waktu buka.");
-      return false;
-    }
-    if (!lateAfterTime) {
-      setFormError("Batas terlambat wajib diisi.");
-      return false;
-    }
-    if (lateAfterTime < checkinOpenTime || lateAfterTime > checkinCloseTime) {
-      setFormError("Batas terlambat harus berada di dalam jendela check-in.");
-      return false;
-    }
-    if (selectedIds.length === 0) {
-      setFormError("Pilih minimal 1 peserta untuk pertemuan.");
-      return false;
-    }
-    setFormError(null);
-    return true;
+  const summary: MeetingSummaryData = {
+    title,
+    date,
+    startTime,
+    endTime,
+    checkinOpenTime,
+    checkinCloseTime,
+    lateAfterTime,
+    participantCount: selectedIds.length,
+    countsForStreak,
+    mode,
+    frequency,
+    endDate: endDate || undefined,
+    occurrenceCount: mode === "recurring" ? occurrences.length : undefined,
   };
 
-  const recoverFromAuthError = async (err: unknown) => {
-    // A stale browser identity (e.g. a second tab logged in as a member) is
-    // reported by the server as 401/403; re-read the real session so the UI
-    // stops showing an admin shell that the cookie no longer backs.
-    if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-      await refresh();
+  /** Field-level validation. Returns a map so each message sits near its field. */
+  const validate = (): Errors => {
+    const next: Errors = {};
+    if (title.trim().length < 3) next.title = "Nama pertemuan wajib diisi (minimal 3 karakter).";
+    if (description.trim().length > 400) next.description = "Deskripsi maksimal 400 karakter.";
+    if (location.trim().length > 120) next.location = "Lokasi maksimal 120 karakter.";
+    Object.assign(
+      next,
+      validateMeetingSchedule({ date, startTime, endTime, checkinOpenTime, checkinCloseTime, lateAfterTime })
+    );
+    if (mode === "recurring" && endDate && endDate < date) {
+      next.endDate = "Tanggal akhir harus sama dengan atau setelah tanggal mulai.";
     }
-    setFormError(apiErrorMessage(err));
+    if (mode === "recurring" && !endDate && occurrences.length === 0) {
+      next.endDate = "Rentang tanggal tidak menghasilkan jadwal pertemuan.";
+    }
+    if (selectedIds.length === 0) next.participants = "Pilih minimal 1 peserta untuk pertemuan.";
+    return next;
+  };
+
+  const handleModeSwitch = (next: "one-time" | "recurring") => {
+    setMode(next);
+    setStep("form");
+    setErrors({});
+    setServerError(null);
+  };
+
+  const toggleParticipant = (id: string) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    setErrors((prev) => ({ ...prev, participants: undefined }));
   };
 
   const handleSubmitForm = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (saving || !validateBase()) return;
-
+    if (submittingRef.current || saving) return;
+    const next = validate();
+    setErrors(next);
+    setServerError(null);
+    if (Object.keys(next).length > 0) return;
     if (mode === "recurring") {
-      if (occurrences.length === 0) {
-        setFormError("Rentang tanggal tidak menghasilkan jadwal pertemuan.");
-        return;
-      }
       setStep("preview");
       return;
     }
+    await saveOneTime();
+  };
 
+  const recoverFromAuthError = async (err: unknown) => {
+    // A stale browser identity (e.g. a second tab logged in as a member) is
+    // reported by the server as 401/403; re-read the real session so the shell
+    // stops showing an admin view the cookie no longer backs.
+    if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+      await refresh();
+    }
+  };
+
+  const applyServerError = (err: unknown) => {
+    if (err instanceof ApiError) {
+      if (err.code === "PAST_DATE_NOT_ALLOWED") {
+        setErrors((prev) => ({ ...prev, date: apiErrorMessage(err) }));
+        return;
+      }
+      if (err.code === "INVALID_DATE_RANGE") {
+        setErrors((prev) => ({ ...prev, endDate: apiErrorMessage(err) }));
+        return;
+      }
+    }
+    setServerError(apiErrorMessage(err));
+  };
+
+  const saveOneTime = async () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setSaving(true);
     try {
       await createOneTimeMeeting({
         title,
         description,
+        location,
         date,
         startTime,
         endTime,
@@ -200,18 +197,22 @@ function CreateMeetingContent() {
       router.push("/admin/meetings");
     } catch (err) {
       await recoverFromAuthError(err);
+      applyServerError(err);
     } finally {
+      submittingRef.current = false;
       setSaving(false);
     }
   };
 
   const handleSaveSeries = async () => {
-    if (saving) return;
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setSaving(true);
     try {
       const { meetings } = await createRecurringSeries({
         title,
         description,
+        location,
         frequency,
         interval: 1,
         startDate: date,
@@ -224,431 +225,288 @@ function CreateMeetingContent() {
         countsForStreak,
         participantIds: selectedIds,
       });
-      showToast(
-        "Seri berulang disimpan",
-        `${meetings.length} pertemuan berhasil dijadwalkan.`
-      );
+      showToast("Seri berulang disimpan", `${meetings.length} pertemuan berhasil dijadwalkan.`);
       router.push("/admin/meetings");
     } catch (err) {
       await recoverFromAuthError(err);
+      setServerError(apiErrorMessage(err));
       setStep("form");
     } finally {
+      submittingRef.current = false;
       setSaving(false);
     }
   };
 
-  const toggleParticipant = (id: string) => {
-    rosterEditedRef.current = true;
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
-  };
-
-  // Figma 1:1233 — Pratinjau seri
+  // Recurring review step — shows the schedule that will be created.
   if (step === "preview") {
     const visibleRows = occurrences.slice(0, 4);
     const remainingRows = occurrences.slice(4);
-    const freqLabel =
-      frequency === "weekly" ? `Setiap ${weeklyWeekdayLabel}` : "Setiap bulan";
+    const freqLabel = frequency === "weekly" ? `Setiap ${weeklyWeekdayLabel}` : "Setiap bulan";
 
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
-            Pratinjau seri
-          </h1>
-          <p className="mt-1 text-[14px] text-[#4a5d7a]">
-            Tinjau jadwal yang akan dibuat sebelum menyimpan seri.
-          </p>
+          <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">Ringkasan seri berulang</h1>
+          <p className="mt-1 text-[14px] text-[#4a5d7a]">Tinjau jadwal yang akan dibuat sebelum menyimpan seri.</p>
         </div>
 
-        <Card className="flex flex-col justify-between gap-4 p-6 sm:flex-row sm:items-center">
-          <div>
-            <h2 className="text-[20px] font-bold text-[#162644]">{title}</h2>
-            <p className="mt-1 text-[13px] text-[#4a5d7a]">
-              {freqLabel} · {startTime.replace(":", ".")}–
-              {endTime.replace(":", ".")} WIB · {occurrences.length} pertemuan
-            </p>
+        {serverError && (
+          <div role="alert" className="rounded-[8px] border border-[#f0c7c7] bg-[#fdf2f2] px-4 py-3 text-[13px] text-[#9f2d2d]">
+            {serverError}
           </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => setStep("form")}
-          >
-            Ubah pengaturan
-          </Button>
-        </Card>
+        )}
 
-        <Card className="overflow-hidden">
-          <div className="px-6 py-4">
-            <h2 className="text-[18px] font-bold text-[#162644]">
-              Jadwal yang akan dibuat
-            </h2>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[600px] border-collapse text-left">
-              <thead>
-                <tr className="h-[41px] bg-[#e8eff9] text-[12px] font-bold text-[#4a5d7a]">
-                  <th className="px-6 font-bold">Tanggal</th>
-                  <th className="px-4 font-bold">Waktu</th>
-                  <th className="px-4 font-bold">Jendela check-in</th>
-                  <th className="px-6 font-bold">Peserta</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#d8e2f2] text-[13.5px]">
-                {visibleRows.map((occ) => (
-                  <tr key={occ.dateStr} className="h-[60px] bg-white">
-                    <td className="px-6 font-bold text-[#162644]">
-                      {occ.dateLabel}
-                    </td>
-                    <td className="px-4 text-[#4a5d7a]">
-                      {occ.timeRangeLabel}
-                    </td>
-                    <td className="px-4 text-[#4a5d7a]">
-                      {occ.checkinWindowLabel}
-                    </td>
-                    <td className="px-6 font-bold text-[#2052a0]">
-                      {occ.participantCount}
-                    </td>
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_340px] lg:items-start">
+          <Card className="overflow-hidden">
+            <div className="px-6 py-4">
+              <h2 className="text-[18px] font-bold text-[#162644]">Jadwal yang akan dibuat</h2>
+              <p className="mt-1 text-[13px] text-[#4a5d7a]">{freqLabel} · {occurrences.length} pertemuan</p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[600px] border-collapse text-left">
+                <thead>
+                  <tr className="h-[41px] bg-[#e8eff9] text-[12px] font-bold text-[#4a5d7a]">
+                    <th className="px-6 font-bold">Tanggal</th>
+                    <th className="px-4 font-bold">Waktu</th>
+                    <th className="px-4 font-bold">Jendela check-in</th>
+                    <th className="px-6 font-bold">Peserta</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+                </thead>
+                <tbody className="divide-y divide-[#d8e2f2] text-[13.5px]">
+                  {visibleRows.map((occ) => (
+                    <tr key={occ.dateStr} className="h-[60px] bg-white">
+                      <td className="px-6 font-bold text-[#162644]">{occ.dateLabel}</td>
+                      <td className="px-4 text-[#4a5d7a]">{occ.timeRangeLabel}</td>
+                      <td className="px-4 text-[#4a5d7a]">{occ.checkinWindowLabel}</td>
+                      <td className="px-6 font-bold text-[#2052a0]">{occ.participantCount}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {remainingRows.length > 0 && (
+              <p className="border-t border-[#d8e2f2] px-6 py-3 text-[12.5px] text-[#4a5d7a]">
+                {remainingRows.length} jadwal berikutnya ·{" "}
+                {remainingRows.map((r) => r.dateLabel.replace(/^[^,]+,\s*/, "")).join(", ")}
+              </p>
+            )}
+          </Card>
+
+          <Card className="p-6">
+            <h2 className="text-[18px] font-bold text-[#162644]">Ringkasan</h2>
+            <div className="mt-3"><MeetingSummary data={summary} /></div>
+          </Card>
+        </div>
 
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-          <p className="text-[13px] text-[#4a5d7a]">
-            {remainingRows.length > 0
-              ? `${remainingRows.length} jadwal berikutnya · ${remainingRows
-                  .map((r) => r.dateLabel.replace(/^[^,]+,\s*/, ""))
-                  .join(", ")}`
-              : `Total ${occurrences.length} pertemuan siap dijadwalkan.`}
-          </p>
-          <Button
-            onClick={handleSaveSeries}
-            disabled={saving}
-            className="min-w-[160px]"
-          >
-            {saving ? "Menyimpan..." : "Simpan seri"}
-          </Button>
+          <p className="text-[13px] text-[#4a5d7a]">Pastikan jadwal sudah benar sebelum menyimpan.</p>
+          <div className="flex gap-3">
+            <Button variant="secondary" onClick={() => setStep("form")} disabled={saving}>Ubah pengaturan</Button>
+            <Button onClick={handleSaveSeries} disabled={saving} className="min-w-[160px]">
+              {saving ? "Menyimpan..." : "Simpan seri"}
+            </Button>
+          </div>
         </div>
       </div>
     );
   }
 
-  // Figma 1:1051 (Buat pertemuan) & 1:1138 (Buat seri berulang)
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
           {mode === "recurring" ? "Buat seri berulang" : "Buat pertemuan"}
         </h1>
-        <p className="mt-1 text-[14px] text-[#4a5d7a]">
-          Tentukan jadwal, peserta, dan aturan kehadiran.
-        </p>
+        <p className="mt-1 text-[14px] text-[#4a5d7a]">Isi langkah-langkah di bawah, lalu periksa ringkasan sebelum menyimpan.</p>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_310px] lg:items-start">
-        <Card className="p-6">
-          <h2 className="text-[18px] font-bold text-[#162644]">
-            Detail pertemuan
-          </h2>
-
-          {/* Segmented Switch */}
-          <div className="mt-4 inline-flex gap-2">
-            <button
-              type="button"
-              onClick={() => handleModeSwitch("one-time")}
-              className={`h-[40px] rounded-[8px] px-6 text-[13px] font-bold transition-colors cursor-pointer ${
-                mode === "one-time"
-                  ? "bg-[#183a71] text-white"
-                  : "border border-[#d8e2f2] bg-white text-[#162644] hover:bg-[#f7faff]"
-              }`}
-            >
-              Satu kali
-            </button>
-            <button
-              type="button"
-              onClick={() => handleModeSwitch("recurring")}
-              className={`h-[40px] rounded-[8px] px-6 text-[13px] font-bold transition-colors cursor-pointer ${
-                mode === "recurring"
-                  ? "bg-[#183a71] text-white"
-                  : "border border-[#d8e2f2] bg-white text-[#162644] hover:bg-[#f7faff]"
-              }`}
-            >
-              Berulang
-            </button>
-          </div>
-
-          {formError && (
-            <div
-              role="alert"
-              className="mt-4 rounded-[8px] border border-[#d8e2f2] bg-[#eaf0f9] px-4 py-3 text-[13px] text-[#162644]"
-            >
-              {formError}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmitForm} noValidate className="mt-5 space-y-4">
-            <FormField label="Nama pertemuan" htmlFor="mtg-title">
-              <TextInput
-                id="mtg-title"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-              />
-            </FormField>
-
-            <FormField label="Deskripsi" htmlFor="mtg-desc">
-              <TextInput
-                id="mtg-desc"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-              />
-            </FormField>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <FormField
-                label={mode === "recurring" ? "Mulai pada" : "Tanggal"}
-                htmlFor="mtg-date"
-              >
-                <TextInput
-                  id="mtg-date"
-                  type="date"
-                  value={date}
-                  min={today}
-                  onChange={(e) => setDate(e.target.value)}
-                  rightIcon={<Calendar className="h-4 w-4" />}
-                />
-              </FormField>
-
-              <FormField label="Waktu pertemuan" htmlFor="mtg-start">
-                <div className="grid grid-cols-2 gap-2">
-                  <TextInput
-                    id="mtg-start"
-                    type="time"
-                    aria-label="Waktu mulai"
-                    value={startTime}
-                    onChange={(e) => setStartTime(e.target.value)}
-                  />
-                  <TextInput
-                    type="time"
-                    aria-label="Waktu selesai"
-                    value={endTime}
-                    onChange={(e) => setEndTime(e.target.value)}
-                  />
-                </div>
-              </FormField>
-            </div>
-
-            {mode === "recurring" && (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <FormField label="Pengulangan" htmlFor="mtg-freq">
-                  <SelectInput
-                    id="mtg-freq"
-                    value={frequency}
-                    onChange={(e) =>
-                      setFrequency(e.target.value as RecurrenceFrequency)
-                    }
-                  >
-                    <option value="weekly">Setiap 1 minggu · {weeklyWeekdayLabel}</option>
-                    <option value="monthly">Setiap 1 bulan</option>
-                  </SelectInput>
-                </FormField>
-
-                <FormField
-                  label="Tanggal akhir (opsional)"
-                  htmlFor="mtg-end-date"
-                >
-                  <TextInput
-                    id="mtg-end-date"
-                    type="date"
-                    value={endDate}
-                    min={date || today}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    rightIcon={<Calendar className="h-4 w-4" />}
-                  />
-                </FormField>
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <FormField label="Jendela check-in" htmlFor="mtg-open">
-                <div className="grid grid-cols-2 gap-2">
-                  <TextInput
-                    id="mtg-open"
-                    type="time"
-                    aria-label="Check-in dibuka"
-                    value={checkinOpenTime}
-                    onChange={(e) => setCheckinOpenTime(e.target.value)}
-                  />
-                  <TextInput
-                    type="time"
-                    aria-label="Check-in ditutup"
-                    value={checkinCloseTime}
-                    onChange={(e) => setCheckinCloseTime(e.target.value)}
-                  />
-                </div>
-              </FormField>
-
-              <FormField label="Terlambat mulai" htmlFor="mtg-late">
-                <TextInput
-                  id="mtg-late"
-                  type="time"
-                  value={lateAfterTime}
-                  onChange={(e) => setLateAfterTime(e.target.value)}
-                  rightIcon={<Clock className="h-4 w-4" />}
-                />
-              </FormField>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
-              <Link href="/admin/meetings">
-                <Button variant="secondary" size="sm">
-                  Batal
-                </Button>
-              </Link>
-              <Button type="submit" disabled={saving}>
-                {mode === "recurring"
-                  ? "Pratinjau jadwal"
-                  : saving
-                    ? "Menyimpan..."
-                    : "Simpan pertemuan"}
-              </Button>
-            </div>
-          </form>
-        </Card>
-
-        {/* Right Card: Peserta dan streak */}
-        <Card className="p-6">
-          <h2 className="text-[18px] font-bold text-[#162644]">
-            Peserta dan streak
-          </h2>
-
-          <p className="mt-4 flex items-center gap-2 text-[13.5px] text-[#4a5d7a]">
-            <Users className="h-[16px] w-[16px] text-[#2052a0]" strokeWidth={1.9} />
-            <span>{selectedIds.length} anggota aktif dipilih</span>
-          </p>
-
-          <Button
-            variant="secondary"
-            fullWidth
-            size="sm"
-            className="mt-4 relative"
-            onClick={() => setRosterModalOpen(true)}
-          >
-            <Users className="absolute left-3.5 h-[15px] w-[15px]" strokeWidth={1.9} />
-            <span>Tinjau peserta</span>
-          </Button>
-
-          <hr className="my-5 border-[#d8e2f2]" />
-
-          <label className="flex cursor-pointer items-start gap-3">
-            <button
-              type="button"
-              role="checkbox"
-              aria-checked={countsForStreak}
-              onClick={() => setCountsForStreak((v) => !v)}
-              className={`mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[4px] transition-colors cursor-pointer ${
-                countsForStreak
-                  ? "bg-[#bedaff] text-[#2052a0]"
-                  : "border border-[#d8e2f2] bg-white text-transparent"
-              }`}
-            >
-              <Check className="h-3.5 w-3.5" strokeWidth={2.8} />
-            </button>
-            <div>
-              <p className="text-[13px] font-bold text-[#162644]">
-                Hitung pertemuan dalam streak
-              </p>
-              <p className="mt-0.5 text-[12px] text-[#4a5d7a]">
-                Matikan untuk pertemuan opsional.
-              </p>
-            </div>
-          </label>
-        </Card>
-      </div>
-
-      {/* Roster Quick Review Modal */}
-      <Modal
-        open={rosterModalOpen}
-        onClose={() => setRosterModalOpen(false)}
-        title="Pilih peserta pertemuan"
-        description={`${selectedIds.length} dari ${activeMembers.length} anggota aktif dipilih.`}
-      >
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <input
-            type="search"
-            value={rosterQuery}
-            onChange={(e) => setRosterQuery(e.target.value)}
-            placeholder="Cari nama atau kode anggota"
-            aria-label="Cari anggota"
-            className="h-[38px] flex-1 min-w-[200px] rounded-[8px] border border-[#d8e2f2] bg-white px-3 text-[13px] text-[#162644] outline-none focus:border-[#2052a0]"
-          />
-          <button
-            type="button"
-            onClick={() => {
-              rosterEditedRef.current = true;
-              setSelectedIds(activeMembers.map((m) => m.id));
-            }}
-            className="h-[38px] rounded-[8px] border border-[#d8e2f2] bg-white px-3 text-[12px] font-bold text-[#162644] hover:bg-[#f7faff] cursor-pointer"
-          >
-            Pilih semua
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              rosterEditedRef.current = true;
-              setSelectedIds([]);
-            }}
-            className="h-[38px] rounded-[8px] border border-[#d8e2f2] bg-white px-3 text-[12px] font-bold text-[#162644] hover:bg-[#f7faff] cursor-pointer"
-          >
-            Hapus pilihan
-          </button>
+      {serverError && (
+        <div role="alert" className="rounded-[8px] border border-[#f0c7c7] bg-[#fdf2f2] px-4 py-3 text-[13px] text-[#9f2d2d]">
+          {serverError}
         </div>
-        <div className="max-h-[280px] space-y-2 overflow-y-auto pr-1">
-          {activeMembers.length === 0 && (
-            <p className="rounded-[8px] border border-[#d8e2f2] bg-[#f8fbff] px-3.5 py-3 text-[13px] text-[#4a5d7a]">
-              Belum ada anggota aktif yang dapat dipilih.
-            </p>
-          )}
-          {filteredMembers.map((member) => {
-            const included = selectedIds.includes(member.id);
-            return (
-              <div
-                key={member.id}
-                className="flex items-center justify-between rounded-[8px] border border-[#d8e2f2] px-3.5 py-2.5"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-[13.5px] font-bold text-[#162644]">
-                    {member.name}
-                  </p>
-                  <p className="text-[11.5px] text-[#4a5d7a]">
-                    {member.memberCode || "—"}
-                  </p>
-                </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_330px] lg:items-start">
+        <div className="space-y-5">
+          <Card className="p-6">
+            <h2 className="text-[18px] font-bold text-[#162644]">A. Informasi pertemuan</h2>
+            <p className="mt-1 text-[13px] text-[#4a5d7a]">Nama dan detail dasar pertemuan.</p>
+
+            <div className="mt-4 inline-flex gap-2">
+              {(["one-time", "recurring"] as const).map((value) => (
                 <button
+                  key={value}
                   type="button"
-                  onClick={() => toggleParticipant(member.id)}
-                  className={`h-[28px] rounded-[5px] px-3 text-[11px] font-bold cursor-pointer ${
-                    included
-                      ? "bg-[#deebff] text-[#2052a0]"
-                      : "bg-[#e8eff9] text-[#4a5d7a]"
+                  onClick={() => handleModeSwitch(value)}
+                  className={`h-[40px] rounded-[8px] px-6 text-[13px] font-bold transition-colors cursor-pointer ${
+                    mode === value ? "bg-[#183a71] text-white" : "border border-[#d8e2f2] bg-white text-[#162644] hover:bg-[#f7faff]"
                   }`}
                 >
-                  {included ? "Disertakan" : "Dikecualikan"}
+                  {value === "one-time" ? "Satu kali" : "Berulang"}
+                </button>
+              ))}
+            </div>
+
+            <form onSubmit={handleSubmitForm} noValidate className="mt-5 space-y-4">
+              <FormField label="Nama pertemuan" htmlFor="mtg-title" required error={errors.title}>
+                <TextInput
+                  id="mtg-title"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  aria-invalid={Boolean(errors.title)}
+                  placeholder="Contoh: Sync Tim Mingguan"
+                />
+              </FormField>
+
+              <FormField label="Deskripsi (opsional)" htmlFor="mtg-desc" error={errors.description} hint="Agenda atau catatan singkat pertemuan.">
+                <TextArea id="mtg-desc" value={description} onChange={(e) => setDescription(e.target.value)} className="min-h-[80px]" />
+              </FormField>
+
+              <FormField label="Lokasi (opsional)" htmlFor="mtg-location" error={errors.location} hint="Ruangan atau tautan pertemuan.">
+                <TextInput id="mtg-location" value={location} onChange={(e) => setLocation(e.target.value)} rightIcon={<MapPin className="h-4 w-4" />} />
+              </FormField>
+
+              <hr className="border-[#d8e2f2]" />
+              <h2 className="text-[18px] font-bold text-[#162644]">B. Jadwal pertemuan</h2>
+              <p className="text-[13px] text-[#4a5d7a]">Semua waktu memakai format 24 jam (WIB).</p>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <FormField label={mode === "recurring" ? "Mulai pada" : "Tanggal"} htmlFor="mtg-date" required error={errors.date}>
+                  <TextInput id="mtg-date" type="date" value={date} min={today} onChange={(e) => setDate(e.target.value)} rightIcon={<Calendar className="h-4 w-4" />} />
+                </FormField>
+                <FormField label="Waktu mulai" htmlFor="mtg-start" required error={errors.startTime} hint="Waktu mulai adalah waktu ketika rapat dimulai.">
+                  <TimeInput24 id="mtg-start" aria-label="Waktu mulai" value={startTime} onChange={setStartTime} aria-invalid={Boolean(errors.startTime)} />
+                </FormField>
+                <FormField label="Waktu selesai" htmlFor="mtg-end" required error={errors.endTime} hint="Waktu selesai adalah waktu ketika rapat berakhir.">
+                  <TimeInput24 id="mtg-end" aria-label="Waktu selesai" value={endTime} onChange={setEndTime} aria-invalid={Boolean(errors.endTime)} />
+                </FormField>
+              </div>
+
+              {mode === "recurring" && (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <FormField label="Pengulangan" htmlFor="mtg-freq">
+                    <SelectInput id="mtg-freq" value={frequency} onChange={(e) => setFrequency(e.target.value as RecurrenceFrequency)}>
+                      <option value="weekly">Setiap 1 minggu · {weeklyWeekdayLabel}</option>
+                      <option value="monthly">Setiap 1 bulan</option>
+                    </SelectInput>
+                  </FormField>
+                  <FormField label="Tanggal akhir (opsional)" htmlFor="mtg-end-date" error={errors.endDate} hint="Kosongkan untuk 8 jadwal pertama.">
+                    <TextInput id="mtg-end-date" type="date" value={endDate} min={date || today} onChange={(e) => setEndDate(e.target.value)} rightIcon={<Calendar className="h-4 w-4" />} />
+                  </FormField>
+                </div>
+              )}
+
+              <hr className="border-[#d8e2f2]" />
+              <h2 className="text-[18px] font-bold text-[#162644]">C. Pengaturan check-in</h2>
+              <p className="text-[13px] text-[#4a5d7a]">
+                Check-in adalah proses peserta menandai kehadiran. Atur kapan jendelanya dibuka dan kapan disebut terlambat.
+              </p>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <FormField label="Buka check-in" htmlFor="mtg-open" required error={errors.checkinOpenTime} hint="Peserta mulai boleh check-in.">
+                  <TimeInput24 id="mtg-open" aria-label="Buka check-in" value={checkinOpenTime} onChange={setCheckinOpenTime} aria-invalid={Boolean(errors.checkinOpenTime)} />
+                </FormField>
+                <FormField label="Batas keterlambatan" htmlFor="mtg-late" required error={errors.lateAfterTime} hint="Setelah jam ini, kehadiran dicatat terlambat.">
+                  <TimeInput24 id="mtg-late" aria-label="Batas keterlambatan" value={lateAfterTime} onChange={setLateAfterTime} aria-invalid={Boolean(errors.lateAfterTime)} />
+                </FormField>
+                <FormField label="Tutup check-in" htmlFor="mtg-close" required error={errors.checkinCloseTime} hint="Peserta tidak bisa check-in lagi.">
+                  <TimeInput24 id="mtg-close" aria-label="Tutup check-in" value={checkinCloseTime} onChange={setCheckinCloseTime} aria-invalid={Boolean(errors.checkinCloseTime)} />
+                </FormField>
+              </div>
+
+              <div className="rounded-[10px] border border-[#d8e2f2] bg-white p-4">
+                <p className="flex items-center gap-2 text-[13px] font-bold text-[#162644]">
+                  <Info className="h-[15px] w-[15px] text-[#2052a0]" strokeWidth={1.9} /> Contoh: rapat mulai 09:00
+                </p>
+                <p className="mt-1 text-[12.5px] leading-relaxed text-[#4a5d7a]">
+                  Check-in dibuka 08:55 · batas tepat waktu 09:10 · check-in ditutup 09:20.
+                </p>
+                <div className="mt-3">
+                  <CheckinTimeline startTime={startTime} endTime={endTime} checkinOpenTime={checkinOpenTime} checkinCloseTime={checkinCloseTime} lateAfterTime={lateAfterTime} />
+                </div>
+              </div>
+
+              <hr className="border-[#d8e2f2]" />
+              <h2 className="text-[18px] font-bold text-[#162644]">D. Peserta</h2>
+              <p className="text-[13px] text-[#4a5d7a]">{activeMembers.length} anggota aktif tersedia.</p>
+              {errors.participants && <p role="alert" className="text-[12px] font-medium text-[#9f2d2d]">{errors.participants}</p>}
+
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="search"
+                  value={rosterQuery}
+                  onChange={(e) => setRosterQuery(e.target.value)}
+                  placeholder="Cari nama atau kode anggota"
+                  aria-label="Cari anggota"
+                  className="h-[38px] min-w-[200px] flex-1 rounded-[8px] border border-[#d8e2f2] bg-white px-3 text-[13px] text-[#162644] outline-none focus:border-[#2052a0]"
+                />
+                <button type="button" onClick={() => setSelectedIds((prev) => [...new Set([...prev, ...filteredMembers.map((m) => m.id)])])} className="h-[38px] rounded-[8px] border border-[#d8e2f2] bg-white px-3 text-[12px] font-bold text-[#162644] hover:bg-[#f7faff] cursor-pointer">
+                  Pilih semua hasil pencarian
+                </button>
+                <button type="button" onClick={() => setSelectedIds([])} className="h-[38px] rounded-[8px] border border-[#d8e2f2] bg-white px-3 text-[12px] font-bold text-[#162644] hover:bg-[#f7faff] cursor-pointer">
+                  Hapus semua pilihan
                 </button>
               </div>
-            );
-          })}
+
+              <p className="text-[13px] font-bold text-[#2052a0]">{selectedIds.length} peserta dipilih</p>
+
+              <div className="max-h-[280px] space-y-2 overflow-y-auto rounded-[10px] border border-[#d8e2f2] p-2">
+                {activeMembers.length === 0 && (
+                  <p className="rounded-[8px] bg-[#f8fbff] px-3.5 py-3 text-[13px] text-[#4a5d7a]">Belum ada anggota aktif yang dapat dipilih.</p>
+                )}
+                {filteredMembers.map((member) => {
+                  const included = selectedIds.includes(member.id);
+                  return (
+                    <label key={member.id} className="flex cursor-pointer items-center justify-between gap-3 rounded-[8px] px-2 py-2 hover:bg-[#f7faff]">
+                      <span className="flex min-w-0 items-center gap-3">
+                        <input type="checkbox" checked={included} onChange={() => toggleParticipant(member.id)} className="h-[18px] w-[18px] shrink-0 accent-[#183a71]" />
+                        <span className="min-w-0">
+                          <span className="block truncate text-[13.5px] font-bold text-[#162644]">{member.name}</span>
+                          <span className="block text-[11.5px] text-[#4a5d7a]">{member.memberCode || "—"}</span>
+                        </span>
+                      </span>
+                      <span className={`text-[11px] font-bold ${included ? "text-[#2052a0]" : "text-[#8aa2c4]"}`}>{included ? "Dipilih" : "Tidak"}</span>
+                    </label>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
+                <Link href="/admin/meetings"><Button variant="secondary" size="sm">Batal</Button></Link>
+                <Button type="submit" disabled={saving}>
+                  {mode === "recurring" ? "Tinjau jadwal" : saving ? "Menyimpan..." : "Simpan pertemuan"}
+                </Button>
+              </div>
+            </form>
+          </Card>
         </div>
-        <div className="mt-5 flex justify-end">
-          <Button size="sm" onClick={() => setRosterModalOpen(false)}>
-            Selesai
-          </Button>
+
+        <div className="space-y-5">
+          <Card className="p-6">
+            <h2 className="text-[18px] font-bold text-[#162644]">E. Ringkasan</h2>
+            <p className="mt-1 text-[13px] text-[#4a5d7a]">Ringkasan ini diperbarui mengikuti isian kamu.</p>
+            <div className="mt-3"><MeetingSummary data={summary} /></div>
+          </Card>
+
+          <Card className="p-6">
+            <label className="flex cursor-pointer items-start gap-3">
+              <input type="checkbox" checked={countsForStreak} onChange={(e) => setCountsForStreak(e.target.checked)} className="mt-0.5 h-[18px] w-[18px] shrink-0 accent-[#183a71]" />
+              <span>
+                <span className="flex items-center gap-1.5 text-[13px] font-bold text-[#162644]"><Check className="h-3.5 w-3.5" strokeWidth={2.8} />Hitung pertemuan dalam streak</span>
+                <span className="mt-0.5 block text-[12px] text-[#4a5d7a]">Matikan untuk pertemuan opsional.</span>
+              </span>
+            </label>
+            <div className="mt-4 flex items-center gap-2 text-[13px] text-[#4a5d7a]">
+              <Users className="h-[16px] w-[16px] text-[#2052a0]" strokeWidth={1.9} />
+              <span>{selectedIds.length} dari {activeMembers.length} anggota aktif dipilih</span>
+            </div>
+            <div className="mt-3 flex items-center gap-2 text-[12.5px] text-[#4a5d7a]">
+              <Clock className="h-[14px] w-[14px] text-[#2052a0]" strokeWidth={1.9} />
+              <span>Waktu ditulis 24 jam, misalnya 16:20 WIB.</span>
+            </div>
+          </Card>
         </div>
-      </Modal>
+      </div>
     </div>
   );
 }

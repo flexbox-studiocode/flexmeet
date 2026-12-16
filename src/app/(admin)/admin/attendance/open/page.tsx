@@ -3,10 +3,11 @@
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Clock, ScanLine, Users } from "lucide-react";
+import { ScanLine, Users } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { FormField, TextInput } from "@/components/ui/FormControls";
+import { FormField } from "@/components/ui/FormControls";
+import { TimeInput24 } from "@/components/ui/TimeInput24";
 import { useFlexMeet } from "@/context/FlexMeetContext";
 import { apiErrorMessage } from "@/lib/api/client";
 import { formatDayLongDateNoYear, formatTimeRangeWib, pad2 } from "@/lib/format";
@@ -143,45 +144,21 @@ function OpenAttendanceContent() {
           <form onSubmit={handleOpenSession} className="mt-5 space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <FormField label="Buka pukul" htmlFor="open-time">
-                <TextInput
-                  id="open-time"
-                  type="time"
-                  value={openTime}
-                  onChange={(e) => setOpenTime(e.target.value)}
-                  rightIcon={<Clock className="h-4 w-4" />}
-                />
+                <TimeInput24 id="open-time" value={openTime} onChange={setOpenTime} />
               </FormField>
 
               <FormField label="Tutup pukul" htmlFor="close-time">
-                <TextInput
-                  id="close-time"
-                  type="time"
-                  value={closeTime}
-                  onChange={(e) => setCloseTime(e.target.value)}
-                  rightIcon={<Clock className="h-4 w-4" />}
-                />
+                <TimeInput24 id="close-time" value={closeTime} onChange={setCloseTime} />
               </FormField>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <FormField label="Terlambat mulai" htmlFor="late-time">
-                <TextInput
-                  id="late-time"
-                  type="time"
-                  value={lateTime}
-                  onChange={(e) => setLateTime(e.target.value)}
-                  rightIcon={<Clock className="h-4 w-4" />}
-                />
+                <TimeInput24 id="late-time" value={lateTime} onChange={setLateTime} />
               </FormField>
 
               <FormField label="QR berlaku hingga" htmlFor="qr-expiry">
-                <TextInput
-                  id="qr-expiry"
-                  type="time"
-                  value={qrExpiryTime}
-                  onChange={(e) => setQrExpiryTime(e.target.value)}
-                  rightIcon={<Clock className="h-4 w-4" />}
-                />
+                <TimeInput24 id="qr-expiry" value={qrExpiryTime} onChange={setQrExpiryTime} />
               </FormField>
             </div>
 
