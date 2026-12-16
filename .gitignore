@@ -31,3 +31,6 @@ next-env.d.ts
 .lerd.yaml
 .node-version
 scripts/inspect-tmp.ts
+
+# Deployment secrets (never commit)
+.deploy-secrets/

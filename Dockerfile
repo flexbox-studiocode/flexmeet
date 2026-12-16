@@ -19,6 +19,15 @@ RUN npm ci
 FROM node:${NODE_VERSION}-alpine AS builder
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
+# NEXT_PUBLIC_* values are inlined into the client + middleware bundles at build
+# time. Declared as ARGs so Coolify can pass them via --build-arg (values are
+# public by definition; server secrets are injected only at runtime).
+ARG NEXT_PUBLIC_USE_MOCK_API=false
+ARG NEXT_PUBLIC_API_BASE_URL=/api
+ARG NEXT_PUBLIC_DEFAULT_TIMEZONE=Asia/Jakarta
+ENV NEXT_PUBLIC_USE_MOCK_API=${NEXT_PUBLIC_USE_MOCK_API} \
+    NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL} \
+    NEXT_PUBLIC_DEFAULT_TIMEZONE=${NEXT_PUBLIC_DEFAULT_TIMEZONE}
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # Build does not need a live database: getDb() is lazy and auth resolves a
