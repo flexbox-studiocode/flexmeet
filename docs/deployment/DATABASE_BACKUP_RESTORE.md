@@ -8,13 +8,16 @@
 
 ## Schedule (Cron on VPS)
 
-| Job | Schedule | Command | Target |
-|-----|----------|---------|--------|
-| Database dump | 02:00 daily | `pg_dump --format=custom --no-owner --no-privileges` | `/data/backups/flexmeet-<date>.dump` |
-| Evidence archive | 02:30 daily | `tar czf` | `/data/backups/flexmeet-evidence-<date>.tar.gz` |
+Single job: `/etc/cron.d/flexmeet-backup` runs `/usr/local/sbin/flexmeet-backup.sh` daily at 02:00, logging to `/var/log/flexmeet-backup.log`.
 
-Cron files: `/etc/cron.d/flexmeet-backup`, `/etc/cron.d/flexmeet-evidence`.
-Backups kept on the VPS host outside the database volume; implement off-host copy/retention policy (7 daily / 4 weekly / 3 monthly) as next step.
+Script does:
+
+1. `docker exec <db> pg_dump -U flexmeet_migrator -d flexmeet_production --format=custom --no-owner --no-privileges` → docker cp → `/data/backups/flexmeet-<date>.dump`.
+2. `docker cp <app>:/app/.data/evidence` → tar → `/data/backups/flexmeet-evidence-<date>.tar.gz`.
+3. Promotes copies to `weekly/` on Sunday and `monthly/` on the 1st.
+4. Retention: daily 7, weekly 4, monthly 3 (pruned by count).
+
+Backups live on the VPS host at `/data/backups` (outside the DB volume).
 
 ## Backup Command Examples
 

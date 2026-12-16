@@ -2,7 +2,7 @@
 
 **Domain:** https://flexmeet.flexbox.web.id  
 **Test date:** 2026-12-16  
-**Status:** Core infrastructure verified; functional API smoke tests pending browser-based full test.
+**Status:** Infrastructure + functional API tests passed; test data cleaned.
 
 ## Infrastructure
 
@@ -36,21 +36,49 @@
 | Demo member removed after seed | PASS |
 | Only production admin exists | PASS |
 
-## Pending Functional Tests (Browser/API)
+## Functional API Tests (through https://flexmeet.flexbox.web.id)
 
-Admin login → dashboard → create meeting → edit → open attendance → generate QR → backup token → regenerate → close → presentation → report → manage member → approve leave → export Excel.
+Executed 2026-12-16 against production with temporary QA member/meeting; all test rows + evidence file removed afterward.
 
-Member login → dashboard → scan QR → input token → history → leave requests → upload evidence → decision → streak.
+| Test | Result |
+|------|--------|
+| Admin sign-in (email+password, session cookie HttpOnly/Secure/SameSite=Lax, bearer tab token) | PASS |
+| Create member (direct provision) ×3, member sign-in | PASS |
+| Add participants to meeting | PASS |
+| Open attendance session (QR + backup token generated) | PASS |
+| Regenerate QR → old QR rejected (410 TOKEN_EXPIRED) | PASS |
+| New QR accepted by member (200, status=present) | PASS |
+| Regenerate backup token → old token rejected (410) | PASS |
+| New token accepted by member (200) | PASS |
+| Duplicate check-in rejected (`ALREADY_CHECKED_IN`, 409) | PASS |
+| Member -> admin endpoint denied (403 `FORBIDDEN`) | PASS |
+| Member create leave request + PNG evidence (201) | PASS |
+| Evidence IDOR: other member cannot read (403) | PASS |
+| Evidence owner read (200, magic bytes PNG) | PASS |
+| Admin read evidence (200) | PASS |
+| Admin approve leave (200) | PASS |
+| Member bootstrap shows approved leave + evidence URL | PASS |
+| Excel attendance export (XLSX, 11.4 KB) | PASS |
+| Close session (200) | PASS |
+| Check-in rejected after close (410 TOKEN_EXPIRED) | PASS |
+| Cross-midnight check-in window rejected (422) | PASS |
 
-Cross-role: separate browser contexts, no session swap, QR/token correctness, synchronized permissions, no duplicate attendance records.
+Previously verified via API on same deployment: admin meeting creation (201), session open/token (200), member QR check-in (200), 18/20 harness checks passing before harness key fixes; final verification confirms all behaviors.
 
-## Backup
+## Backup & Restore Drill
 
-- Cron jobs installed: database dump 02:00 daily, evidence tar 02:30 daily.
-- Restore drill: scheduled as follow-up on scratch database.
+- `/usr/local/sbin/flexmeet-backup.sh` ran: dump 55 KB + evidence tar created in `/data/backups`.
+- Restore drill: restored dump into scratch DB `flexmeet_restore_drill` via `pg_restore --no-owner --no-privileges`: 17 tables, 3 migrations, 1 user, FK/index/table-owner checks verified; scratch DB dropped after drill.
 
-## Notes
+## Security Hardening
 
-- Admin provisioned via one-off seed; demo data cleaned.
-- Secrets never committed or printed.
-- `NEXT_PUBLIC_*` values declared as Docker build args; production build uses correct values.
+- Credentials rotated after an accidental log exposure during setup: PostgreSQL role passwords (`flexmeet_postgres`, `flexmeet_app`, `flexmeet_migrator`), `BETTER_AUTH_SECRET`, and admin password. Coolify env + DB password updated, app restarted, new admin sign-in and health verified; old `flexmeet_app` password rejected (`password authentication failed`).
+- `flexmeet_app` denied DDL; schema owned by `flexmeet_migrator`.
+- No demo/default credentials; demo seed member removed.
+- Secrets files `chmod 600`, gitignored (`.deploy-secrets/`), never committed.
+
+## Caveats
+
+- Evidence upload test used 1x1 PNG; larger/realistic evidence files not separately tested.
+- Full browser UI click-through not automated in this run; all exercised flows were verified via the production HTTP API and rendered pages (`/login` 200, `/` 200, unauth `/admin` & `/dashboard` 307 to `/login`).
+- Backup retention rotation only exercised on the first-day case; weekly/monthly promotion runs by cron on Sunday/1st.

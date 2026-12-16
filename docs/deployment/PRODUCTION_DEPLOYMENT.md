@@ -4,7 +4,7 @@
 **Branch:** main  
 **Coolify:** 4.7.11  
 **Deployed image:** qezuatyfkksgygh4lklhoefk:a60ed668b590a26242b629c080721ac7ee8f06f4  
-**Application container:** qezuatyfkksgygh4lklhoefk-20261216T105523  
+**Application container:** qezuatyfkksgygh4lklhoefk-* (latest restart 2026-12-16T11:15Z)  
 **Database:** flexmeet-prod (PostgreSQL 18.7, container bb0smdy1mo3w94qao5l6nvq0)
 
 ## Architecture
