@@ -62,10 +62,12 @@ privat, bukan `public/`.
 
 - **Dashboard** — KPI anggota, kehadiran hari ini, pertemuan mendatang, izin
   menunggu.
-- **Pertemuan** — daftar pertemuan, buat pertemuan sekali, buat seri berulang
-  dengan pratinjau occurrence, kelola peserta.
+- **Pertemuan** — daftar pertemuan (hapus/batalkan lewat dialog konfirmasi),
+  form buat pertemuan sekali/seri berulang dengan bagian Informasi, Jadwal,
+  Pengaturan check-in, Peserta, dan Ringkasan; peserta dipilih eksplisit lewat
+  pencarian + pilih semua hasil + hapus pilihan.
 - **Kontrol Absensi** — buka/tutup sesi, QR asli yang bisa dipindai, regenerate
-  QR, generate/sembunyikan token cadangan, statistik check-in, modal konfirmasi
+  QR, generate/sembunyikan token cadangan, statistik check-in, dialog konfirmasi
   tutup sesi + hasil akhir.
 - **Anggota** — daftar/filter anggota, buat akun (status `invited`), detail
   anggota, tangguhkan/aktifkan kembali.
@@ -358,6 +360,12 @@ Catatan:
 - Seri berulang menghasilkan occurrence individual (default maksimum **8** per
   pembuatan) dengan roster & sesi masing-masing.
 - Recurrence `weekly`/`monthly`; tanggal akhir bulan di-clamp (31 Jan → 28/29 Feb).
+- Validasi jadwal (dipakai form **dan** API): semua waktu `HH:mm` 24 jam zona
+  Asia/Jakarta, `checkinOpensAt <= startsAt < lateAfter <= checkinClosesAt < endsAt`.
+  Check-in boleh dibuka sebelum rapat mulai dan batas terlambat boleh setelah
+  rapat mulai, tetapi tidak boleh melewati jendela check-in. Tanggal lampau,
+  format waktu tidak valid, selesai <= mulai, dan pertemuan lintas tengah malam
+  ditolak dengan pesan yang jelas. Backend selalu memvalidasi ulang.
 
 ### 3. Sesi absensi
 
@@ -615,8 +623,12 @@ Cakupan:
 - `tests/unit/validation.test.ts` — login, aktivasi, token, alasan izin/koreksi.
 - `tests/unit/server-crypto.test.ts` — HMAC/AES round-trip.
 - `tests/unit/server-serialize.test.ts` / `server-utils.test.ts` — mapping DTO.
+- `tests/unit/meeting-schedule.test.ts` — parsing `HH:mm`, batas 00:00/23:59,
+  urutan jendela check-in, dan penolakan lintas tengah malam.
 - `tests/integration/db.test.ts` — uji akses DB (butuh `DATABASE_URL`; di-skip
   bila env tidak ada).
+- `tests/integration/meetings.test.ts` — jadwal valid/tidak valid, hapus hanya
+  tanpa riwayat, batal menyimpan riwayat (PostgreSQL asli).
 
 ### E2E (Playwright)
 
@@ -637,7 +649,12 @@ Skenario:
    kontrol absensi (token/QR/tutup sesi), buka sesi, buat anggota, suspend/
    reactivate, koreksi kehadiran, log audit, setujui izin, laporan, pengaturan.
 3. **Responsive audit** — cek horizontal overflow di 360/390/768/1024/1440/1920 px
-   untuk 17 route.
+   untuk 15 route (satu test per viewport agar Chromium tidak kehabisan memori).
+4. **UX revisi pertemuan** (`tests/e2e/meeting-ux.spec.ts`) — dialog konfirmasi
+   hapus/batal (detail objek, focus trap, Escape, focus kembali ke trigger),
+   form kosong + error per field, 09:00/16:20/23:59, waktu tidak valid, selesai
+   lebih awal, batas terlambat di luar jendela, pemilihan peserta, dan seri
+   berulang.
 
 E2E **real HTTP + PostgreSQL** terpisah (bukan mock), memakai `.env.local` mode
 nyata dan kredensial dari env:

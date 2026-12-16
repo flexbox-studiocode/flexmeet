@@ -1,6 +1,30 @@
 # Testing Report
 
-## Unit Tests
+## Ringkasan Terkini (UX revisi: dialog, form pertemuan, waktu 24 jam)
+
+- Unit + integration (Vitest): **191 lolos, 0 gagal**, 25 file.
+- E2E (Playwright, mock): **28 lolos, 0 gagal**.
+- `npx tsc --noEmit` dan `npx eslint .` → lolos.
+
+### Test baru pada siklus ini
+- `tests/unit/meeting-schedule.test.ts` (10) — parsing `HH:mm`, 00:00/23:59,
+  urutan jendela check-in, batas terlambat, lintas tengah malam.
+- `tests/integration/meetings.test.ts` (10, PostgreSQL asli) — jadwal valid
+  tersimpan, jadwal tidak valid ditolak (format, selesai lebih awal, batas
+  terlambat di luar jendela, tanggal lampau), hapus hanya tanpa riwayat,
+  batal mempertahankan riwayat, pertemuan selesai tidak bisa dihapus.
+- `tests/e2e/meeting-ux.spec.ts` (10) — dialog hapus/batal (detail objek,
+  focus trap, Escape, focus kembali), form kosong dengan error per field,
+  nilai bertahan setelah gagal simpan, 09:00/16:20/23:59, waktu tidak valid,
+  selesai lebih awal, batas terlambat salah, pencarian/pilih semua/hapus
+  peserta, dan pratinjau seri berulang.
+
+### Catatan infrastruktur
+- `tests/setup-env.ts` memuat `.env.local` lewat `setupFiles`, jadi integration
+  test PostgreSQL berjalan lokal tanpa `source .env.local`; env shell/CI tetap
+  menang. Tanpa `DATABASE_URL` suite tetap auto-skip.
+
+## Unit Tests (baseline M0–M5)
 - **155 tests passed**, 0 failed across 21 test files.
 - Files: `tests/unit/` (crypto, serialization, validation, rate‑limit, member provisioning, datetime, dashboard metrics, server utils, card export, member identity card, server crypto, server serialize, serialize member, bootstrap classify, streak, qr‑export, db‑config, bootstrap snapshot).
 - New tests: `tests/unit/api-client.test.ts` (15 tests covering empty/JSON/text/HTML/network/timeout/abort/HTTP‑error responses), `tests/unit/qr-export.test.ts` (2 tests verifying PDF generation).

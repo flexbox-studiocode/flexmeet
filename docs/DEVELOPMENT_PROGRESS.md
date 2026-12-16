@@ -209,3 +209,93 @@ npm run test:e2e:http
 - Tidak ada deployment ke produksi, VPS, Coolify, atau hosting.
 - Tidak ada rahasia, token, atau kredensial yang di-commit.
 - Semua commit menggunakan conventional commits dan sudah di-push ke `origin/main`.
+
+---
+
+## 6. Revisi UX Pertemuan (dialog konfirmasi, form, waktu 24 jam)
+
+### 6.1 Ringkasan
+
+- Dialog konfirmasi modern menggantikan `window.confirm`/`alert` pada semua alur
+  bisnis: hapus/batalkan pertemuan, tutup absensi, perbarui QR, buat token baru,
+  setujui/tolak izin.
+- Form `/admin/meetings/new` disusun ulang menjadi lima bagian: **A Informasi
+  pertemuan**, **B Jadwal**, **C Pengaturan check-in**, **D Peserta**,
+  **E Ringkasan**. Field informasi kosong saat pertama dibuka, error tampil di
+  dekat field masing-masing, dan nilai yang sudah diketik tetap ada ketika
+  penyimpanan gagal.
+- Seluruh waktu memakai `HH:mm` 24 jam zona Asia/Jakarta (tanpa AM/PM), baik di
+  form maupun di tabel/ringkasan.
+- Validasi jadwal dipusatkan di satu modul bersama frontend + backend.
+
+### 6.2 File Baru
+
+- `src/components/ui/ConfirmDialog.tsx` — dialog reusable: ikon, judul,
+  deskripsi, detail objek, konsekuensi, tombol batal + konfirmasi, `role="dialog"`,
+  `aria-modal`, Escape, focus trap, focus kembali ke pemicu, state loading, varian
+  destruktif, animasi masuk/keluar.
+- `src/components/ui/TimeInput24.tsx` — input teks `HH:mm` 24 jam (tanpa picker
+  12 jam bawaan OS), numerik di mobile, tetap bisa dioperasikan keyboard.
+- `src/components/meetings/CheckinTimeline.tsx` — visual linimasa jendela
+  check-in (buka → mulai → batas terlambat → tutup) yang ikut berubah saat nilai
+  diubah. Hanya alat bantu visual; validasi tetap di backend.
+- `src/components/meetings/MeetingSummary.tsx` — ringkasan Nama, Tanggal, Waktu
+  rapat, Jendela check-in, Batas keterlambatan, Jumlah peserta, Status streak
+  (dan jadwal yang akan dibuat untuk seri berulang).
+- `src/lib/meeting-schedule.ts` — `isValidHhmm()` + `validateMeetingSchedule()`,
+  dipakai form dan ketiga API route.
+- `tests/unit/meeting-schedule.test.ts` — 10 unit test.
+- `tests/integration/meetings.test.ts` — 10 integration test PostgreSQL asli.
+- `tests/e2e/meeting-ux.spec.ts` — 10 E2E Playwright.
+- `tests/setup-env.ts` — memuat `.env.local` untuk integration suite.
+
+### 6.3 File Diperbarui
+
+- `src/app/(admin)/admin/meetings/new/page.tsx` — form lima bagian, pemilihan
+  peserta (cari, hitung anggota aktif, pilih semua hasil pencarian, hapus semua,
+  jumlah terpilih, wajib minimal satu), penjagaan double-submit, pratinjau seri
+  berulang.
+- `src/app/(admin)/admin/meetings/page.tsx` — dialog hapus/batal; hapus hanya
+  bila belum ada riwayat kehadiran, batal menyimpan riwayat, pertemuan selesai
+  tidak menampilkan aksi.
+- `src/app/(admin)/admin/attendance/page.tsx`,
+  `src/app/(admin)/admin/meetings/[id]/presentation/page.tsx`,
+  `src/app/(admin)/admin/attendance/open/page.tsx`,
+  `src/app/(admin)/admin/permissions/[id]/page.tsx`,
+  `src/components/ui/FormControls.tsx` — dialog konfirmasi, `TimeInput24`,
+  penanda field wajib.
+- `src/server/time.ts` — `assertMeetingTimes()` mendelegasikan ke validator
+  bersama lewat konversi WIB.
+- `src/app/api/admin/meetings/route.ts`,
+  `src/app/api/admin/meeting-series/route.ts`,
+  `src/app/api/admin/meetings/[id]/route.ts` — validasi ulang jadwal di server;
+  `params` dibaca async (Next 15).
+- `src/app/globals.css` — keyframes animasi dialog.
+- `vitest.config.ts` — `setupFiles` env lokal.
+- `tests/e2e/flexmeet.spec.ts`, `tests/e2e/functional-qa.spec.ts`,
+  `tests/e2e/auth-routing.spec.ts`, `tests/e2e-http/real-http.spec.ts` —
+  disesuaikan dengan alur form dan dialog yang baru.
+- `README.md`, `BUG_FIX_REPORT.md`, `TESTING_REPORT.md` — dokumentasi.
+
+### 6.4 Aturan Validasi Jadwal
+
+`checkinOpensAt <= startsAt < lateAfter <= checkinClosesAt < endsAt`
+
+- Format wajib `HH:mm` 24 jam, nilai 00:00–23:59.
+- Check-in boleh dibuka sebelum rapat mulai; batas terlambat boleh setelah rapat
+  mulai tetapi tidak boleh melewati waktu tutup check-in.
+- Ditolak: waktu tidak valid, selesai <= mulai, jendela check-in tutup sebelum
+  dibuka, batas terlambat di luar jendela, tanggal masa lampau, rentang tanggal
+  seri terbalik, dan pertemuan lintas tengah malam (belum didukung).
+- Backend memvalidasi ulang semua aturan di atas; pesan error dari server
+  ditampilkan di dekat field terkait.
+
+### 6.5 Hasil Verifikasi
+
+- `npx tsc --noEmit` → lolos.
+- `npx eslint .` → lolos.
+- `npx vitest run` → **25 file, 191 test lolos** (termasuk 10 integration
+  PostgreSQL asli).
+- `npx playwright test` → **28 test lolos** (termasuk 10 test UX pertemuan).
+- Tidak ada `window.confirm`/`alert`/`prompt` tersisa di alur bisnis dan tidak
+  ada `type="time"`/AM/PM tersisa di `src`.
