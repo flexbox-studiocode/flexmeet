@@ -19,7 +19,10 @@ export default function MemberPermissionsPage() {
     const meetingMap = new Map(state.meetings.map((m) => [m.id, m]));
     return state.leaveRequests
       .filter((lr) => lr.userId === memberId)
-      .map((lr) => ({ request: lr, meeting: meetingMap.get(lr.meetingId) }))
+      .map((lr) => ({
+        request: lr,
+        meeting: lr.meetingId ? meetingMap.get(lr.meetingId) : undefined,
+      }))
       .filter(
         (item): item is { request: typeof item.request; meeting: NonNullable<typeof item.meeting> } =>
           Boolean(item.meeting)

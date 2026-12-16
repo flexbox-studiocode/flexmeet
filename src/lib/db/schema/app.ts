@@ -9,6 +9,7 @@ import { relations, sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -69,6 +70,11 @@ export const leaveStatusEnum = pgEnum("leave_status", [
   "approved",
   "rejected",
   "withdrawn",
+]);
+
+export const leaveRequestTypeEnum = pgEnum("leave_request_type", [
+  "meeting",
+  "period",
 ]);
 
 export const codeTypeEnum = pgEnum("attendance_code_type", [
@@ -340,9 +346,12 @@ export const leaveRequests = pgTable(
   "leave_requests",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    meetingId: uuid("meeting_id")
-      .notNull()
-      .references(() => meetings.id, { onDelete: "cascade" }),
+    meetingId: uuid("meeting_id").references(() => meetings.id, {
+      onDelete: "cascade",
+    }),
+    requestType: leaveRequestTypeEnum("request_type").default("meeting").notNull(),
+    startDate: date("start_date"),
+    endDate: date("end_date"),
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
@@ -367,6 +376,15 @@ export const leaveRequests = pgTable(
     ),
     index("leave_request_status_idx").on(table.status, table.createdAt),
     index("leave_request_user_idx").on(table.userId, table.createdAt),
+    index("leave_request_period_idx").on(
+      table.userId,
+      table.startDate,
+      table.endDate
+    ),
+    check(
+      "leave_request_target_valid",
+      sql`(${table.requestType} = 'meeting' AND ${table.meetingId} IS NOT NULL) OR (${table.requestType} = 'period' AND ${table.meetingId} IS NULL AND ${table.startDate} IS NOT NULL AND ${table.endDate} IS NOT NULL AND ${table.endDate} >= ${table.startDate})`
+    ),
   ]
 );
 

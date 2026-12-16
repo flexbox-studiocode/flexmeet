@@ -331,27 +331,88 @@ export class MockFlexMeetService implements FlexMeetService {
     const state = loadState();
     const activeUser =
       loadAuthSession()?.user || state.users.find((u) => u.id === "usr-nara")!;
+    const requestType = dto.requestType ?? "meeting";
 
-    const alreadyCheckedIn = state.attendanceRecords.some(
-      (r) =>
-        r.meetingId === dto.meetingId &&
-        r.userId === activeUser.id &&
-        (r.status === "present" || r.status === "late")
-    );
-    if (alreadyCheckedIn) {
-      throw new Error(
-        "Kamu sudah tercatat check-in untuk pertemuan ini sehingga tidak dapat mengajukan izin."
+    let meetingId: string | null = null;
+    let startDate: string | null = null;
+    let endDate: string | null = null;
+
+    if (requestType === "period") {
+      if (!dto.startDate || !dto.endDate) {
+        throw new Error("Tanggal mulai dan selesai wajib diisi.");
+      }
+      startDate = dto.startDate;
+      endDate = dto.endDate;
+      const requiredMeetingIds = state.meetings
+        .filter((m) => {
+          if (m.status === "cancelled") return false;
+          if (!m.participantIds.includes(activeUser.id)) return false;
+          const date = new Intl.DateTimeFormat("en-CA", {
+            timeZone: "Asia/Jakarta",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+          }).format(new Date(m.startsAt));
+          return date >= startDate! && date <= endDate!;
+        })
+        .map((m) => m.id);
+      if (requiredMeetingIds.length === 0) {
+        throw new Error("Kamu tidak memiliki pertemuan pada rentang tanggal tersebut.");
+      }
+      const alreadyCheckedIn = state.attendanceRecords.some(
+        (r) =>
+          requiredMeetingIds.includes(r.meetingId) &&
+          r.userId === activeUser.id &&
+          (r.status === "present" || r.status === "late")
       );
+      if (alreadyCheckedIn) {
+        throw new Error(
+          "Kamu sudah tercatat check-in pada pertemuan di rentang ini sehingga tidak dapat mengajukan izin."
+        );
+      }
+      const overlap = state.leaveRequests.some(
+        (lr) =>
+          lr.userId === activeUser.id &&
+          lr.requestType === "period" &&
+          (lr.status === "pending" || lr.status === "approved") &&
+          lr.startDate! <= endDate! &&
+          lr.endDate! >= startDate!
+      );
+      if (overlap) {
+        throw new Error("Sudah ada pengajuan izin periode untuk rentang tanggal ini.");
+      }
+    } else {
+      if (!dto.meetingId) {
+        throw new Error("Pilih pertemuan terlebih dahulu.");
+      }
+      meetingId = dto.meetingId;
+      const alreadyCheckedIn = state.attendanceRecords.some(
+        (r) =>
+          r.meetingId === meetingId &&
+          r.userId === activeUser.id &&
+          (r.status === "present" || r.status === "late")
+      );
+      if (alreadyCheckedIn) {
+        throw new Error(
+          "Kamu sudah tercatat check-in untuk pertemuan ini sehingga tidak dapat mengajukan izin."
+        );
+      }
     }
 
     const now = "2026-12-05T09:18:00+07:00";
-    const existingIdx = state.leaveRequests.findIndex(
-      (lr) => lr.meetingId === dto.meetingId && lr.userId === activeUser.id
-    );
+    const existingIdx =
+      requestType === "meeting"
+        ? state.leaveRequests.findIndex(
+            (lr) => lr.meetingId === meetingId && lr.userId === activeUser.id
+          )
+        : -1;
 
     const req: LeaveRequest = {
       id: existingIdx >= 0 ? state.leaveRequests[existingIdx].id : uid("lr"),
-      meetingId: dto.meetingId,
+      requestType,
+      meetingId,
+      startDate,
+      endDate,
       userId: activeUser.id,
       reason: dto.reason.trim(),
       description: dto.description?.trim() || null,
@@ -960,34 +1021,62 @@ export class MockFlexMeetService implements FlexMeetService {
     req.reviewNote = dto.reviewNote?.trim() || null;
     req.updatedAt = now;
 
-    // Reflect decision on attendance record per PRD §6.6 & §9
-    const recIdx = state.attendanceRecords.findIndex(
-      (r) => r.meetingId === req.meetingId && r.userId === req.userId
-    );
-    const session = state.attendanceSessions.find(
-      (s) => s.meetingId === req.meetingId
-    );
+    const periodMeetingIds =
+      req.requestType === "period" && req.startDate && req.endDate
+        ? state.meetings
+            .filter((m) => {
+              if (m.status === "cancelled") return false;
+              if (!m.participantIds.includes(req.userId)) return false;
+              const date = new Intl.DateTimeFormat("en-CA", {
+                timeZone: "Asia/Jakarta",
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit",
+              }).format(new Date(m.startsAt));
+              return date >= req.startDate! && date <= req.endDate!;
+            })
+            .map((m) => m.id)
+        : req.meetingId
+          ? [req.meetingId]
+          : [];
 
     if (dto.decision === "approved") {
-      if (recIdx >= 0) {
-        state.attendanceRecords[recIdx].status = "excused";
-        state.attendanceRecords[recIdx].updatedAt = now;
-      } else {
-        state.attendanceRecords.push({
-          id: uid("rec"),
-          meetingId: req.meetingId,
-          userId: req.userId,
-          status: "excused",
-          checkinMethod: null,
-          checkedInAt: null,
-          recordedBy: actor.id,
-          adminNote: req.reviewNote || "Izin disetujui",
-          createdAt: now,
-          updatedAt: now,
-        });
+      for (const meetingId of periodMeetingIds) {
+        const recIdx = state.attendanceRecords.findIndex(
+          (r) => r.meetingId === meetingId && r.userId === req.userId
+        );
+        if (recIdx >= 0) {
+          const status = state.attendanceRecords[recIdx].status;
+          if (status === "present" || status === "late") continue;
+          state.attendanceRecords[recIdx].status = "excused";
+          state.attendanceRecords[recIdx].updatedAt = now;
+        } else {
+          state.attendanceRecords.push({
+            id: uid("rec"),
+            meetingId,
+            userId: req.userId,
+            status: "excused",
+            checkinMethod: null,
+            checkedInAt: null,
+            recordedBy: actor.id,
+            adminNote: req.reviewNote || "Izin disetujui",
+            createdAt: now,
+            updatedAt: now,
+          });
+        }
       }
-    } else if (dto.decision === "rejected" && session?.status === "closed") {
-      if (recIdx >= 0) {
+    } else if (dto.decision === "rejected") {
+      for (const meetingId of periodMeetingIds) {
+        const session = state.attendanceSessions.find(
+          (s) => s.meetingId === meetingId
+        );
+        if (session?.status !== "closed") continue;
+        const recIdx = state.attendanceRecords.findIndex(
+          (r) => r.meetingId === meetingId && r.userId === req.userId
+        );
+        if (recIdx < 0) continue;
+        const status = state.attendanceRecords[recIdx].status;
+        if (status === "present" || status === "late") continue;
         state.attendanceRecords[recIdx].status = "absent";
         state.attendanceRecords[recIdx].updatedAt = now;
       }
@@ -1004,7 +1093,7 @@ export class MockFlexMeetService implements FlexMeetService {
           : "permission.rejected",
       entityType: "permission",
       entityId: req.id,
-      meetingId: req.meetingId,
+      meetingId: req.meetingId ?? undefined,
       targetUserName: targetUser?.name || "Anggota",
       reason:
         req.reviewNote ||

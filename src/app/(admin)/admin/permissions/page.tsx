@@ -25,7 +25,7 @@ export default function AdminPermissionsPage() {
       .map((lr) => ({
         request: lr,
         user: userMap.get(lr.userId),
-        meeting: meetingMap.get(lr.meetingId),
+        meeting: lr.meetingId ? meetingMap.get(lr.meetingId) : undefined,
       }))
       .filter(
         (

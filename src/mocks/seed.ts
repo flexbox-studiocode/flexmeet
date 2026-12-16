@@ -823,7 +823,10 @@ export function createInitialSeed(): FlexMeetStateSnapshot {
   const leaveRequests: LeaveRequest[] = [
     {
       id: "lr-nara-dec12",
+      requestType: "meeting",
       meetingId: "mtg-dec12",
+      startDate: null,
+      endDate: null,
       userId: "usr-nara",
       reason: "Agenda keluarga",
       description: "Ada acara keluarga di luar kota.",
@@ -839,7 +842,10 @@ export function createInitialSeed(): FlexMeetStateSnapshot {
     },
     {
       id: "lr-dimas-dec05",
+      requestType: "meeting",
       meetingId: "mtg-dec05",
+      startDate: null,
+      endDate: null,
       userId: "usr-dimas",
       reason: "Janji pemeriksaan kesehatan",
       description: "Jadwal pemeriksaan bertepatan dengan waktu pertemuan.",
@@ -855,7 +861,10 @@ export function createInitialSeed(): FlexMeetStateSnapshot {
     },
     {
       id: "lr-ayu-dec12",
+      requestType: "meeting",
       meetingId: "mtg-dec12",
+      startDate: null,
+      endDate: null,
       userId: "usr-ayu",
       reason: "Kunjungan klien luar kantor",
       description: "Pendampingan presentasi desain bersama mitra.",
@@ -871,7 +880,10 @@ export function createInitialSeed(): FlexMeetStateSnapshot {
     },
     {
       id: "lr-nara-nov21",
+      requestType: "meeting",
       meetingId: "mtg-nov21",
+      startDate: null,
+      endDate: null,
       userId: "usr-nara",
       reason: "Pemeriksaan kesehatan",
       description: "Kontrol rutin di klinik pagi hari.",
@@ -887,7 +899,10 @@ export function createInitialSeed(): FlexMeetStateSnapshot {
     },
     {
       id: "lr-nara-nov18",
+      requestType: "meeting",
       meetingId: "mtg-nov18",
+      startDate: null,
+      endDate: null,
       userId: "usr-nara",
       reason: "Kendala transportasi mendadak",
       description: "Pengajuan dikirim setelah sesi berakhir.",
@@ -903,7 +918,10 @@ export function createInitialSeed(): FlexMeetStateSnapshot {
     },
     {
       id: "lr-bayu-dec02",
+      requestType: "meeting",
       meetingId: "mtg-dec02",
+      startDate: null,
+      endDate: null,
       userId: "usr-bayu",
       reason: "Keperluan pribadi mendadak",
       description: "Tidak dapat hadir di sesi sore.",

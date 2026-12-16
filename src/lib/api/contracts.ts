@@ -35,7 +35,13 @@ export interface CheckinTokenDto {
 }
 
 export interface SubmitLeaveRequestDto {
-  meetingId: string;
+  /** Defaults to `meeting` when omitted, preserving the meeting-only flow. */
+  requestType?: "meeting" | "period";
+  /** Required for `meeting` requests. */
+  meetingId?: string;
+  /** Required for `period` requests: inclusive date range (YYYY-MM-DD). */
+  startDate?: string;
+  endDate?: string;
   reason: string;
   description?: string;
   evidenceName?: string | null;

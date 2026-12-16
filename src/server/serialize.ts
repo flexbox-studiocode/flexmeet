@@ -208,7 +208,10 @@ export function buildLeaves(
 ): LeaveRequest[] {
   return rows.map((r) => ({
     id: r.id,
+    requestType: r.requestType,
     meetingId: r.meetingId,
+    startDate: r.startDate,
+    endDate: r.endDate,
     userId: r.userId,
     reason: r.reason,
     description: r.description,

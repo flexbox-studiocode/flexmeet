@@ -23,6 +23,9 @@ export type LeaveRequestStatus =
   | "rejected"
   | "withdrawn";
 
+/** `meeting` = one meeting; `period` = every required meeting in a date range. */
+export type LeaveRequestType = "meeting" | "period";
+
 export interface UserAccount {
   id: string;
   name: string;
@@ -114,7 +117,10 @@ export interface AttendanceRecord {
 
 export interface LeaveRequest {
   id: string;
-  meetingId: string;
+  requestType?: LeaveRequestType;
+  meetingId: string | null; // null for period requests
+  startDate: string | null; // YYYY-MM-DD, period requests only
+  endDate: string | null; // YYYY-MM-DD, inclusive
   userId: string;
   reason: string;
   description: string | null;
