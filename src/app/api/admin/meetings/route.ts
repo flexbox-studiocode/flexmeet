@@ -2,6 +2,8 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdmin, errorResponse, readJson } from "@/server/http";
+import { Errors } from "@/server/errors";
+import { validateMeetingSchedule } from "@/lib/meeting-schedule";
 import { assertMeetingDate, assertMeetingTimes, jakartaDateTime } from "@/server/time";
 import { assertParticipantsExist, createMeetingRecord, getMeetingDto } from "@/server/meetings";
 
@@ -31,12 +33,26 @@ export async function POST(request: Request): Promise<Response> {
     const checkinClosesAt = jakartaDateTime(dto.date, dto.checkinCloseTime);
     const lateAfter = jakartaDateTime(dto.date, dto.lateAfterTime);
 
+    const scheduleErrors = validateMeetingSchedule({
+      date: dto.date,
+      startTime: dto.startTime,
+      endTime: dto.endTime,
+      checkinOpenTime: dto.checkinOpenTime,
+      checkinCloseTime: dto.checkinCloseTime,
+      lateAfterTime: dto.lateAfterTime,
+    });
+    const firstScheduleError = Object.values(scheduleErrors).find(
+      (message): message is string => typeof message === "string"
+    );
+    if (firstScheduleError) throw Errors.validation(firstScheduleError);
+
     assertMeetingTimes({
       startsAt,
       endsAt,
       checkinOpensAt,
       checkinClosesAt,
       lateAfter,
+      date: dto.date,
     });
 
     await assertParticipantsExist(dto.participantIds);

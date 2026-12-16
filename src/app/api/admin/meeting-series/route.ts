@@ -6,6 +6,7 @@ import { meetingSeries } from "@/lib/db/schema";
 import { requireAdmin, errorResponse, readJson } from "@/server/http";
 import { assertParticipantsExist, createMeetingRecord, getMeetingDto } from "@/server/meetings";
 import { generateRecurringOccurrences } from "@/lib/recurrence";
+import { validateMeetingSchedule } from "@/lib/meeting-schedule";
 import {
   DEFAULT_TIMEZONE,
   assertMeetingDate,
@@ -43,12 +44,26 @@ export async function POST(request: Request): Promise<Response> {
     if (dto.endDate && dto.endDate < dto.startDate) {
       throw Errors.invalidDateRange();
     }
+    const scheduleErrors = validateMeetingSchedule({
+      date: dto.startDate,
+      startTime: dto.startTime,
+      endTime: dto.endTime,
+      checkinOpenTime: dto.checkinOpenTime,
+      checkinCloseTime: dto.checkinCloseTime,
+      lateAfterTime: dto.lateAfterTime,
+    });
+    const firstScheduleError = Object.values(scheduleErrors).find(
+      (message): message is string => typeof message === "string"
+    );
+    if (firstScheduleError) throw Errors.validation(firstScheduleError);
+
     assertMeetingTimes({
       startsAt: jakartaDateTime(dto.startDate, dto.startTime),
       endsAt: jakartaDateTime(dto.startDate, dto.endTime),
       checkinOpensAt: jakartaDateTime(dto.startDate, dto.checkinOpenTime),
       checkinClosesAt: jakartaDateTime(dto.startDate, dto.checkinCloseTime),
       lateAfter: jakartaDateTime(dto.startDate, dto.lateAfterTime),
+      date: dto.startDate,
     });
     await assertParticipantsExist(dto.participantIds);
 

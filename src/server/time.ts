@@ -4,6 +4,7 @@ import {
   isValidCalendarDate,
   jakartaTodayIso,
 } from "@/lib/datetime";
+import { isValidHhmm as isValidHhmmShared, validateMeetingSchedule } from "@/lib/meeting-schedule";
 import { Errors } from "./errors";
 
 /** FlexMeet runs on Asia/Jakarta (UTC+7, no DST). */
@@ -13,7 +14,7 @@ export { jakartaTodayIso };
 
 /** True only for a 24-hour wall-clock time in canonical HH:mm form. */
 export function isValidHhmm(value: string): boolean {
-  return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+  return isValidHhmmShared(value);
 }
 
 /** Build a Date from a `YYYY-MM-DD` date and valid `HH:mm` time in WIB. */
@@ -46,22 +47,46 @@ export interface MeetingTimeInput {
   checkinOpensAt: Date;
   checkinClosesAt: Date;
   lateAfter: Date;
+  date?: string;
 }
 
 /** Shared time-window rules for one-time and recurring meetings. */
 export function assertMeetingTimes(input: MeetingTimeInput): void {
-  if (input.endsAt <= input.startsAt) {
-    throw Errors.validation("Waktu selesai harus setelah waktu mulai.");
-  }
-  if (input.checkinClosesAt <= input.checkinOpensAt) {
-    throw Errors.validation("Waktu tutup check-in harus setelah waktu buka.");
-  }
-  if (
-    input.lateAfter < input.checkinOpensAt ||
-    input.lateAfter > input.checkinClosesAt
-  ) {
-    throw Errors.validation(
-      "Batas terlambat harus berada di dalam jendela check-in."
-    );
-  }
+  const toHhmm = (date: Date) => {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Jakarta",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(date);
+    const get = (type: string) =>
+      parts.find((part) => part.type === type)?.value ?? "00";
+    return `${get("hour")}:${get("minute")}`;
+  };
+  const date =
+    input.date ??
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    })
+      .format(input.startsAt)
+      .replace(/\//g, "-");
+  // Re-run the shared minute-aware schedule validator. The date policy is
+  // checked by assertMeetingDate, so this guard only reports the time window.
+  const errors = validateMeetingSchedule(
+    {
+      date,
+      startTime: toHhmm(input.startsAt),
+      endTime: toHhmm(input.endsAt),
+      checkinOpenTime: toHhmm(input.checkinOpensAt),
+      checkinCloseTime: toHhmm(input.checkinClosesAt),
+      lateAfterTime: toHhmm(input.lateAfter),
+    },
+    new Date(0)
+  );
+  delete errors.date;
+  const first = Object.values(errors)[0];
+  if (first) throw Errors.validation(first);
 }

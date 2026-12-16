@@ -23,11 +23,11 @@ const cancelSchema = z.object({ status: z.literal("cancelled") });
  */
 export async function PATCH(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ): Promise<Response> {
   try {
     const actor = await requireAdmin(request);
-    const meetingId = params.id;
+    const { id: meetingId } = await params;
     await readJson(request, cancelSchema);
     const db = getDb();
 
@@ -106,11 +106,11 @@ export async function PATCH(
  */
 export async function DELETE(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ): Promise<Response> {
   try {
     const actor = await requireAdmin(request);
-    const meetingId = params.id;
+    const { id: meetingId } = await params;
     const db = getDb();
 
     const [meeting] = await db
