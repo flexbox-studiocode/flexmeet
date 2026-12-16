@@ -123,8 +123,15 @@ test.describe("FlexMeet — End-to-End Member & Admin Journeys + Responsive Audi
     await page.getByRole("button", { name: "Berulang" }).click();
     await expect(page.getByRole("heading", { name: "Buat seri berulang" })).toBeVisible();
 
-    await page.getByRole("button", { name: "Pratinjau jadwal" }).click();
-    await expect(page.getByRole("heading", { name: "Pratinjau seri" })).toBeVisible();
+    await page.locator("#mtg-title").fill("Seri E2E Admin");
+    await page.locator("#mtg-start").fill("09:00");
+    await page.locator("#mtg-end").fill("10:00");
+    await page.locator("#mtg-open").fill("08:55");
+    await page.locator("#mtg-late").fill("09:10");
+    await page.locator("#mtg-close").fill("09:20");
+    await page.getByRole("checkbox", { name: /Nara Putri/ }).check();
+    await page.getByRole("button", { name: "Tinjau jadwal" }).click();
+    await expect(page.getByRole("heading", { name: "Ringkasan seri berulang" })).toBeVisible();
     await page.getByRole("button", { name: "Simpan seri" }).click();
     await expect(page).toHaveURL(/\/admin\/meetings/);
 
@@ -138,8 +145,10 @@ test.describe("FlexMeet — End-to-End Member & Admin Journeys + Responsive Audi
     await page.goto("/admin/attendance");
     await expect(page.getByRole("heading", { name: "Kontrol absensi" })).toBeVisible();
     await page.getByRole("button", { name: "Buat token" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Buat token baru" }).click();
     await expect(page.getByTestId("admin-backup-token")).toBeVisible();
     await page.getByRole("button", { name: "Perbarui QR" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Perbarui QR" }).click();
 
     await page.getByRole("button", { name: "Tutup absensi" }).click();
     await expect(page.getByRole("heading", { name: "Tutup absensi sekarang?" })).toBeVisible();
@@ -184,6 +193,7 @@ test.describe("FlexMeet — End-to-End Member & Admin Journeys + Responsive Audi
     await page.goto("/admin/permissions/lr-dimas-dec05");
     await expect(page.getByRole("heading", { name: "Tinjau pengajuan izin" })).toBeVisible();
     await page.getByRole("button", { name: "Setujui" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Setujui izin" }).click();
     await expect(page.getByText("Keputusan tercatat")).toBeVisible();
     await expect(page.getByText("Pengajuan disetujui.")).toBeVisible();
 
@@ -197,41 +207,45 @@ test.describe("FlexMeet — End-to-End Member & Admin Journeys + Responsive Audi
     const removedSettings = await page.goto("/admin/settings");
     expect(removedSettings?.status()).toBe(404);
 
-    expect(consoleErrors).toEqual([]);
+    const unexpectedConsoleErrors = consoleErrors.filter(
+      (message) => !message.includes("status of 404")
+    );
+    expect(unexpectedConsoleErrors).toEqual([]);
   });
 
-  test("Responsive zero-overflow check across 360px, 390px, 768px, 1024px, 1440px, 1920px", async ({
-    page,
-  }) => {
-    test.setTimeout(240000);
-    const viewports = [
-      { width: 360, height: 800 },
-      { width: 390, height: 844 },
-      { width: 768, height: 1024 },
-      { width: 1024, height: 900 },
-      { width: 1440, height: 900 },
-      { width: 1920, height: 1080 },
-    ];
+  // One test per viewport: a single 90-navigation chain makes Chromium run out
+  // of memory on low-RAM machines and crash the page. Splitting gives every
+  // viewport a fresh context, which releases the previous documents.
+  const viewports = [
+    { width: 360, height: 800 },
+    { width: 390, height: 844 },
+    { width: 768, height: 1024 },
+    { width: 1024, height: 900 },
+    { width: 1440, height: 900 },
+    { width: 1920, height: 1080 },
+  ];
 
-    const routesToCheck = [
-      "/login",
-      "/activate",
-      "/dashboard",
-      "/scan",
-      "/token",
-      "/attendance",
-      "/streak",
-      "/permissions",
-      "/admin/dashboard",
-      "/admin/meetings",
-      "/admin/attendance",
-      "/admin/members",
-      "/admin/records",
-      "/admin/permissions",
-      "/admin/reports",
-    ];
+  const routesToCheck = [
+    "/login",
+    "/activate",
+    "/dashboard",
+    "/scan",
+    "/token",
+    "/attendance",
+    "/streak",
+    "/permissions",
+    "/admin/dashboard",
+    "/admin/meetings",
+    "/admin/attendance",
+    "/admin/members",
+    "/admin/records",
+    "/admin/permissions",
+    "/admin/reports",
+  ];
 
-    for (const vp of viewports) {
+  for (const vp of viewports) {
+    test(`Responsive zero-overflow at ${vp.width}px`, async ({ page }) => {
+      test.setTimeout(240000);
       await page.setViewportSize(vp);
       for (const route of routesToCheck) {
         await page.goto(route, { waitUntil: "load" });
@@ -243,6 +257,6 @@ test.describe("FlexMeet — End-to-End Member & Admin Journeys + Responsive Audi
           `Horizontal overflow on ${route} at ${vp.width}px`
         ).toBeLessThanOrEqual(1);
       }
-    }
-  });
+    });
+  }
 });

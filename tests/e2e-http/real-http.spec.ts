@@ -145,6 +145,12 @@ test.describe("Meeting creation and WIB calendar (real HTTP)", () => {
     await expect(dateInput).toHaveAttribute("min", jakartaTodayIso());
 
     await page.locator("#mtg-title").fill(title);
+    await page.locator("#mtg-start").fill("09:00");
+    await page.locator("#mtg-end").fill("10:00");
+    await page.locator("#mtg-open").fill("08:55");
+    await page.locator("#mtg-late").fill("09:10");
+    await page.locator("#mtg-close").fill("09:20");
+    await page.getByRole("button", { name: "Pilih semua hasil pencarian" }).click();
     await page.getByRole("button", { name: "Simpan pertemuan" }).click();
 
     await expect(page).toHaveURL(/\/admin\/meetings$/);

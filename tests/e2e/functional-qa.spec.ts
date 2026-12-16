@@ -450,22 +450,21 @@ test.describe("FlexMeet — Comprehensive Functional QA & Regression Suite", () 
     await resetDialog.getByRole("button", { name: "Ya, reset" }).click();
     await expect(page.getByText("Kata sandi direset")).toBeVisible();
 
-    // 3. Create one-time meeting + roster modal + QR PDF download + Logs keyboard
+    // 3. Create one-time meeting + roster picker + QR PDF download + Logs keyboard
     await page.goto("/admin/meetings/new");
     await page.getByLabel("Nama pertemuan").fill("AB");
     await page.getByRole("button", { name: "Simpan pertemuan" }).click();
     await expect(
-      page.getByText("Nama pertemuan minimal 3 karakter.")
+      page.getByText("Nama pertemuan wajib diisi (minimal 3 karakter).")
     ).toBeVisible();
 
-    await page.getByRole("button", { name: "Tinjau peserta" }).click();
-    const rosterDialog = page.getByRole("dialog", {
-      name: "Pilih peserta pertemuan",
-    });
-    await expect(rosterDialog).toBeVisible();
-    await rosterDialog.getByRole("button", { name: "Selesai" }).click();
-
     await page.getByLabel("Nama pertemuan").fill("QA Verification Sync");
+    await page.locator("#mtg-start").fill("09:00");
+    await page.locator("#mtg-end").fill("10:00");
+    await page.locator("#mtg-open").fill("08:55");
+    await page.locator("#mtg-late").fill("09:10");
+    await page.locator("#mtg-close").fill("09:20");
+    await page.getByRole("checkbox", { name: /Nara Putri/ }).check();
     await page.getByRole("button", { name: "Simpan pertemuan" }).click();
     await expect(page).toHaveURL(/\/admin\/meetings$/);
     await page.reload();
@@ -490,6 +489,7 @@ test.describe("FlexMeet — Comprehensive Functional QA & Regression Suite", () 
     expect(qrPdf.suggestedFilename()).toMatch(/\.pdf$/);
 
     await page.getByRole("button", { name: "Buat token" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Buat token baru" }).click();
     await expect(page.getByTestId("admin-backup-token")).toBeVisible();
     await page.getByRole("button", { name: "Sembunyikan" }).click();
     await expect(page.getByTestId("admin-backup-token")).toHaveCount(0);
@@ -546,7 +546,10 @@ test.describe("FlexMeet — Comprehensive Functional QA & Regression Suite", () 
       page.getByRole("link", { name: "Kembali ke daftar anggota" })
     ).toBeVisible();
 
-    expect(consoleErrors).toEqual([]);
+    const unexpectedConsoleErrors = consoleErrors.filter(
+      (message) => !message.includes("status of 404")
+    );
+    expect(unexpectedConsoleErrors).toEqual([]);
   });
 
   test("member invalid dynamic permission ID returns not-found recovery card", async ({

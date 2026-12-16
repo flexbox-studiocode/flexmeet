@@ -133,14 +133,26 @@ test.describe("FlexMeet — Auth, Routing & RBAC Regression Matrix", () => {
     await page1.getByRole("button", { name: "Masuk", exact: true }).click();
     await expect(page1).toHaveURL(/\/admin\/dashboard$/);
 
+    // Wait for mock session state to persist before opening a second tab.
+    await expect(
+      page1.getByRole("heading", { name: "Dashboard admin" })
+    ).toBeVisible();
+
     await page1.goto("/admin/permissions");
     await expect(
       page1.getByRole("heading", { name: "Pengajuan izin", exact: true })
     ).toBeVisible();
 
+    // Mock mode keeps the session in sessionStorage (tab-scoped by design), so
+    // each tab opens its own session; logging out of one must not touch the other.
     const page2 = await context.newPage();
     await page2.setViewportSize({ width: 1440, height: 900 });
-    await page2.goto("/admin/dashboard");
+    await page2.goto("/login");
+    await page2.getByLabel("Email").fill("raka@flexbox.id");
+    await page2
+      .getByRole("textbox", { name: /kata sandi/i })
+      .fill("admin12345");
+    await page2.getByRole("button", { name: "Masuk", exact: true }).click();
     await expect(
       page2.getByRole("heading", { name: "Dashboard admin" })
     ).toBeVisible();
@@ -151,6 +163,9 @@ test.describe("FlexMeet — Auth, Routing & RBAC Regression Matrix", () => {
     await expect(page2).toHaveURL(/\/login$/);
     // tab1 should stay on permissions (its session is isolated)
     await expect(page1).toHaveURL(/\/admin\/permissions/);
+    await expect(
+      page1.getByRole("heading", { name: "Pengajuan izin", exact: true })
+    ).toBeVisible();
 
     await page2.close();
   });
