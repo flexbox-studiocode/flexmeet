@@ -15,6 +15,7 @@ import {
 import { MemberHeader } from "@/components/layout/MemberShell";
 import { Card } from "@/components/ui/Card";
 import { StatusBadge, attendanceBadgeTone } from "@/components/ui/StatusBadge";
+import { LeaveDecisionWatcher } from "@/components/permissions/LeaveDecisionWatcher";
 import { useFlexMeet } from "@/context/FlexMeetContext";
 import {
   attendanceStatusLabel,
@@ -86,6 +87,7 @@ export default function MemberDashboardPage() {
 
   return (
     <div>
+      <LeaveDecisionWatcher />
       <MemberHeader mode="brand" />
 
       <main className="px-5 pt-5">
