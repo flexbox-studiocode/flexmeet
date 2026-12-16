@@ -13,6 +13,7 @@
 | feat(streak): complete shareable streak achievement | `aa91d33` | ✅ Selesai |
 | refactor(member): remove self-service profile management | `717e98a` | ✅ Selesai |
 | test(qa): complete task 6-11 regression coverage | akan dibuat | ✅ Berjalan (lihat bawah) |
+| test(e2e): cover complete attendance and leave lifecycle | d944394...b895af0 | ✅ Selesai |
 | docs(flexmeet): complete card streak and member management guides | akan dibuat | ✅ 7 file dokumen |
 | **fix(auth): redirect immediately after successful login** | akan dibuat | ✅ Login Flow Stabilisasi (login langsung ke dashboard tanpa Ctrl+R) |
 | **fix(time): standardize application to 24-hour HH:mm WIB** | akan dibuat | ✅ Waktu 24 jam standar seluruh aplikasi; AM/PM hilang dari UI; validasi input HH:mm 00:00-23:59 |
