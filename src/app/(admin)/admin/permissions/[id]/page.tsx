@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { Check, Image as ImageIcon, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { FormField, TextArea } from "@/components/ui/FormControls";
 import { Modal } from "@/components/ui/Modal";
 import { StatusBadge, leaveBadgeTone } from "@/components/ui/StatusBadge";
@@ -34,6 +35,7 @@ export default function AdminReviewPermissionPage() {
   const [reviewNote, setReviewNote] = useState(request?.reviewNote || "");
   const [submitting, setSubmitting] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [pendingDecision, setPendingDecision] = useState<"approved" | "rejected" | null>(null);
 
   if (!request || !user || !meeting) {
     return (
@@ -65,6 +67,7 @@ export default function AdminReviewPermissionPage() {
   );
 
   const handleDecision = async (decision: "approved" | "rejected") => {
+    if (submitting) return;
     setSubmitting(true);
     try {
       await reviewLeaveRequest({
@@ -193,7 +196,7 @@ export default function AdminReviewPermissionPage() {
                   fullWidth
                   size="sm"
                   disabled={submitting}
-                  onClick={() => handleDecision("rejected")}
+                  onClick={() => setPendingDecision("rejected")}
                   leftIcon={<X className="h-[15px] w-[15px]" strokeWidth={2} />}
                 >
                   Tolak
@@ -202,7 +205,7 @@ export default function AdminReviewPermissionPage() {
                   fullWidth
                   size="sm"
                   disabled={submitting}
-                  onClick={() => handleDecision("approved")}
+                  onClick={() => setPendingDecision("approved")}
                   leftIcon={
                     <Check className="h-[15px] w-[15px]" strokeWidth={2.2} />
                   }
@@ -254,6 +257,23 @@ export default function AdminReviewPermissionPage() {
         </Card>
       </div>
 
+      {pendingDecision && (
+        <ConfirmDialog
+          open
+          action={pendingDecision === "approved" ? "approve" : "reject"}
+          title={pendingDecision === "approved" ? "Setujui pengajuan izin?" : "Tolak pengajuan izin?"}
+          description={pendingDecision === "approved" ? "Kehadiran anggota akan dicatat sebagai izin." : "Pengajuan izin ini akan ditolak."}
+          detail={<><strong>{user.name}</strong><br />{meeting.title} · {request.reason}</>}
+          consequence={pendingDecision === "approved" ? "Izin yang disetujui dicatat sebagai izin dan memutus streak kehadiran." : "Anggota tetap tercatat tidak hadir kecuali ada keputusan lain."}
+          loading={submitting}
+          onClose={() => !submitting && setPendingDecision(null)}
+          onConfirm={async () => {
+            if (submitting) return;
+            await handleDecision(pendingDecision);
+            setPendingDecision(null);
+          }}
+        />
+      )}
       {/* Full-size photo preview */}
       {hasEvidenceImage && (
         <Modal

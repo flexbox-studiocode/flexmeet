@@ -4,7 +4,6 @@ import React, { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
-  Clock,
   FileText,
   KeyRound,
   RefreshCw,
@@ -12,7 +11,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { Modal } from "@/components/ui/Modal";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { QrCodeBox } from "@/components/ui/QrCodeBox";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useFlexMeet } from "@/context/FlexMeetContext";
@@ -44,7 +43,7 @@ function AdminAttendanceControlContent() {
     showToast,
   } = useFlexMeet();
 
-  const [closeModalOpen, setCloseModalOpen] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<"close" | "qr" | "token" | null>(null);
   const [busy, setBusy] = useState(false);
   const [downloading, setDownloading] = useState<"png" | "jpg" | "pdf" | null>(
     null
@@ -192,7 +191,7 @@ function AdminAttendanceControlContent() {
     setBusy(true);
     try {
       await closeAttendanceSession(meeting.id);
-      setCloseModalOpen(false);
+      setConfirmAction(null);
       showToast(
         "Absensi ditutup",
         "Status seluruh peserta telah ditetapkan."
@@ -202,6 +201,16 @@ function AdminAttendanceControlContent() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleConfirmQr = async () => {
+    await handleRegenerateQr();
+    setConfirmAction(null);
+  };
+
+  const handleConfirmToken = async () => {
+    await handleGenerateToken();
+    setConfirmAction(null);
   };
 
   return (
@@ -239,7 +248,7 @@ function AdminAttendanceControlContent() {
           <Button
             variant="soft"
             size="sm"
-            onClick={() => setCloseModalOpen(true)}
+            onClick={() => setConfirmAction("close")}
             className="self-start sm:self-auto"
           >
             Tutup absensi
@@ -330,7 +339,7 @@ function AdminAttendanceControlContent() {
                   fullWidth
                   size="sm"
                   disabled={busy}
-                  onClick={handleRegenerateQr}
+                  onClick={() => setConfirmAction("qr")}
                   className="relative"
                 >
                   <RefreshCw
@@ -397,7 +406,7 @@ function AdminAttendanceControlContent() {
                   variant="secondary"
                   size="sm"
                   disabled={busy}
-                  onClick={handleGenerateToken}
+                  onClick={() => setConfirmAction("token")}
                   leftIcon={<KeyRound className="h-[14px] w-[14px]" />}
                 >
                   Buat token
@@ -474,32 +483,47 @@ function AdminAttendanceControlContent() {
         </Card>
       </div>
 
-      {/* Close Confirmation Modal — Figma 1:1650 */}
-      <Modal
-        open={closeModalOpen}
-        onClose={() => setCloseModalOpen(false)}
-        icon={<Clock className="h-[20px] w-[20px]" strokeWidth={1.9} />}
-        title="Tutup absensi sekarang?"
-        description="Check-in akan berhenti. Status peserta ditetapkan berdasarkan check-in dan keputusan izin."
-      >
-        <div className="grid grid-cols-2 gap-3">
-          <Button
-            variant="secondary"
-            fullWidth
-            onClick={() => setCloseModalOpen(false)}
-          >
-            Batal
-          </Button>
-          <Button
-            variant="soft"
-            fullWidth
-            disabled={busy}
-            onClick={handleConfirmClose}
-          >
-            {busy ? "Menutup..." : "Tutup absensi"}
-          </Button>
-        </div>
-      </Modal>
+      {confirmAction && (
+        <ConfirmDialog
+          open
+          action={
+            confirmAction === "close"
+              ? "close-attendance"
+              : confirmAction === "qr"
+                ? "regenerate-qr"
+                : "regenerate-token"
+          }
+          title={
+            confirmAction === "close"
+              ? "Tutup absensi sekarang?"
+              : confirmAction === "qr"
+                ? "Perbarui QR check-in?"
+                : "Buat token cadangan baru?"
+          }
+          description={
+            confirmAction === "close"
+              ? "Check-in akan berhenti. Status peserta ditetapkan berdasarkan check-in dan keputusan izin."
+              : confirmAction === "qr"
+                ? "QR lama dan token cadangan akan langsung dinonaktifkan."
+                : "Token cadangan lama akan diganti dan tidak bisa dipakai lagi."
+          }
+          detail={<><strong>{meeting.title}</strong><br />{formatTimeRangeWib(meeting.startsAt, meeting.endsAt)}</>}
+          consequence={
+            confirmAction === "close"
+              ? "Tindakan ini mengakhiri sesi absensi dan tidak dapat dibatalkan."
+              : "Bagikan kode baru hanya kepada peserta yang berhak."
+          }
+          loading={busy}
+          onClose={() => !busy && setConfirmAction(null)}
+          onConfirm={
+            confirmAction === "close"
+              ? handleConfirmClose
+              : confirmAction === "qr"
+                ? handleConfirmQr
+                : handleConfirmToken
+          }
+        />
+      )}
     </div>
   );
 }

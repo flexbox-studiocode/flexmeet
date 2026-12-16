@@ -12,9 +12,11 @@ import {
   ScanLine,
 } from "lucide-react";
 import { BrandLogo } from "@/components/ui/BrandLogo";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { QrCodeBox } from "@/components/ui/QrCodeBox";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useFlexMeet } from "@/context/FlexMeetContext";
+import { apiErrorMessage } from "@/lib/api/client";
 import {
   formatDayLongDateNoYear,
   formatTimeRangeWib,
@@ -39,6 +41,7 @@ export default function MeetingPresentationPage() {
   const meetingId = String(params?.id ?? "");
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [pendingAction, setPendingAction] = useState<"qr" | "token" | null>(null);
   const pollRef = useRef<number | null>(null);
 
   const meeting = useMemo(
@@ -99,6 +102,25 @@ export default function MeetingPresentationPage() {
       // Fullscreen API unavailable/denied: stay in the normal view.
     }
   }, []);
+
+  const runPendingAction = async () => {
+    if (!pendingAction || busy) return;
+    setBusy(true);
+    try {
+      if (pendingAction === "qr") {
+        await regenerateSessionQr(meetingId);
+        showToast("QR diperbarui", "Token cadangan ikut berganti.");
+      } else {
+        await generateBackupToken(meetingId);
+        showToast("Token cadangan dibuat");
+      }
+      setPendingAction(null);
+    } catch (err) {
+      showToast("Gagal memproses", apiErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   if (!hydrated) {
     return (
@@ -201,15 +223,7 @@ export default function MeetingPresentationPage() {
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={async () => {
-                    setBusy(true);
-                    try {
-                      await regenerateSessionQr(meetingId);
-                      showToast("QR diperbarui", "Token cadangan ikut berganti.");
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
+                  onClick={() => setPendingAction("qr")}
                   className="inline-flex h-[40px] items-center gap-2 rounded-[8px] bg-[#183a71] px-4 text-[13px] font-bold text-white transition-colors hover:bg-[#122d59] disabled:opacity-60 cursor-pointer"
                 >
                   <RefreshCw className="h-4 w-4" /> Perbarui QR
@@ -217,15 +231,7 @@ export default function MeetingPresentationPage() {
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={async () => {
-                    setBusy(true);
-                    try {
-                      await generateBackupToken(meetingId);
-                      showToast("Token cadangan dibuat");
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
+                  onClick={() => setPendingAction("token")}
                   className="inline-flex h-[40px] items-center gap-2 rounded-[8px] border border-[#d8e2f2] bg-white px-4 text-[13px] font-bold text-[#162644] transition-colors hover:bg-[#f7faff] disabled:opacity-60 cursor-pointer"
                 >
                   <ShieldCheck className="h-4 w-4" /> Buat token
@@ -277,6 +283,20 @@ export default function MeetingPresentationPage() {
           </aside>
         </section>
       </div>
+
+      {pendingAction && (
+        <ConfirmDialog
+          open
+          action={pendingAction === "qr" ? "regenerate-qr" : "regenerate-token"}
+          title={pendingAction === "qr" ? "Perbarui QR check-in?" : "Buat token cadangan baru?"}
+          description={pendingAction === "qr" ? "QR lama dan token cadangan akan langsung dinonaktifkan." : "Token cadangan lama akan diganti dan tidak bisa dipakai lagi."}
+          detail={<><strong>{meeting.title}</strong><br />{formatTimeRangeWib(meeting.startsAt, meeting.endsAt)}</>}
+          consequence="Bagikan kode baru hanya kepada peserta yang berhak."
+          loading={busy}
+          onClose={() => !busy && setPendingAction(null)}
+          onConfirm={runPendingAction}
+        />
+      )}
     </div>
   );
 }
