@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/Card";
 import { InfoBanner } from "@/components/ui/InfoBanner";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useFlexMeet } from "@/context/FlexMeetContext";
-import { ApiError } from "@/lib/api/client";
+import { ApiError, apiErrorMessage } from "@/lib/api/client";
 import { isMockMode } from "@/lib/api/service";
 import {
   formatScheduleInline,
@@ -78,8 +78,12 @@ function TokenCheckinContent() {
         router.push("/scan?state=closed");
       } else if (code === "NOT_PARTICIPANT" || code === "SUSPENDED") {
         router.push("/scan?state=restricted");
+      } else if (code === "SESSION_CLOSED") {
+        router.push("/scan?state=closed");
+      } else if (code === "SESSION_NOT_OPEN") {
+        router.push("/scan?state=closed");
       } else {
-        setErrorMsg("Gagal memproses token. Coba lagi.");
+        setErrorMsg(apiErrorMessage(err));
       }
     } finally {
       setSubmitting(false);
