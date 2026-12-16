@@ -37,7 +37,7 @@ export default function AdminReviewPermissionPage() {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [pendingDecision, setPendingDecision] = useState<"approved" | "rejected" | null>(null);
 
-  if (!request || !user || !meeting) {
+  if (!request || !user) {
     return (
       <Card className="space-y-4 p-6 text-center text-[14px] text-[#4a5d7a]">
         <p>Pengajuan izin tidak ditemukan.</p>
@@ -53,6 +53,16 @@ export default function AdminReviewPermissionPage() {
     );
   }
 
+  const isPeriod = request.requestType === "period";
+  const periodLabel =
+    request.startDate && request.endDate
+      ? request.startDate === request.endDate
+        ? request.startDate
+        : `${request.startDate} – ${request.endDate}`
+      : "Rentang tanggal";
+  const subjectLabel = isPeriod
+    ? `Izin periode · ${periodLabel}`
+    : meeting?.title ?? "Pertemuan FlexBox";
   const isPending = request.status === "pending";
   // In HTTP mode the snapshot points at the authorized evidence endpoint
   // (`/api/evidence/<id>`); in mock mode it can be an inline data URL. Either
@@ -79,7 +89,7 @@ export default function AdminReviewPermissionPage() {
         decision === "approved"
           ? "Pengajuan izin disetujui"
           : "Pengajuan izin ditolak",
-        `${user.name} · ${meeting.title}`
+        `${user.name} · ${subjectLabel}`
       );
     } catch (err) {
       showToast("Gagal memproses keputusan", apiErrorMessage(err));
@@ -95,7 +105,10 @@ export default function AdminReviewPermissionPage() {
           Tinjau pengajuan izin
         </h1>
         <p className="mt-1 text-[14px] text-[#4a5d7a]">
-          {user.name} · {meeting.title} · {formatLongDate(meeting.startsAt)}
+          {user.name} ·{" "}
+          {isPeriod
+            ? periodLabel
+            : `${meeting?.title ?? "Pertemuan FlexBox"} · ${meeting ? formatLongDate(meeting.startsAt) : "-"}`}
         </p>
       </div>
 
@@ -114,7 +127,10 @@ export default function AdminReviewPermissionPage() {
           <h2 className="mt-5 text-[18px] font-bold text-[#162644]">
             Alasan pengajuan
           </h2>
-          <p className="mt-3 text-[15px] font-bold text-[#162644]">
+          <p className="mt-3 text-[12px] font-bold uppercase tracking-[0.04em] text-[#4a5d7a]">
+            {isPeriod ? "Izin periode" : "Izin pertemuan"}
+          </p>
+          <p className="mt-1 text-[15px] font-bold text-[#162644]">
             {request.reason}
           </p>
           {request.description && (
@@ -263,7 +279,7 @@ export default function AdminReviewPermissionPage() {
           action={pendingDecision === "approved" ? "approve" : "reject"}
           title={pendingDecision === "approved" ? "Setujui pengajuan izin?" : "Tolak pengajuan izin?"}
           description={pendingDecision === "approved" ? "Kehadiran anggota akan dicatat sebagai izin." : "Pengajuan izin ini akan ditolak."}
-          detail={<><strong>{user.name}</strong><br />{meeting.title} · {request.reason}</>}
+          detail={<><strong>{user.name}</strong><br />{subjectLabel} · {request.reason}</>}
           consequence={pendingDecision === "approved" ? "Izin yang disetujui dicatat sebagai izin dan memutus streak kehadiran." : "Anggota tetap tercatat tidak hadir kecuali ada keputusan lain."}
           loading={submitting}
           onClose={() => !submitting && setPendingDecision(null)}
@@ -280,7 +296,7 @@ export default function AdminReviewPermissionPage() {
           open={previewOpen}
           onClose={() => setPreviewOpen(false)}
           title="Bukti foto"
-          description={`${user.name} · ${meeting.title}`}
+          description={`${user.name} · ${subjectLabel}`}
         >
           <div className="overflow-hidden rounded-[10px] border border-[#d8e2f2] bg-[#0b1730]">
             {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -27,14 +27,16 @@ export default function AdminPermissionsPage() {
         user: userMap.get(lr.userId),
         meeting: lr.meetingId ? meetingMap.get(lr.meetingId) : undefined,
       }))
+      // Only a missing user hides a row. Period requests never have a
+      // meeting, and hiding them made the admin centre lose those requests.
       .filter(
         (
           x
         ): x is {
           request: typeof x.request;
           user: NonNullable<typeof x.user>;
-          meeting: NonNullable<typeof x.meeting>;
-        } => Boolean(x.user && x.meeting)
+          meeting: typeof x.meeting;
+        } => Boolean(x.user)
       )
       .sort(
         (a, b) =>
@@ -112,36 +114,56 @@ export default function AdminPermissionsPage() {
                   </td>
                 </tr>
               ) : (
-                rows.map(({ request, user, meeting }) => (
-                  <tr
-                    key={request.id}
-                    className="h-[62px] bg-white transition-colors hover:bg-[#f8fbff]"
-                  >
-                    <td className="px-6 font-bold text-[#162644]">
-                      {user.name}
-                    </td>
-                    <td className="px-4 text-[#162644]">{meeting.title}</td>
-                    <td className="px-4 text-[#4a5d7a]">
-                      {formatCompactTimestamp(request.createdAt)}
-                    </td>
-                    <td className="px-4 text-[#4a5d7a]">
-                      {request.evidenceName ? "1 foto" : "Tanpa foto"}
-                    </td>
-                    <td className="px-4">
-                      <StatusBadge tone={leaveBadgeTone(request.status)}>
-                        {leaveStatusLabel(request.status)}
-                      </StatusBadge>
-                    </td>
-                    <td className="px-6">
-                      <Link
-                        href={`/admin/permissions/${request.id}`}
-                        className="font-bold text-[#2052a0] hover:underline"
-                      >
-                        {request.status === "pending" ? "Tinjau →" : "Detail →"}
-                      </Link>
-                    </td>
-                  </tr>
-                ))
+                rows.map(({ request, user, meeting }) => {
+                  const isPeriod = request.requestType === "period";
+                  const periodLabel =
+                    request.startDate && request.endDate
+                      ? request.startDate === request.endDate
+                        ? request.startDate
+                        : `${request.startDate} – ${request.endDate}`
+                      : "Rentang tanggal";
+                  return (
+                    <tr
+                      key={request.id}
+                      className="h-[62px] bg-white transition-colors hover:bg-[#f8fbff]"
+                    >
+                      <td className="px-6 font-bold text-[#162644]">
+                        {user.name}
+                      </td>
+                      <td className="px-4 text-[#162644]">
+                        {isPeriod ? (
+                          <span>
+                            <span className="mr-1.5 inline-flex items-center rounded-[4px] bg-[#e8eff9] px-1.5 py-0.5 text-[11px] font-bold text-[#2052a0]">
+                              Periode
+                            </span>
+                            {periodLabel}
+                          </span>
+                        ) : (
+                          meeting?.title || "Pertemuan FlexBox"
+                        )}
+                      </td>
+                      <td className="px-4 text-[#4a5d7a]">
+                        {formatCompactTimestamp(request.createdAt)}
+                      </td>
+                      <td className="px-4 text-[#4a5d7a]">
+                        {request.evidenceName ? "1 foto" : "Tanpa foto"}
+                      </td>
+                      <td className="px-4">
+                        <StatusBadge tone={leaveBadgeTone(request.status)}>
+                          {leaveStatusLabel(request.status)}
+                        </StatusBadge>
+                      </td>
+                      <td className="px-6">
+                        <Link
+                          href={`/admin/permissions/${request.id}`}
+                          className="font-bold text-[#2052a0] hover:underline"
+                        >
+                          {request.status === "pending" ? "Tinjau →" : "Detail →"}
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
