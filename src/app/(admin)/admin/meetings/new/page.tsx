@@ -7,7 +7,7 @@ import { Calendar, Check, Clock, Info, MapPin, Users } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { FormField, SelectInput, TextArea, TextInput } from "@/components/ui/FormControls";
-import { TimeInput24 } from "@/components/ui/TimeInput24";
+import { TimePicker24 } from "@/components/ui/TimePicker24";
 import { CheckinTimeline } from "@/components/meetings/CheckinTimeline";
 import { MeetingSummary, type MeetingSummaryData } from "@/components/meetings/MeetingSummary";
 import { useFlexMeet } from "@/context/FlexMeetContext";
@@ -375,10 +375,10 @@ function CreateMeetingContent() {
                   <TextInput id="mtg-date" type="date" value={date} min={today} onChange={(e) => setDate(e.target.value)} rightIcon={<Calendar className="h-4 w-4" />} />
                 </FormField>
                 <FormField label="Waktu mulai" htmlFor="mtg-start" required error={errors.startTime} hint="Waktu mulai adalah waktu ketika rapat dimulai.">
-                  <TimeInput24 id="mtg-start" aria-label="Waktu mulai" value={startTime} onChange={setStartTime} aria-invalid={Boolean(errors.startTime)} />
+                  <TimePicker24 id="mtg-start" aria-label="Waktu mulai" value={startTime} onChange={setStartTime} aria-invalid={Boolean(errors.startTime)} />
                 </FormField>
                 <FormField label="Waktu selesai" htmlFor="mtg-end" required error={errors.endTime} hint="Waktu selesai adalah waktu ketika rapat berakhir.">
-                  <TimeInput24 id="mtg-end" aria-label="Waktu selesai" value={endTime} onChange={setEndTime} aria-invalid={Boolean(errors.endTime)} />
+                  <TimePicker24 id="mtg-end" aria-label="Waktu selesai" value={endTime} onChange={setEndTime} aria-invalid={Boolean(errors.endTime)} />
                 </FormField>
               </div>
 
@@ -404,13 +404,13 @@ function CreateMeetingContent() {
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <FormField label="Buka check-in" htmlFor="mtg-open" required error={errors.checkinOpenTime} hint="Peserta mulai boleh check-in.">
-                  <TimeInput24 id="mtg-open" aria-label="Buka check-in" value={checkinOpenTime} onChange={setCheckinOpenTime} aria-invalid={Boolean(errors.checkinOpenTime)} />
+                  <TimePicker24 id="mtg-open" aria-label="Buka check-in" value={checkinOpenTime} onChange={setCheckinOpenTime} aria-invalid={Boolean(errors.checkinOpenTime)} />
                 </FormField>
                 <FormField label="Batas keterlambatan" htmlFor="mtg-late" required error={errors.lateAfterTime} hint="Setelah jam ini, kehadiran dicatat terlambat.">
-                  <TimeInput24 id="mtg-late" aria-label="Batas keterlambatan" value={lateAfterTime} onChange={setLateAfterTime} aria-invalid={Boolean(errors.lateAfterTime)} />
+                  <TimePicker24 id="mtg-late" aria-label="Batas keterlambatan" value={lateAfterTime} onChange={setLateAfterTime} aria-invalid={Boolean(errors.lateAfterTime)} />
                 </FormField>
                 <FormField label="Tutup check-in" htmlFor="mtg-close" required error={errors.checkinCloseTime} hint="Peserta tidak bisa check-in lagi.">
-                  <TimeInput24 id="mtg-close" aria-label="Tutup check-in" value={checkinCloseTime} onChange={setCheckinCloseTime} aria-invalid={Boolean(errors.checkinCloseTime)} />
+                  <TimePicker24 id="mtg-close" aria-label="Tutup check-in" value={checkinCloseTime} onChange={setCheckinCloseTime} aria-invalid={Boolean(errors.checkinCloseTime)} />
                 </FormField>
               </div>
 
