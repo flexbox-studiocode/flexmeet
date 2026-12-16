@@ -235,6 +235,25 @@ suite("Meeting scheduling API (integrasi PostgreSQL)", () => {
     expect(remaining.n).toBe(1);
   });
 
+  it("menolak hapus permanen saat sesi absensi masih terbuka (409)", async () => {
+    const createdRes = await postOne(payload({ title: title("Sesi Terbuka") }));
+    const meeting = await createdRes.json();
+    createdMeetingIds.push(meeting.id);
+
+    const [session] = await sql`
+      SELECT id FROM attendance_sessions WHERE meeting_id = ${meeting.id}
+    `;
+    await sql`UPDATE attendance_sessions SET status = 'open', opened_at = now() WHERE id = ${session.id}`;
+
+    const res = await remove(meeting.id);
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    expect(body.code).toBe("SESSION_OPEN");
+    expect(body.message).toBe(
+      "Tutup sesi absensi terlebih dahulu sebelum menghapus pertemuan."
+    );
+  });
+
   it("meeting tanpa riwayat dapat dihapus permanen", async () => {
     const createdRes = await postOne(payload({ title: title("Dihapus") }));
     const meeting = await createdRes.json();

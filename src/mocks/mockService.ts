@@ -842,7 +842,7 @@ export class MockFlexMeetService implements FlexMeetService {
     if (!meeting) throw new Error("Pertemuan tidak ditemukan.");
     const session = state.attendanceSessions.find((s) => s.meetingId === meetingId);
     if (session?.status === "open") {
-      throw new Error("Tutup sesi absensi sebelum menghapus pertemuan ini.");
+      throw new Error("Tutup sesi absensi terlebih dahulu sebelum menghapus pertemuan.");
     }
     const hasRecords = state.attendanceRecords.some(
       (r) => r.meetingId === meetingId

@@ -43,3 +43,32 @@ After implementing surgical fixes preserving FlexBox's visual design system (`#f
 
 - **Why not FAIL:** All P0–P3 functional defects discovered across mock-mode E2E, production build, routing, forms, exports, error boundaries, accessibility, and production `next start` HTTP fault-injection (`500`/`401`) are resolved and verified with 0 remaining failures.
 - **Why not unconditional PASS:** Live PostgreSQL database integration tests (19 tests in `tests/integration/db.test.ts` and `tests/integration/members.test.ts`), real Better Auth DB-backed `npm run test:e2e:http`, WebKit (`webkit-2388` binary absent), and Firefox (not installed) remain **Not Executed / Blocked** in this workspace due to absent local DB environment configuration.
+
+---
+
+## 5. Verifikasi tambahan — branch `fix/flexmeet-branding-delete-attendance` (16 Des 2026)
+
+### Cakupan baru
+
+| Area | Skenario | Hasil |
+|---|---|---|
+| Branding | Favicon, apple touch icon, `og:title`, `og:image`, logo mark + wordmark tampil di login | Passed |
+| Hapus pertemuan | Sesi terbuka → 409 "Tutup sesi absensi terlebih dahulu sebelum menghapus pertemuan." + tombol "Buka kontrol absensi" menuju `/admin/attendance?meetingId=…` | Passed |
+| Hapus pertemuan | Tanpa riwayat → hapus permanen; ada riwayat → hanya Batalkan; selesai/dibatalkan → tanpa aksi | Passed |
+| Rekap kehadiran | Filter `?meetingId=`, kolom Wajib/Tinjauan, tab per anggota/per pertemuan, tautan Log koreksi & Koreksi → | Passed |
+| Regresi | Login hydration race pada `flexmeet.spec.ts`, dan URL `/permissions/new` tertangkap sebagai id pengajuan pada `functional-qa.spec.ts` | Fixed |
+
+### Hasil eksekusi
+
+| Perintah | Hasil |
+|---|---|
+| `npm run typecheck` | Passed |
+| `npm run lint` | 0 error; 3 warning lama `no-unused-vars` pada route anggota |
+| `npm test` | 222 / 222 passed (31 file; unit + integrasi PostgreSQL) |
+| `npm run build` | Passed |
+| `npm run test:e2e` | 31 / 31 passed (Chromium, mock) |
+
+### Belum diverifikasi
+
+- `npm run test:e2e:http` dengan Better Auth + PostgreSQL penuh belum dijalankan.
+- Unduhan Excel end-to-end pada sesi admin nyata belum diuji; format workbook tercakup unit test.

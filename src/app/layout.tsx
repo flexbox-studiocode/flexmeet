@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { FlexMeetProvider } from "@/context/FlexMeetContext";
+import { brandMetadata } from "@/lib/brand";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -10,11 +11,7 @@ const inter = Inter({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: "FlexBox Attendance — Absensi Internal FlexBox",
-  description:
-    "Sistem manajemen absensi pertemuan internal FlexBox dengan QR statis, token cadangan, pengajuan izin, dan streak kehadiran.",
-};
+export const metadata: Metadata = brandMetadata;
 
 export default function RootLayout({
   children,

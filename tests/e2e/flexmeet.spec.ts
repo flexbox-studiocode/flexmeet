@@ -114,10 +114,15 @@ test.describe("FlexMeet — End-to-End Member & Admin Journeys + Responsive Audi
     await page.goto("/login");
     await page.getByLabel("Email").fill("raka@flexbox.id");
     await page.getByRole("textbox", { name: /kata sandi/i }).fill("admin12345");
-    await page.getByRole("button", { name: "Masuk", exact: true }).click();
-
+    const submit = page.getByRole("button", { name: "Masuk", exact: true });
+    const dashboard = page.getByRole("heading", { name: "Dashboard admin" });
+    // The dev server compiles routes on first hit; a click before hydration is
+    // a no-op, so retry until the dashboard actually renders.
+    await expect(async () => {
+      await submit.click();
+      await expect(dashboard).toBeVisible({ timeout: 10_000 });
+    }).toPass({ timeout: 120_000, intervals: [2_000] });
     await expect(page).toHaveURL(/\/admin\/dashboard/);
-    await expect(page.getByRole("heading", { name: "Dashboard admin" })).toBeVisible();
 
     // Meetings -> Recurring series -> Preview -> Save
     await page.getByRole("link", { name: "Pertemuan", exact: true }).click();

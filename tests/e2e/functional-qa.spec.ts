@@ -289,7 +289,9 @@ test.describe("FlexMeet — Comprehensive Functional QA & Regression Suite", () 
       page.getByRole("heading", { name: "Pengajuan berhasil dikirim" })
     ).toBeVisible();
     await page.getByRole("button", { name: "Lihat pengajuan" }).click();
-    await expect(page).toHaveURL(/\/permissions\/[a-z0-9-]+$/);
+    // Do not mistake the still-mounted `/permissions/new` URL for the created
+    // request: wait for the real generated id before capturing it.
+    await expect(page).toHaveURL(/\/permissions\/(?!new$)[a-z0-9-]+$/);
     const submittedId = new URL(page.url()).pathname.split("/").pop();
     expect(submittedId).toBeTruthy();
 

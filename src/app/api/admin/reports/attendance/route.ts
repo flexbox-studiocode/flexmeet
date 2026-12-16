@@ -44,22 +44,10 @@ export async function GET(request: Request): Promise<Response> {
       q: query.q,
     });
 
-    const membersFiltered = report.members.filter((row) => {
-      if (!query.status || query.status === "all") return true;
-      if (query.status === "excused") return row.excused > 0;
-      if (query.status === "present") return row.present > 0;
-      if (query.status === "late") return row.late > 0;
-      if (query.status === "absent") return row.absent > 0;
-      if (query.status === "pending_review") return row.pendingReview > 0;
-      return true;
-    });
-
-    const attendanceFiltered = report.attendance.filter((row) => {
-      if (!query.status || query.status === "all") return true;
-      return row.status === query.status;
-    });
-
-    const detail = query.mode === "members" ? membersFiltered : attendanceFiltered;
+    // `buildAttendanceReport` already applies the status filter to both the
+    // member recap and the meeting detail rows, so the two views always share
+    // the same dataset as the summary and the Excel export.
+    const detail = query.mode === "members" ? report.members : report.attendance;
     const total = detail.length;
     const start = (query.page - 1) * query.pageSize;
     const pageRows = detail.slice(start, start + query.pageSize);

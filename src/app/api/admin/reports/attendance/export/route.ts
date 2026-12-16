@@ -83,7 +83,7 @@ export async function GET(request: Request): Promise<Response> {
         { header: "Terlambat", width: 11 },
         { header: "Izin", width: 8 },
         { header: "Tidak Hadir", width: 12 },
-        { header: "Belum Difinalisasi", width: 18 },
+        { header: "Tinjauan", width: 18 },
         { header: "Persentase", width: 12 },
       ],
       rows: report.members.map((row) => [

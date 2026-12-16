@@ -129,7 +129,7 @@ export async function DELETE(
     if (session && session.status === "open") {
       throw Errors.conflict(
         "SESSION_OPEN",
-        "Tutup sesi absensi sebelum menghapus pertemuan ini."
+        "Tutup sesi absensi terlebih dahulu sebelum menghapus pertemuan."
       );
     }
 

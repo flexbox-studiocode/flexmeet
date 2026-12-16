@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Plus, Presentation, ScanLine, Users, Ban, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -15,8 +16,10 @@ type PendingAction = { kind: "delete" | "cancel"; meeting: Meeting } | null;
 
 export default function AdminMeetingsPage() {
   const { state, deleteMeeting, cancelMeeting, showToast } = useFlexMeet();
+  const router = useRouter();
   const [filter, setFilter] = useState<"all" | "recurring">("all");
   const [pendingAction, setPendingAction] = useState<PendingAction>(null);
+  const [blockedSession, setBlockedSession] = useState<Meeting | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const sessionByMeeting = useMemo(() => new Map(state.attendanceSessions.map((s) => [s.meetingId, s])), [state.attendanceSessions]);
@@ -42,7 +45,15 @@ export default function AdminMeetingsPage() {
       }
       setPendingAction(null);
     } catch (err) {
-      showToast(kind === "delete" ? "Gagal menghapus" : "Gagal membatalkan", apiErrorMessage(err));
+      const message = apiErrorMessage(err);
+      // Server refuses hard delete while a session is open (409). Close the
+      // delete dialog and present the message with a route to session control.
+      if (kind === "delete" && /tutup sesi absensi/i.test(message)) {
+        setPendingAction(null);
+        setBlockedSession(meeting);
+        return;
+      }
+      showToast(kind === "delete" ? "Gagal menghapus" : "Gagal membatalkan", message);
     } finally {
       setBusyId(null);
     }
@@ -62,6 +73,7 @@ export default function AdminMeetingsPage() {
           return <tr key={meeting.id} className="h-[64px] bg-white transition-colors hover:bg-[#f8fbff]"><td className="px-6 font-bold text-[#162644]">{meeting.title}</td><td className="px-4 text-[#4a5d7a]">{formatScheduleInline(meeting.startsAt)}</td><td className="px-4 text-[#162644]">{meeting.recurrenceLabel}</td><td className="px-4 text-[#162644]">{meeting.participantIds.length}</td><td className="px-4"><StatusBadge tone={isOpen ? "blue" : "neutral"}>{statusLabel}</StatusBadge></td><td className="px-6"><div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] font-bold">{isOpen && <Link href={`/admin/attendance?meetingId=${meeting.id}`} className="text-[#2052a0] hover:underline">Kelola</Link>}{!isCancelled && <Link href={`/admin/meetings/${meeting.id}/presentation`} className="inline-flex items-center gap-1 text-[#2052a0] hover:underline"><Presentation className="h-3.5 w-3.5" />Presentasi QR</Link>}{isDone && <Link href={`/admin/records?meetingId=${meeting.id}`} className="text-[#2052a0] hover:underline">Rekap</Link>}{!isDone && !isCancelled && !hasHistory && <button type="button" disabled={rowBusy} onClick={() => setPendingAction({ kind: "delete", meeting })} className="inline-flex items-center gap-1 text-red-600 hover:underline disabled:opacity-50 cursor-pointer"><Trash2 className="h-3.5 w-3.5" />Hapus</button>}{!isDone && !isCancelled && hasHistory && <button type="button" disabled={rowBusy} onClick={() => setPendingAction({ kind: "cancel", meeting })} className="inline-flex items-center gap-1 text-[#a15a00] hover:underline disabled:opacity-50 cursor-pointer"><Ban className="h-3.5 w-3.5" />Batalkan</button>}</div></td></tr>;
         })}</tbody></table></div></Card>
       {pendingAction && <ConfirmDialog open action={pendingAction.kind} title={pendingAction.kind === "delete" ? "Hapus pertemuan?" : "Batalkan pertemuan?"} description={pendingAction.kind === "delete" ? "Pertemuan akan dihapus secara permanen." : "Pertemuan akan dibatalkan dan QR yang masih aktif akan dicabut."} detail={<><strong>{pendingAction.meeting.title}</strong><br />{formatFullDayDate(pendingAction.meeting.startsAt)} · {formatTimeRangeWib(pendingAction.meeting.startsAt, pendingAction.meeting.endsAt)}</>} consequence={pendingAction.kind === "delete" ? "Hard delete hanya berlaku jika tidak ada riwayat kehadiran. Pertemuan bersejarah harus dibatalkan agar data tetap aman." : "Riwayat kehadiran tetap tersimpan dan tidak dapat digunakan untuk check-in baru."} loading={busyId === pendingAction.meeting.id} onClose={() => !busyId && setPendingAction(null)} onConfirm={confirmAction} />}
+      {blockedSession && <ConfirmDialog open action="important" title="Sesi absensi masih dibuka" description="Tutup sesi absensi terlebih dahulu sebelum menghapus pertemuan." detail={<><strong>{blockedSession.title}</strong><br />{formatFullDayDate(blockedSession.startsAt)} · {formatTimeRangeWib(blockedSession.startsAt, blockedSession.endsAt)}</>} consequence="Setelah sesi ditutup, hapus permanen tetap hanya bisa dilakukan bila belum ada riwayat kehadiran." confirmLabel="Buka kontrol absensi" onClose={() => setBlockedSession(null)} onConfirm={() => router.push(`/admin/attendance?meetingId=${blockedSession.id}`)} />}
     </div>
   );
 }
