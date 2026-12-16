@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/Card";
 import { InfoBanner } from "@/components/ui/InfoBanner";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useFlexMeet } from "@/context/FlexMeetContext";
+import { apiErrorMessage } from "@/lib/api/client";
 import { isMockMode } from "@/lib/api/service";
 import { formatScheduleInline, formatTimeWib } from "@/lib/format";
 
@@ -135,10 +136,7 @@ function ScanQrContent() {
                   } else if (code === "NOT_PARTICIPANT" || code === "SUSPENDED") {
                     setViewState("restricted");
                   } else {
-                    showToast(
-                      "Gagal memproses QR",
-                      "Silakan coba lagi atau gunakan token."
-                    );
+                    showToast("Gagal memproses QR", apiErrorMessage(err));
                   }
                 })
                 .finally(() => setSubmitting(false));
@@ -211,7 +209,7 @@ function ScanQrContent() {
       } else if (code === "NOT_PARTICIPANT" || code === "SUSPENDED") {
         setViewState("restricted");
       } else {
-        showToast("Gagal memproses QR", "Silakan coba lagi atau gunakan token.");
+        showToast("Gagal memproses QR", apiErrorMessage(err));
       }
     } finally {
       setSubmitting(false);

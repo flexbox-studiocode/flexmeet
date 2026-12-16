@@ -28,6 +28,42 @@ async function getTokenLength(): Promise<number> {
   return (row ?? defaultSettings()).backupTokenLength ?? 8;
 }
 
+/** Wall-clock minute of a Date in Asia/Jakarta (UTC+7, no DST). */
+function jakartaMinute(date: Date): number {
+  const wib = new Date(date.getTime() + 7 * 60 * 60 * 1000);
+  return wib.getUTCHours() * 60 + wib.getUTCMinutes();
+}
+
+/**
+ * Server-side check-in window rules. The client form validates too, but the API
+ * must never trust it: a window that ends before it opens, a "late" mark outside
+ * the window, or a QR outliving the session would all produce credentials that
+ * can never be used consistently.
+ */
+function assertSessionWindow(input: OpenSessionInput): void {
+  if (
+    Number.isNaN(input.checkinOpensAt.getTime()) ||
+    Number.isNaN(input.checkinClosesAt.getTime()) ||
+    Number.isNaN(input.lateAfter.getTime()) ||
+    Number.isNaN(input.qrExpiresAt.getTime())
+  ) {
+    throw Errors.validation("Waktu check-in tidak valid.");
+  }
+  if (input.checkinClosesAt <= input.checkinOpensAt) {
+    throw Errors.validation("Waktu tutup check-in harus setelah waktu buka.");
+  }
+  if (input.lateAfter < input.checkinOpensAt || input.lateAfter > input.checkinClosesAt) {
+    throw Errors.validation(
+      "Batas terlambat harus berada di antara waktu buka dan tutup check-in."
+    );
+  }
+  // A meeting window that crosses midnight cannot be represented by the HH:mm
+  // pickers, so reject it instead of silently spanning two calendar days.
+  if (jakartaMinute(input.checkinClosesAt) <= jakartaMinute(input.checkinOpensAt)) {
+    throw Errors.validation("Check-in lintas tengah malam belum didukung.");
+  }
+}
+
 async function revokeCodes(
   sessionId: string,
   type: "qr" | "backup_token",
@@ -118,9 +154,7 @@ export async function openSession(
     .limit(1);
   if (!meeting) throw Errors.notFound("Pertemuan tidak ditemukan.");
 
-  if (input.checkinClosesAt <= input.checkinOpensAt) {
-    throw Errors.validation("Waktu tutup check-in harus setelah waktu buka.");
-  }
+  assertSessionWindow(input);
 
   const now = new Date();
 

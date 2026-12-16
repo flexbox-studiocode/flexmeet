@@ -26,6 +26,31 @@ export class ApiError extends Error {
  */
 export function apiErrorMessage(err: unknown): string {
   if (err instanceof ApiError) {
+    // Domain codes carry a precise, actionable server message. Keep it instead
+    // of flattening every 409 into one generic sentence: a closed session, a
+    // cancelled meeting and a duplicate check-in need different user copy.
+    switch (err.code) {
+      case "SESSION_CLOSED":
+        return "Sesi absensi sudah ditutup. Check-in tidak lagi tersedia.";
+      case "SESSION_NOT_OPEN":
+        return "Sesi absensi belum dibuka. Tunggu admin membuka absensi.";
+      case "SESSION_MISMATCH":
+        return "Kode ini bukan untuk pertemuan tersebut.";
+      case "TOKEN_EXPIRED":
+        return "QR atau token sudah kedaluwarsa. Minta kode terbaru ke admin.";
+      case "TOKEN_INVALID":
+        return "Token tidak cocok. Periksa kembali kode dari admin pertemuan.";
+      case "ALREADY_CHECKED_IN":
+        return "Kamu sudah tercatat check-in untuk pertemuan ini.";
+      case "NOT_PARTICIPANT":
+        return "Kamu bukan peserta pertemuan ini.";
+      case "MEETING_NOT_OPENABLE":
+        return "Pertemuan yang sudah selesai atau dibatalkan tidak dapat dibuka sesi absensinya.";
+      case "RATE_LIMITED":
+        return "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.";
+      default:
+        break;
+    }
     switch (err.status) {
       case 401:
         return "Sesi tidak valid, silakan login kembali.";
@@ -34,7 +59,9 @@ export function apiErrorMessage(err: unknown): string {
           ? "Akun kamu sedang ditangguhkan. Hubungi admin FlexBox."
           : "Akun tidak mempunyai hak akses.";
       case 409:
-        return "Data konflik. Muat ulang halaman lalu coba lagi.";
+        return err.code
+          ? err.message
+          : "Data konflik. Muat ulang halaman lalu coba lagi.";
       case 422:
         return err.message;
       case 429:

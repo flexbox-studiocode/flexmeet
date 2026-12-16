@@ -147,6 +147,10 @@ export default function MeetingPresentationPage() {
   }
 
   const canManage = isAdmin && isOpen && !isFinished && !isCancelled;
+  // A scheduled/ongoing meeting without an open session must still offer the
+  // path to open attendance — otherwise the admin sees "Buka kontrol absensi
+  // untuk memulai." with no way to get there from the presentation screen.
+  const canOpenSession = isAdmin && !isOpen && !isFinished && !isCancelled;
 
   return (
     <div className="min-h-screen w-full bg-white">
@@ -208,6 +212,14 @@ export default function MeetingPresentationPage() {
                         ? "Sesi absensi telah ditutup. Presentasi bersifat read-only."
                         : "QR belum tersedia. Buka kontrol absensi untuk memulai."}
                   </p>
+                  {canOpenSession && (
+                    <Link
+                      href={`/admin/attendance/open?meetingId=${meeting.id}`}
+                      className="inline-flex h-[42px] items-center gap-2 rounded-[8px] bg-[#183a71] px-5 text-[13px] font-bold text-white transition-colors hover:bg-[#122d59]"
+                    >
+                      <ScanLine className="h-4 w-4" /> Buka absensi
+                    </Link>
+                  )}
                 </div>
               )}
             </div>
@@ -268,7 +280,7 @@ export default function MeetingPresentationPage() {
               </div>
             )}
 
-            {!canManage && (
+            {(isFinished || isCancelled) && (
               <p className="rounded-[10px] border border-[#d8e2f2] bg-white p-4 text-[12.5px] text-[#4a5d7a]">
                 Presentasi bersifat read-only. QR dan token tidak dapat dibuat
                 atau diperbarui setelah sesi ditutup.

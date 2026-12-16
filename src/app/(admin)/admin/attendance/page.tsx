@@ -108,6 +108,15 @@ function AdminAttendanceControlContent() {
 
   const isOpen = session?.status === "open";
   const isClosed = session?.status === "closed";
+  const isCancelled = meeting.status === "cancelled";
+  const isCompleted = meeting.status === "completed";
+  const sessionLabel = isCancelled
+    ? "Pertemuan dibatalkan"
+    : isCompleted || isClosed
+      ? "Absensi ditutup"
+      : isOpen
+        ? "Absensi dibuka"
+        : "Belum dibuka";
   const pct =
     stats.total > 0 ? Math.min(100, Math.round((stats.checkedIn / stats.total) * 100)) : 0;
 
@@ -230,11 +239,7 @@ function AdminAttendanceControlContent() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-3">
           <StatusBadge tone={isOpen ? "blue" : "neutral"}>
-            {isOpen
-              ? "Absensi dibuka"
-              : isClosed
-                ? "Absensi ditutup"
-                : "Belum dibuka"}
+            {sessionLabel}
           </StatusBadge>
           <p className="text-[13px] text-[#4a5d7a]">
             Jendela check-in{" "}
@@ -253,14 +258,14 @@ function AdminAttendanceControlContent() {
           >
             Tutup absensi
           </Button>
-        ) : isClosed ? (
+        ) : isClosed || isCompleted ? (
           <Link
             href={`/admin/records?meetingId=${meeting.id}`}
             className="self-start sm:self-auto"
           >
             <Button size="sm">Lihat rekap</Button>
           </Link>
-        ) : (
+        ) : isCancelled ? null : (
           <Link
             href={`/admin/attendance/open?meetingId=${meeting.id}`}
             className="self-start sm:self-auto"
@@ -359,9 +364,11 @@ function AdminAttendanceControlContent() {
                 <ScanLine className="h-[34px] w-[34px]" strokeWidth={1.8} />
               </div>
               <p className="mt-4 text-[13px] text-[#4a5d7a]">
-                {isClosed
-                  ? "Check-in telah berakhir"
-                  : "Sesi belum dibuka untuk check-in"}
+                {isCancelled
+                  ? "Pertemuan dibatalkan — QR tidak tersedia."
+                  : isClosed || isCompleted
+                    ? "Check-in telah berakhir"
+                    : "Sesi belum dibuka untuk check-in"}
               </p>
             </div>
           )}
@@ -376,9 +383,11 @@ function AdminAttendanceControlContent() {
 
             {!isOpen ? (
               <p className="mt-1.5 text-[12.5px] text-[#4a5d7a]">
-                {isClosed
-                  ? "Token sudah dinonaktifkan."
-                  : "Buka absensi untuk membuat token cadangan."}
+                {isCancelled
+                  ? "Pertemuan dibatalkan; token tidak tersedia."
+                  : isClosed || isCompleted
+                    ? "Token sudah dinonaktifkan."
+                    : "Buka absensi untuk membuat token cadangan."}
               </p>
             ) : session?.backupTokenVisible && session.backupToken ? (
               <div className="mt-2.5 flex items-center justify-between gap-3">
