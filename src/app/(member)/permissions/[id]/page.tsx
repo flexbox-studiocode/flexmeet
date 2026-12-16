@@ -30,6 +30,22 @@ export default function MemberPermissionDetailPage() {
     ? state.meetings.find((m) => m.id === request.meetingId)
     : undefined;
 
+  const isPeriod = request?.requestType === "period";
+  const periodLabel =
+    request?.startDate && request?.endDate
+      ? request.startDate === request.endDate
+        ? request.startDate
+        : `${request.startDate} – ${request.endDate}`
+      : "Rentang tanggal";
+  const subjectTitle = isPeriod
+    ? `Izin periode · ${periodLabel}`
+    : meeting?.title || "Pertemuan FlexBox";
+  const subjectMeta = isPeriod
+    ? `Diajukan ${formatShortDate(request!.createdAt)}`
+    : meeting
+      ? formatScheduleInline(meeting.startsAt)
+      : "—";
+
   if (!request) {
     return (
       <div>
@@ -87,7 +103,7 @@ export default function MemberPermissionDetailPage() {
           {headingByStatus}
         </h2>
         <p className="mt-1.5 text-[14px] text-[#4a5d7a]">
-          Keputusan untuk {meeting?.title || "Pertemuan FlexBox"}.
+          Keputusan untuk {subjectTitle}.
         </p>
 
         <Card className="mt-5 flex items-center justify-between gap-3 px-3.5 py-3.5">
@@ -97,10 +113,10 @@ export default function MemberPermissionDetailPage() {
             </div>
             <div className="min-w-0">
               <p className="truncate text-[14px] font-bold text-[#162644]">
-                {meeting?.title || "Pertemuan FlexBox"}
+                {subjectTitle}
               </p>
               <p className="mt-0.5 text-[12px] text-[#4a5d7a]">
-                {meeting ? formatScheduleInline(meeting.startsAt) : "—"}
+                {subjectMeta}
               </p>
             </div>
           </div>

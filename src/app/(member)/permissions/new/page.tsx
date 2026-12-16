@@ -7,6 +7,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Upload, X } from "lucide-react";
 import { MemberHeader } from "@/components/layout/MemberShell";
 import { Button } from "@/components/ui/Button";
+import { Modal } from "@/components/ui/Modal";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import {
   FormField,
   SelectInput,
@@ -20,9 +22,15 @@ import type { z } from "zod";
 
 type LeaveFormValues = z.infer<typeof leaveRequestSchema>;
 
+type SubmittedSummary = {
+  id: string;
+  type: "meeting" | "period";
+  label: string;
+};
+
 export default function NewPermissionPage() {
   const router = useRouter();
-  const { state, currentUser, submitLeaveRequest, showToast } = useFlexMeet();
+  const { state, currentUser, submitLeaveRequest } = useFlexMeet();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const member = currentUser?.role === "member" ? currentUser : null;
@@ -65,6 +73,8 @@ export default function NewPermissionPage() {
   );
   const [fileError, setFileError] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [isPeriod, setIsPeriod] = useState(false);
+  const [submitted, setSubmitted] = useState<SubmittedSummary | null>(null);
 
   const {
     register,
@@ -75,7 +85,10 @@ export default function NewPermissionPage() {
   } = useForm<LeaveFormValues>({
     resolver: zodResolver(leaveRequestSchema),
     defaultValues: {
+      requestType: "meeting",
       meetingId: defaultMeetingId,
+      startDate: "",
+      endDate: "",
       reason: "",
       description: "",
     },
@@ -116,17 +129,32 @@ export default function NewPermissionPage() {
 
   const onSubmit = async (values: LeaveFormValues) => {
     setServerError(null);
+    const meeting = eligibleMeetings.find((m) => m.id === values.meetingId);
     try {
       const created = await submitLeaveRequest({
-        meetingId: values.meetingId,
+        requestType: isPeriod ? "period" : "meeting",
+        meetingId: isPeriod ? undefined : values.meetingId,
+        startDate: isPeriod ? (values.startDate || undefined) : undefined,
+        endDate: isPeriod ? (values.endDate || undefined) : undefined,
         reason: values.reason,
         description: values.description,
         evidenceName,
         evidencePreviewUrl,
       });
-      showToast("Pengajuan izin terkirim");
-      router.push(`/permissions/submitted?id=${created.id}`);
+      // The success popup is only shown after the API call actually succeeds.
+      setSubmitted({
+        id: created.id,
+        type: isPeriod ? "period" : "meeting",
+        label: isPeriod
+          ? values.endDate && values.endDate !== values.startDate
+            ? `${values.startDate} – ${values.endDate}`
+            : values.startDate || "—"
+          : `${meeting?.title ?? "Pertemuan"} · ${
+              meeting ? formatShortDateYear(meeting.startsAt) : "—"
+            }`,
+      });
     } catch (err) {
+      // Keep every form value intact so the member can fix and retry.
       setServerError(
         err instanceof Error ? err.message : "Gagal mengirim pengajuan izin."
       );
@@ -161,23 +189,97 @@ export default function NewPermissionPage() {
         >
           {/* Main fields */}
           <div className="space-y-5 lg:col-span-2">
-            <FormField
-              label="Pertemuan"
-              htmlFor="leave-meeting"
-              error={errors.meetingId?.message}
-            >
-              <SelectInput id="leave-meeting" {...register("meetingId")}>
-                {eligibleMeetings.length === 0 ? (
-                  <option value="">Belum ada pertemuan yang dapat diajukan</option>
-                ) : (
-                  eligibleMeetings.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.title} · {formatShortDateYear(m.startsAt)}
-                    </option>
-                  ))
-                )}
-              </SelectInput>
+            <FormField label="Tipe pengajuan" htmlFor="leave-type-meeting">
+              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tipe pengajuan">
+                <label
+                  className={`flex cursor-pointer items-center rounded-[8px] border px-3.5 py-2.5 text-[13px] font-bold transition-colors ${
+                    !isPeriod
+                      ? "border-[#183a71] bg-[#183a71] text-white"
+                      : "border-[#d8e2f2] bg-white text-[#162644] hover:bg-[#f7faff]"
+                  }`}
+                >
+                  <input
+                    id="leave-type-meeting"
+                    type="radio"
+                    name="leave-type"
+                    value="meeting"
+                    checked={!isPeriod}
+                    onChange={() => {
+                      setIsPeriod(false);
+                      setValue("requestType", "meeting");
+                    }}
+                    className="mr-2"
+                  />
+                  Izin pertemuan
+                </label>
+                <label
+                  className={`flex cursor-pointer items-center rounded-[8px] border px-3.5 py-2.5 text-[13px] font-bold transition-colors ${
+                    isPeriod
+                      ? "border-[#183a71] bg-[#183a71] text-white"
+                      : "border-[#d8e2f2] bg-white text-[#162644] hover:bg-[#f7faff]"
+                  }`}
+                >
+                  <input
+                    id="leave-type-period"
+                    type="radio"
+                    name="leave-type"
+                    value="period"
+                    checked={isPeriod}
+                    onChange={() => {
+                      setIsPeriod(true);
+                      setValue("requestType", "period");
+                    }}
+                    className="mr-2"
+                  />
+                  Izin periode (rentang tanggal)
+                </label>
+              </div>
             </FormField>
+
+            {isPeriod ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <FormField
+                  label="Tanggal mulai"
+                  htmlFor="leave-start-date"
+                  error={errors.startDate?.message}
+                >
+                  <TextInput
+                    id="leave-start-date"
+                    type="date"
+                    {...register("startDate")}
+                  />
+                </FormField>
+                <FormField
+                  label="Tanggal selesai"
+                  htmlFor="leave-end-date"
+                  error={errors.endDate?.message}
+                >
+                  <TextInput
+                    id="leave-end-date"
+                    type="date"
+                    {...register("endDate")}
+                  />
+                </FormField>
+              </div>
+            ) : (
+              <FormField
+                label="Pertemuan"
+                htmlFor="leave-meeting"
+                error={errors.meetingId?.message}
+              >
+                <SelectInput id="leave-meeting" {...register("meetingId")}>
+                  {eligibleMeetings.length === 0 ? (
+                    <option value="">Belum ada pertemuan yang dapat diajukan</option>
+                  ) : (
+                    eligibleMeetings.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.title} · {formatShortDateYear(m.startsAt)}
+                      </option>
+                    ))
+                  )}
+                </SelectInput>
+              </FormField>
+            )}
 
             <FormField
               label="Alasan wajib"
@@ -267,13 +369,56 @@ export default function NewPermissionPage() {
               <Button
                 type="submit"
                 fullWidth
-                disabled={isSubmitting || eligibleMeetings.length === 0}
+                disabled={isSubmitting || (!isPeriod && eligibleMeetings.length === 0)}
               >
                 {isSubmitting ? "Mengirim..." : "Kirim pengajuan"}
               </Button>
             </div>
           </div>
         </form>
+
+        {submitted && (
+          <Modal
+            open
+            onClose={() => {
+              setSubmitted(null);
+              router.push("/permissions");
+            }}
+            title="Pengajuan berhasil dikirim"
+            description="Pengajuan izin kamu sudah diterima dan menunggu peninjauan Admin."
+          >
+            <div className="space-y-4">
+              <div className="rounded-[10px] border border-[#d8e2f2] bg-[#f8fbff] px-4 py-3.5">
+                <p className="text-[12px] font-bold uppercase tracking-[0.04em] text-[#4a5d7a]">
+                  Tipe
+                </p>
+                <p className="mt-0.5 text-[14px] font-bold text-[#162644]">
+                  {submitted.type === "period" ? "Izin periode" : "Izin pertemuan"}
+                </p>
+                <p className="mt-1 text-[13px] text-[#4a5d7a]">{submitted.label}</p>
+                <div className="mt-2.5">
+                  <StatusBadge tone="mid">Menunggu</StatusBadge>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <Button
+                  fullWidth
+                  onClick={() => router.push(`/permissions/${submitted.id}`)}
+                >
+                  Lihat pengajuan
+                </Button>
+                <Button
+                  fullWidth
+                  variant="secondary"
+                  onClick={() => router.push("/permissions")}
+                >
+                  Kembali ke halaman Izin
+                </Button>
+              </div>
+            </div>
+          </Modal>
+        )}
       </main>
     </div>
   );

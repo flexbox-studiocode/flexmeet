@@ -42,11 +42,49 @@ export const tokenCheckinSchema = z.object({
     ),
 });
 
-export const leaveRequestSchema = z.object({
-  meetingId: z.string().min(1, "Pilih pertemuan terlebih dahulu."),
-  reason: z.string().trim().min(4, "Alasan wajib diisi (minimal 4 karakter)."),
-  description: z.string().trim().max(500, "Maksimal 500 karakter.").optional(),
-});
+export const leaveRequestSchema = z
+  .object({
+    requestType: z.enum(["meeting", "period"]).optional(),
+    meetingId: z.string().min(1, "Pilih pertemuan terlebih dahulu.").optional(),
+    startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal harus YYYY-MM-DD.").optional(),
+    endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal harus YYYY-MM-DD.").optional(),
+    reason: z.string().trim().min(4, "Alasan wajib diisi (minimal 4 karakter)."),
+    description: z.string().trim().max(500, "Maksimal 500 karakter.").optional(),
+  })
+  .superRefine((dto, ctx) => {
+    const requestType = dto.requestType ?? "meeting";
+    if (requestType === "meeting") {
+      if (!dto.meetingId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["meetingId"],
+          message: "Pilih pertemuan terlebih dahulu.",
+        });
+      }
+      return;
+    }
+    if (!dto.startDate) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["startDate"],
+        message: "Tanggal mulai wajib diisi.",
+      });
+    }
+    if (!dto.endDate) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["endDate"],
+        message: "Tanggal selesai wajib diisi.",
+      });
+    }
+    if (dto.startDate && dto.endDate && dto.endDate < dto.startDate) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["endDate"],
+        message: "Tanggal selesai tidak boleh sebelum tanggal mulai.",
+      });
+    }
+  });
 
 export const memberCodeSchema = z
   .string()

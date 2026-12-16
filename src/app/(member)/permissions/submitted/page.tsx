@@ -9,7 +9,11 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useFlexMeet } from "@/context/FlexMeetContext";
-import { formatScheduleInline, formatSubmittedAt } from "@/lib/format";
+import {
+  formatScheduleInline,
+  formatShortDate,
+  formatSubmittedAt,
+} from "@/lib/format";
 
 function PermissionSubmittedContent() {
   const searchParams = useSearchParams();
@@ -22,6 +26,22 @@ function PermissionSubmittedContent() {
   const meeting = request
     ? state.meetings.find((m) => m.id === request.meetingId)
     : undefined;
+
+  const isPeriod = request?.requestType === "period";
+  const periodLabel =
+    request?.startDate && request?.endDate
+      ? request.startDate === request.endDate
+        ? request.startDate
+        : `${request.startDate} – ${request.endDate}`
+      : "Rentang tanggal";
+  const subjectTitle = isPeriod
+    ? `Izin periode · ${periodLabel}`
+    : meeting?.title || "Pertemuan FlexBox";
+  const subjectMeta = isPeriod
+    ? `Diajukan ${formatShortDate(request!.createdAt)}`
+    : meeting
+      ? formatScheduleInline(meeting.startsAt)
+      : "—";
 
   if (!request) {
     return (
@@ -63,10 +83,10 @@ function PermissionSubmittedContent() {
             </div>
             <div className="min-w-0">
               <p className="truncate text-[14px] font-bold text-[#162644]">
-                {meeting?.title || "Pertemuan FlexBox"}
+                {subjectTitle}
               </p>
               <p className="mt-0.5 text-[12px] text-[#4a5d7a]">
-                {meeting ? formatScheduleInline(meeting.startsAt) : "—"}
+                {subjectMeta}
               </p>
             </div>
           </div>

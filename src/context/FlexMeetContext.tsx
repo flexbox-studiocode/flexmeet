@@ -68,7 +68,10 @@ interface FlexMeetContextValue {
     meetingId?: string
   ) => Promise<CheckinResult>;
   submitLeaveRequest: (input: {
-    meetingId: string;
+    requestType?: "meeting" | "period";
+    meetingId?: string;
+    startDate?: string;
+    endDate?: string;
     reason: string;
     description?: string;
     evidenceName?: string | null;
