@@ -1,6 +1,7 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { requireAdmin, errorResponse } from "@/server/http";
+import { closeDueMeetings } from "@/server/closure";
 import { getSessionDto } from "@/server/sessions";
 
 /**
@@ -18,6 +19,7 @@ export async function GET(
   try {
     await requireAdmin(request);
     const { id } = await ctx.params;
+    await closeDueMeetings(id);
     return NextResponse.json(await getSessionDto(id));
   } catch (err) {
     return errorResponse(err);

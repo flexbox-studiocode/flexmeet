@@ -1,28 +1,21 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getActor } from "@/server/http";
-import { errorResponse } from "@/server/http";
+import { getActor, errorResponse, readJson } from "@/server/http";
 import { performCheckin } from "@/server/checkin";
 
 const schema = z.object({
-  qrCredential: z.string().min(1, "QR tidak terbaca."),
+  qrCredential: z.string().trim().min(1, "QR tidak terbaca.").max(512),
   meetingId: z.string().optional(),
 });
 
 export async function POST(request: Request): Promise<Response> {
   try {
     const actor = await getActor(request);
-    const parsed = schema.safeParse(await request.json());
-    if (!parsed.success) {
-      return NextResponse.json(
-        { code: "VALIDATION_ERROR", message: parsed.error.issues[0]?.message ?? "Data tidak valid." },
-        { status: 422 }
-      );
-    }
+    const data = await readJson(request, schema);
     const result = await performCheckin({
       method: "qr",
-      credential: parsed.data.qrCredential,
-      meetingId: parsed.data.meetingId,
+      credential: data.qrCredential,
+      meetingId: data.meetingId,
       actor,
       request,
     });

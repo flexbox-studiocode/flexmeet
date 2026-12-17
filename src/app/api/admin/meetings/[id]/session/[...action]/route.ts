@@ -11,10 +11,10 @@ import {
 } from "@/server/sessions";
 
 const openSchema = z.object({
-  checkinOpensAt: z.string().min(1),
-  checkinClosesAt: z.string().min(1),
-  lateAfter: z.string().min(1),
-  qrExpiresAt: z.string().min(1),
+  checkinOpensAt: z.string().datetime({ offset: true }),
+  checkinClosesAt: z.string().datetime({ offset: true }),
+  lateAfter: z.string().datetime({ offset: true }),
+  qrExpiresAt: z.string().datetime({ offset: true }),
 });
 
 export async function POST(

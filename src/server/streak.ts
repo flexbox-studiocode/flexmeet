@@ -1,45 +1,54 @@
 import "server-only";
-import { eq } from "drizzle-orm";
-import { getDb } from "@/lib/db";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { getDb, type Database } from "@/lib/db";
 import { attendanceRecords, meetingParticipants, meetings, memberStreaks } from "@/lib/db/schema";
 import { buildMeetings, buildRecords } from "@/server/serialize";
 import { calculateMemberStreak } from "@/lib/streak";
+import type { Transaction } from "@/server/meeting-lock";
 
-/**
- * Recompute and persist a member's streak from the authoritative DTO logic.
- * Returns the current streak.
- */
-export async function recomputeStreak(userId: string): Promise<number> {
-  const db = getDb();
-  const meetingRows = await db.select().from(meetings);
-  const participantRows = await db
-    .select()
-    .from(meetingParticipants)
-    .where(eq(meetingParticipants.userId, userId));
-  const recordRows = await db
-    .select()
-    .from(attendanceRecords)
-    .where(eq(attendanceRecords.userId, userId));
+/** Fetch only countable history. One query + one upsert for the entire roster. */
+export async function recomputeStreaks(userIds: string[], db: Transaction | Database) {
+  const history = await db.select({
+    meeting: meetings, participant: meetingParticipants, record: attendanceRecords,
+  }).from(attendanceRecords)
+    .innerJoin(meetings, eq(meetings.id, attendanceRecords.meetingId))
+    .innerJoin(meetingParticipants, and(
+      eq(meetingParticipants.meetingId, attendanceRecords.meetingId),
+      eq(meetingParticipants.userId, attendanceRecords.userId)
+    ))
+    .where(and(inArray(attendanceRecords.userId, userIds), eq(meetings.countsForStreak, true)));
 
-  const meetingDtos = buildMeetings(meetingRows, participantRows, []);
-  const streak = calculateMemberStreak(userId, meetingDtos, buildRecords(recordRows));
-
-  await db
-    .insert(memberStreaks)
-    .values({
+  const byUser = new Map<string, typeof history>();
+  for (const row of history) {
+    const rows = byUser.get(row.record.userId) ?? [];
+    rows.push(row);
+    byUser.set(row.record.userId, rows);
+  }
+  const values = userIds.sort().map((userId) => {
+    const rows = byUser.get(userId) ?? [];
+    const streak = calculateMemberStreak(
       userId,
-      currentStreak: streak.currentStreak,
-      longestStreak: streak.longestStreak,
-      calculatedAt: new Date(),
-    })
-    .onConflictDoUpdate({
-      target: memberStreaks.userId,
-      set: {
-        currentStreak: streak.currentStreak,
-        longestStreak: streak.longestStreak,
-        calculatedAt: new Date(),
-      },
-    });
+      buildMeetings(rows.map((r) => r.meeting), rows.map((r) => r.participant), []),
+      buildRecords(rows.map((r) => r.record))
+    );
+    return {
+      userId, currentStreak: streak.currentStreak,
+      longestStreak: streak.longestStreak, calculatedAt: new Date(),
+    };
+  });
 
+  await db.insert(memberStreaks).values(values).onConflictDoUpdate({
+    target: memberStreaks.userId,
+    set: {
+      currentStreak: sql`excluded.current_streak`,
+      longestStreak: sql`excluded.longest_streak`,
+      calculatedAt: sql`excluded.calculated_at`,
+    },
+  });
+  return values;
+}
+
+export async function recomputeStreak(userId: string): Promise<number> {
+  const [streak] = await recomputeStreaks([userId], getDb());
   return streak.currentStreak;
 }
