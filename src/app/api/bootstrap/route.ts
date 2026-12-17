@@ -8,7 +8,7 @@ export async function GET(request: Request): Promise<Response> {
   try {
     const actor = await getActor(request);
     const snapshot = await loadSnapshot(actor);
-    return NextResponse.json(snapshot);
+    return NextResponse.json(snapshot, { headers: { "Cache-Control": "private, no-store" } });
   } catch (err) {
     return errorResponse(err);
   }
@@ -29,7 +29,7 @@ export async function POST(request: Request): Promise<Response> {
       );
     }
     const snapshot = await loadSnapshot(actor);
-    return NextResponse.json(snapshot);
+    return NextResponse.json(snapshot, { headers: { "Cache-Control": "private, no-store" } });
   } catch (err) {
     return errorResponse(err);
   }

@@ -1,5 +1,7 @@
 import "server-only";
-import { desc, eq } from "drizzle-orm";
+import { closeDueMeetings } from "./closure";
+import { databaseTime } from "./meeting-lock";
+import { desc, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import {
   attendanceCodes,
@@ -43,83 +45,56 @@ export function defaultSnapshot(): FlexMeetStateSnapshot {
 }
 
 export async function loadSnapshot(actor: Actor): Promise<FlexMeetStateSnapshot> {
-  const db = getDb();
-  const isAdmin = actor.role === "admin";
-
-  const userRows = await db
-    .select({ u: user, p: memberProfiles })
-    .from(user)
-    .leftJoin(memberProfiles, eq(memberProfiles.userId, user.id))
-    .orderBy(desc(user.createdAt));
-
-  const accounts = buildUserAccounts(userRows);
-  const names = new Map(userRows.map((row) => [row.u.id, row.u.name]));
-
-  const seriesRows = await db.select().from(meetingSeries).orderBy(desc(meetingSeries.createdAt));
-
-  const participantRows = await db.select().from(meetingParticipants);
-  const meetingRows = await db.select().from(meetings).orderBy(desc(meetings.startsAt));
-  const meetingDtos = buildMeetings(meetingRows, participantRows, seriesRows);
-
-  // Members only see sessions/records/leaves for meetings they participate in.
-  const myMeetingIds = isAdmin
-    ? null
-    : new Set(
-        participantRows
-          .filter((p) => p.userId === actor.userId)
-          .map((p) => p.meetingId)
-      );
-
-  const sessionRows = await db.select().from(attendanceSessions);
-  const visibleSessions = myMeetingIds
-    ? sessionRows.filter((s) => myMeetingIds.has(s.meetingId))
-    : sessionRows;
-
-  const allCodes = await db.select().from(attendanceCodes);
-
-  const sessionsDto = buildSessions(visibleSessions, allCodes, {
-    includeSecrets: isAdmin,
-  });
-
-  const recordRows = isAdmin
-    ? await db.select().from(attendanceRecords)
-    : await db
-        .select()
-        .from(attendanceRecords)
-        .where(eq(attendanceRecords.userId, actor.userId));
-
-  const leaveRows = isAdmin
-    ? await db.select().from(leaveRequests)
-    : await db.select().from(leaveRequests).where(eq(leaveRequests.userId, actor.userId));
-
-  const auditRows = isAdmin
-    ? await db.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(200)
-    : [];
-
-  const [settingsRow] = await db.select().from(systemSettings).limit(1);
-
-  const self = accounts.find((a) => a.id === actor.userId) ?? null;
-
-  const visibleMeetings = myMeetingIds
-    ? meetingDtos
-        .filter((m) => myMeetingIds.has(m.id))
-        .map((m) => ({ ...m, participantIds: [actor.userId] }))
-    : meetingDtos;
-
-  return {
-    session: self
-      ? { user: self, authenticatedAt: actor.authenticatedAt }
-      : null,
-    users: isAdmin ? accounts : self ? [self] : [],
-    series: isAdmin ? buildSeries(seriesRows) : [],
-    meetings: visibleMeetings,
-    attendanceSessions: sessionsDto,
-    attendanceRecords: buildRecords(recordRows),
-    leaveRequests: buildLeaves(leaveRows, names, {
-      records: recordRows,
-      meetings: meetingRows,
-    }),
-    auditLogs: buildAudit(auditRows, names),
-    settings: buildSettings(settingsRow ?? null),
-  };
+  await closeDueMeetings();
+  // Read one consistent version even when a check-in or closure commits mid-read.
+  return getDb().transaction(async (db) => {
+    const admin = actor.role === "admin";
+    const users = await db.select({ u: user, p: memberProfiles }).from(user)
+      .leftJoin(memberProfiles, eq(memberProfiles.userId, user.id))
+      .where(admin ? undefined : eq(user.id, actor.userId))
+      .orderBy(desc(user.createdAt));
+    const accounts = buildUserAccounts(users);
+    const self = accounts.find(a => a.id === actor.userId);
+    const names = new Map(users.map(({ u }) => [u.id, u.name]));
+    const leaves = await db.select().from(leaveRequests)
+      .where(admin ? undefined : eq(leaveRequests.userId, actor.userId));
+    if (!admin) {
+      const ids = [...new Set(leaves.flatMap(l => l.reviewedBy ? [l.reviewedBy] : []))];
+      if (ids.length) {
+        const reviewers = await db.select({ id: user.id, name: user.name })
+          .from(user).where(inArray(user.id, ids));
+        for (const reviewer of reviewers) names.set(reviewer.id, reviewer.name);
+      }
+    }
+    const roster = await db.select().from(meetingParticipants)
+      .where(admin ? undefined : eq(meetingParticipants.userId, actor.userId));
+    const ids = roster.map(row => row.meetingId);
+    const events = await db.select().from(meetings)
+      .where(admin ? undefined : inArray(meetings.id, ids)).orderBy(desc(meetings.startsAt));
+    const series = await db.select().from(meetingSeries)
+      .where(admin ? undefined : inArray(meetingSeries.id, [...new Set(events.flatMap(m => m.seriesId ? [m.seriesId] : []))]));
+    const sessions = await db.select().from(attendanceSessions)
+      .where(admin ? undefined : inArray(attendanceSessions.meetingId, ids));
+    // Members never need the credential table, even for an open meeting.
+    const codes = admin ? await db.select().from(attendanceCodes)
+      .where(isNull(attendanceCodes.revokedAt)) : [];
+    const records = await db.select().from(attendanceRecords)
+      .where(admin ? undefined : eq(attendanceRecords.userId, actor.userId));
+    const logs = admin ? await db.select().from(auditLogs)
+      .where(eq(auditLogs.action, "attendance.corrected"))
+      .orderBy(desc(auditLogs.createdAt)) : [];
+    const [settings] = await db.select().from(systemSettings).limit(1);
+    return {
+      serverNow: (await databaseTime(db)).toISOString(),
+      session: self ? { user: self, authenticatedAt: actor.authenticatedAt } : null,
+      users: accounts,
+      series: admin ? buildSeries(series) : [],
+      meetings: buildMeetings(events, roster, series),
+      attendanceSessions: buildSessions(sessions, codes, { includeSecrets: admin }),
+      attendanceRecords: buildRecords(records),
+      leaveRequests: buildLeaves(leaves, names, { records, meetings: events }),
+      auditLogs: buildAudit(logs, names),
+      settings: buildSettings(settings ?? null),
+    };
+  }, { isolationLevel: "repeatable read", accessMode: "read only" });
 }

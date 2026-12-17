@@ -70,7 +70,7 @@ export default function AdminManageMemberPage() {
         memberCode: member.memberCode || undefined,
       });
     }
-  }, [member, reset]);
+  }, [member?.id, member?.name, member?.email, member?.memberCode, reset]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const {
     register: registerReset,

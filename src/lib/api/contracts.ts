@@ -129,6 +129,7 @@ export interface CorrectAttendanceDto {
 }
 
 export interface FlexMeetStateSnapshot {
+  serverNow?: string;
   session: AuthSession | null;
   users: UserAccount[];
   series: MeetingSeries[];
