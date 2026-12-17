@@ -65,7 +65,7 @@ export function TimeInput24({ value, onChange, className = "", ...props }: TimeI
       value={shown}
       onChange={handleChange}
       onBlur={commit}
-      className={`h-[44px] w-full rounded-[8px] border border-[#d8e2f2] bg-white px-3.5 text-[14px] tabular-nums text-[#162644] placeholder:text-[#4a5d7a] transition-colors focus:border-[#2052a0] focus:outline-none disabled:bg-[#f3f6fc] disabled:text-[#4a5d7a] ${className}`}
+      className={`h-[44px] w-full rounded-[8px] border border-fb-border bg-white px-3.5 text-[14px] tabular-nums text-fb-ink placeholder:text-fb-ink-secondary transition-colors focus:border-fb-blue focus:outline-none disabled:bg-fb-bg disabled:text-fb-ink-secondary ${className}`}
     />
   );
 }

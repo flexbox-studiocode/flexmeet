@@ -42,17 +42,17 @@ export default function AdminMembersPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
+          <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-fb-ink">
             Anggota
           </h1>
-          <p className="mt-1 text-[14px] text-[#4a5d7a]">
+          <p className="mt-1 text-[14px] text-fb-ink-secondary">
             Kelola akun, aktivasi, dan keanggotaan FlexBox.
           </p>
         </div>
 
         <Link
           href="/admin/members/new"
-          className="inline-flex h-[44px] items-center justify-center gap-2 rounded-[8px] bg-[#183a71] px-5 text-[14px] font-bold text-white transition-colors hover:bg-[#122d59] self-start sm:self-auto"
+          className="inline-flex h-[44px] items-center justify-center gap-2 rounded-[8px] bg-fb-navy px-5 text-[14px] font-bold text-white transition-colors hover:bg-fb-navy-hover self-start sm:self-auto"
         >
           <Plus className="h-[16px] w-[16px]" strokeWidth={2.2} />
           <span>Buat akun anggota</span>
@@ -61,7 +61,7 @@ export default function AdminMembersPage() {
 
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="text-[18px] font-bold text-[#162644]">
+          <h2 className="text-[18px] font-bold text-fb-ink">
             Daftar anggota
           </h2>
 
@@ -83,8 +83,8 @@ export default function AdminMembersPage() {
                 }}
                 className={
                   statusFilter === value
-                    ? "px-4 py-2 rounded-[8px] text-[13px] transition-colors bg-[#183a71] text-white cursor-pointer"
-                    : "px-4 py-2 rounded-[8px] text-[13px] transition-colors text-[#162644] border border-[#d8e2f2] hover:bg-[#f8fbff] cursor-pointer"
+                    ? "px-4 py-2 rounded-[8px] text-[13px] transition-colors bg-fb-navy text-white cursor-pointer"
+                    : "px-4 py-2 rounded-[8px] text-[13px] transition-colors text-fb-ink border border-fb-border hover:bg-slate-50 cursor-pointer"
                 }
               >
                 {label}
@@ -94,7 +94,7 @@ export default function AdminMembersPage() {
 
           <div className="relative w-full sm:w-[240px]">
             <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4a5d7a]"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fb-ink-secondary"
               strokeWidth={1.9}
             />
             <input
@@ -103,7 +103,7 @@ export default function AdminMembersPage() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cari nama atau kode..."
               aria-label="Cari anggota"
-              className="h-[38px] w-full rounded-[8px] border border-[#d8e2f2] bg-white pl-9 pr-3 text-[13px] text-[#162644] placeholder:text-[#4a5d7a] focus:border-[#2052a0] focus:outline-none"
+              className="h-[38px] w-full rounded-[8px] border border-fb-border bg-white pl-9 pr-3 text-[13px] text-fb-ink placeholder:text-fb-ink-secondary focus:border-fb-blue focus:outline-none"
             />
           </div>
         </div>
@@ -111,7 +111,7 @@ export default function AdminMembersPage() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] border-collapse text-left">
             <thead>
-              <tr className="h-[41px] bg-[#e8eff9] text-[12px] font-bold text-[#4a5d7a]">
+              <tr className="h-[41px] bg-fb-slate-soft text-[12px] font-bold text-fb-ink-secondary">
                 <th className="px-6 font-bold">Nama</th>
                 <th className="px-4 font-bold">Email</th>
                 <th className="px-4 font-bold">Kode</th>
@@ -119,12 +119,12 @@ export default function AdminMembersPage() {
                 <th className="px-6 font-bold">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#d8e2f2] text-[13.5px]">
+            <tbody className="divide-y divide-fb-border text-[13.5px]">
               {members.length === 0 ? (
                 <tr>
                   <td
                     colSpan={5}
-                    className="px-6 py-8 text-center text-[#4a5d7a]"
+                    className="px-6 py-8 text-center text-fb-ink-secondary"
                   >
                     Tidak ada anggota yang cocok dengan pencarian.
                   </td>
@@ -133,13 +133,13 @@ export default function AdminMembersPage() {
                 members.map((member) => (
                   <tr
                     key={member.id}
-                    className="h-[62px] bg-white transition-colors hover:bg-[#f8fbff]"
+                    className="h-[62px] bg-white transition-colors hover:bg-slate-50"
                   >
-                    <td className="px-6 font-bold text-[#162644]">
+                    <td className="px-6 font-bold text-fb-ink">
                       {member.name}
                     </td>
-                    <td className="px-4 text-[#4a5d7a]">{member.email}</td>
-                    <td className="px-4 text-[#4a5d7a]">
+                    <td className="px-4 text-fb-ink-secondary">{member.email}</td>
+                    <td className="px-4 text-fb-ink-secondary">
                       {member.memberCode || "—"}
                     </td>
                     <td className="px-4">
@@ -152,11 +152,11 @@ export default function AdminMembersPage() {
                         <MemberIdentityCardDialog
                           memberId={member.id}
                           triggerLabel="Kartu"
-                          triggerClassName="font-bold text-[#2052a0] hover:underline cursor-pointer"
+                          triggerClassName="font-bold text-fb-blue hover:underline cursor-pointer"
                         />
                         <Link
                           href={`/admin/members/${member.id}`}
-                          className="font-bold text-[#2052a0] hover:underline"
+                          className="font-bold text-fb-blue hover:underline"
                         >
                           Kelola →
                         </Link>
@@ -170,11 +170,11 @@ export default function AdminMembersPage() {
         </div>
 
         {!query.trim() && totalFilteredMembers > 8 && (
-          <div className="border-t border-[#d8e2f2] px-6 py-3 text-center">
+          <div className="border-t border-fb-border px-6 py-3 text-center">
             <button
               type="button"
               onClick={() => setShowAll((v) => !v)}
-              className="text-[13px] font-bold text-[#2052a0] hover:underline cursor-pointer"
+              className="text-[13px] font-bold text-fb-blue hover:underline cursor-pointer"
             >
               {showAll
                 ? "Tampilkan lebih ringkas"

@@ -21,15 +21,15 @@ export interface ButtonProps
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "bg-[#183a71] text-white hover:bg-[#122d59] active:bg-[#0e2347] border border-transparent",
+    "bg-fb-navy text-white hover:bg-fb-navy-hover active:bg-teal-950 border border-transparent",
   secondary:
-    "bg-white text-[#162644] hover:bg-[#f7faff] active:bg-[#edf3fc] border border-[#d8e2f2]",
+    "bg-white text-fb-ink hover:bg-slate-50 active:bg-slate-100 border border-fb-border",
   soft:
-    "bg-[#e8eff9] text-[#162644] hover:bg-[#dce7f7] active:bg-[#cfe0f5] border border-transparent",
+    "bg-fb-slate-soft text-fb-ink hover:bg-slate-200 active:bg-[#cfe0f5] border border-transparent",
   accent:
-    "bg-[#bedaff] text-[#162644] hover:bg-[#a9ceff] active:bg-[#95c2ff] border border-transparent",
+    "bg-fb-blue-light text-fb-ink hover:bg-teal-200 active:bg-teal-300 border border-transparent",
   ghost:
-    "bg-transparent text-[#162644] hover:bg-[#e8eff9]/60 border border-transparent",
+    "bg-transparent text-fb-ink hover:bg-fb-slate-soft/60 border border-transparent",
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {

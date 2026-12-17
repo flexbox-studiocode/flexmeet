@@ -85,12 +85,12 @@ function AdminAttendanceControlContent() {
 
   if (!meeting || !stats) {
     return (
-      <Card className="space-y-4 p-6 text-center text-[14px] text-[#4a5d7a]">
+      <Card className="space-y-4 p-6 text-center text-[14px] text-fb-ink-secondary">
         <p>{meetingIdParam ? "Pertemuan tidak ditemukan." : "Belum ada pertemuan yang dipilih."}</p>
         <div>
           <Link
             href="/admin/meetings"
-            className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-[#d8e2f2] px-4 text-[13px] font-bold text-[#162644] transition-colors hover:bg-[#f3f6fc]"
+            className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-fb-border px-4 text-[13px] font-bold text-fb-ink transition-colors hover:bg-fb-bg"
           >
             Kembali ke jadwal
           </Link>
@@ -216,10 +216,10 @@ function AdminAttendanceControlContent() {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
+        <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-fb-ink">
           Kontrol absensi
         </h1>
-        <p className="mt-1 text-[14px] text-[#4a5d7a]">
+        <p className="mt-1 text-[14px] text-fb-ink-secondary">
           {meeting.title} · {formatDayLongDateNoYear(meeting.startsAt)} ·{" "}
           {formatTimeRangeWib(meeting.startsAt, meeting.endsAt)}
         </p>
@@ -231,7 +231,7 @@ function AdminAttendanceControlContent() {
           <StatusBadge tone={isOpen ? "blue" : "neutral"}>
             {sessionLabel}
           </StatusBadge>
-          <p className="text-[13px] text-[#4a5d7a]">
+          <p className="text-[13px] text-fb-ink-secondary">
             Jendela check-in{" "}
             {formatTimeWib(meeting.checkinOpensAt, false)}–
             {formatTimeWib(meeting.checkinClosesAt)} · terlambat mulai{" "}
@@ -272,7 +272,7 @@ function AdminAttendanceControlContent() {
         {/* Left Card: QR check-in + Token cadangan */}
         <Card className="min-w-0 p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[18px] font-bold text-[#162644]">
+            <h2 className="text-[18px] font-bold text-fb-ink">
               QR check-in
             </h2>
             <StatusBadge tone={qrValue ? "blue" : "neutral"}>
@@ -286,7 +286,7 @@ function AdminAttendanceControlContent() {
             <>
               <div className="mt-6 flex flex-col items-center">
                 <QrCodeBox value={qrValue} size={224} />
-                <p className="mt-3.5 text-[12.5px] text-[#4a5d7a]">
+                <p className="mt-3.5 text-[12.5px] text-fb-ink-secondary">
                   {isMockMode
                     ? "QR demo · tampilkan kepada peserta"
                     : "Tampilkan kode QR kepada peserta"}
@@ -297,7 +297,7 @@ function AdminAttendanceControlContent() {
               </div>
 
               <div className="mt-4">
-                <p className="text-[12px] font-bold text-[#4a5d7a]">
+                <p className="text-[12px] font-bold text-fb-ink-secondary">
                   Unduh QR (siap cetak)
                 </p>
                 <div className="mt-2 grid grid-cols-3 gap-2">
@@ -362,22 +362,22 @@ function AdminAttendanceControlContent() {
                   />
                   <span>Perbarui QR</span>
                 </Button>
-                <p className="mt-2 text-center text-[11.5px] text-[#4a5d7a]">
+                <p className="mt-2 text-center text-[11.5px] text-fb-ink-secondary">
                   Perbarui QR juga mengganti token cadangan.
                 </p>
               </div>
           )}
 
-          <hr className="my-6 border-[#d8e2f2]" />
+          <hr className="my-6 border-fb-border" />
 
           {/* Token cadangan section */}
           <div>
-            <p className="text-[14px] font-bold text-[#162644]">
+            <p className="text-[14px] font-bold text-fb-ink">
               Token cadangan
             </p>
 
             {!isOpen ? (
-              <p className="mt-1.5 text-[12.5px] text-[#4a5d7a]">
+              <p className="mt-1.5 text-[12.5px] text-fb-ink-secondary">
                 {isCancelled
                   ? "Pertemuan dibatalkan; token tidak tersedia."
                   : isClosed || isCompleted
@@ -388,7 +388,7 @@ function AdminAttendanceControlContent() {
               <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3">
                 <p
                   data-testid="admin-backup-token"
-                  className="text-[24px] font-bold tracking-[0.06em] text-[#162644]"
+                  className="text-[24px] font-bold tracking-[0.06em] text-fb-ink"
                 >
                   {formatTokenDisplay(session.backupToken, state.settings.backupTokenLength)}
                 </p>
@@ -403,7 +403,7 @@ function AdminAttendanceControlContent() {
               </div>
             ) : (
               <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-                <p className="text-[12.5px] text-[#4a5d7a]">
+                <p className="text-[12.5px] text-fb-ink-secondary">
                   Kode ditampilkan saat dibuat.
                 </p>
                 <Button
@@ -422,28 +422,28 @@ function AdminAttendanceControlContent() {
 
         {/* Right Card: Check-in masuk / Hasil akhir */}
         <Card className="p-6">
-          <h2 className="text-[18px] font-bold text-[#162644]">
+          <h2 className="text-[18px] font-bold text-fb-ink">
             {isClosed ? "Hasil akhir" : "Check-in masuk"}
           </h2>
 
-          <p className="mt-3 text-[40px] font-bold leading-none tracking-[-0.02em] text-[#162644]">
+          <p className="mt-3 text-[40px] font-bold leading-none tracking-[-0.02em] text-fb-ink">
             {stats.checkedIn} / {stats.total}
           </p>
-          <p className="mt-2 text-[13px] text-[#4a5d7a]">
+          <p className="mt-2 text-[13px] text-fb-ink-secondary">
             peserta sudah check-in
           </p>
 
           {/* Progress bar */}
-          <div className="mt-4 h-[7px] w-full overflow-hidden rounded-full bg-[#e8eff9]">
+          <div className="mt-4 h-[7px] w-full overflow-hidden rounded-full bg-fb-slate-soft">
             <div
-              className="h-full rounded-full bg-[#2052a0] transition-all duration-300"
+              className="h-full rounded-full bg-fb-blue transition-all duration-300"
               style={{ width: `${pct}%` }}
             />
           </div>
 
-          <div className="mt-5 divide-y divide-[#d8e2f2] border-t border-[#d8e2f2]">
+          <div className="mt-5 divide-y divide-fb-border border-t border-fb-border">
             <div className="flex items-center justify-between py-3.5">
-              <span className="text-[14px] text-[#162644]">
+              <span className="text-[14px] text-fb-ink">
                 Hadir tepat waktu
               </span>
               <StatusBadge tone="blue" minWidth={false} className="min-w-[44px]">
@@ -451,19 +451,19 @@ function AdminAttendanceControlContent() {
               </StatusBadge>
             </div>
             <div className="flex items-center justify-between py-3.5">
-              <span className="text-[14px] text-[#162644]">Terlambat</span>
+              <span className="text-[14px] text-fb-ink">Terlambat</span>
               <StatusBadge tone="mid" minWidth={false} className="min-w-[44px]">
                 {stats.late}
               </StatusBadge>
             </div>
             <div className="flex items-center justify-between py-3.5">
-              <span className="text-[14px] text-[#162644]">Izin disetujui</span>
+              <span className="text-[14px] text-fb-ink">Izin disetujui</span>
               <StatusBadge tone="neutral" minWidth={false} className="min-w-[44px]">
                 {stats.excused}
               </StatusBadge>
             </div>
             <div className="flex items-center justify-between py-3.5">
-              <span className="text-[14px] text-[#162644]">
+              <span className="text-[14px] text-fb-ink">
                 {isClosed ? "Tidak hadir / menunggu izin" : "Belum check-in"}
               </span>
               <StatusBadge tone="muted" minWidth={false} className="min-w-[44px]">
@@ -475,7 +475,7 @@ function AdminAttendanceControlContent() {
           <div className="mt-5">
             <Link
               href={`/admin/records?meetingId=${meeting.id}`}
-              className="relative flex h-[44px] w-full items-center justify-center rounded-[8px] border border-[#d8e2f2] bg-white px-4 text-[13.5px] font-bold text-[#162644] transition-colors hover:bg-[#f7faff]"
+              className="relative flex h-[44px] w-full items-center justify-center rounded-[8px] border border-fb-border bg-white px-4 text-[13.5px] font-bold text-fb-ink transition-colors hover:bg-slate-50"
             >
               <FileText
                 className="absolute left-4 h-[15px] w-[15px]"
@@ -537,7 +537,7 @@ export default function AdminAttendancePage() {
     <Suspense
       fallback={
         <div className="flex min-h-[40vh] items-center justify-center">
-          <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#d8e2f2] border-t-[#183a71]" />
+          <div className="h-7 w-7 animate-spin rounded-full border-2 border-fb-border border-t-fb-navy" />
         </div>
       }
     >

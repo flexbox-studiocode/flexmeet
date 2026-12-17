@@ -9,7 +9,7 @@ export function Card({
 }) {
   return (
     <div
-      className={`rounded-[12px] border border-[#d8e2f2] bg-white ${className}`}
+      className={`rounded-2xl border border-fb-border bg-white shadow-[0_2px_4px_#102b3905] ${className}`}
     >
       {children}
     </div>
@@ -34,7 +34,7 @@ export function Avatar({
 
   return (
     <div
-      className={`inline-flex shrink-0 items-center justify-center rounded-full bg-[#deebff] font-bold text-[#183a71] select-none ${dims} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-full bg-fb-blue-soft font-bold text-fb-navy select-none ${dims} ${className}`}
     >
       {initials}
     </div>

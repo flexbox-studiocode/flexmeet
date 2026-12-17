@@ -27,7 +27,7 @@ export function CheckinTimeline({
   const values = [startTime, endTime, checkinOpenTime, checkinCloseTime, lateAfterTime];
   if (!values.every(isValidHhmm)) {
     return (
-      <div className="rounded-[10px] border border-dashed border-[#d8e2f2] bg-[#f8fbff] px-4 py-5 text-center text-[12.5px] text-[#4a5d7a]">
+      <div className="rounded-[10px] border border-dashed border-fb-border bg-slate-50 px-4 py-5 text-center text-[12.5px] text-fb-ink-secondary">
         Lengkapi waktu mulai, selesai, dan jendela check-in untuk melihat linimasa.
       </div>
     );
@@ -40,18 +40,18 @@ export function CheckinTimeline({
   const pos = (value: string) => ((minute(value) - rawMin) / span) * 100;
 
   const markers = [
-    { label: "Buka check-in", value: checkinOpenTime, tone: "bg-[#2052a0]" },
-    { label: "Rapat mulai", value: startTime, tone: "bg-[#162644]" },
+    { label: "Buka check-in", value: checkinOpenTime, tone: "bg-fb-blue" },
+    { label: "Rapat mulai", value: startTime, tone: "bg-fb-ink" },
     { label: "Batas keterlambatan", value: lateAfterTime, tone: "bg-[#a15a00]" },
-    { label: "Tutup check-in", value: checkinCloseTime, tone: "bg-[#2052a0]" },
-    { label: "Rapat berakhir", value: endTime, tone: "bg-[#162644]" },
+    { label: "Tutup check-in", value: checkinCloseTime, tone: "bg-fb-blue" },
+    { label: "Rapat berakhir", value: endTime, tone: "bg-fb-ink" },
   ];
 
   return (
-    <div data-testid="checkin-timeline" className="rounded-[10px] border border-[#d8e2f2] bg-[#f8fbff] px-4 pb-12 pt-6">
-      <div className="relative h-[6px] w-full rounded-full bg-[#d8e2f2]">
+    <div data-testid="checkin-timeline" className="rounded-[10px] border border-fb-border bg-slate-50 px-4 pb-12 pt-6">
+      <div className="relative h-[6px] w-full rounded-full bg-fb-border">
         <div
-          className="absolute inset-y-0 rounded-full bg-[#2052a0]/70"
+          className="absolute inset-y-0 rounded-full bg-fb-blue/70"
           style={{ left: `${pos(checkinOpenTime)}%`, right: `${100 - pos(checkinCloseTime)}%` }}
         />
         {markers.map((marker) => (
@@ -63,12 +63,12 @@ export function CheckinTimeline({
           />
         ))}
       </div>
-      <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-[12px] text-[#4a5d7a] sm:grid-cols-3">
+      <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-[12px] text-fb-ink-secondary sm:grid-cols-3">
         {markers.map((marker) => (
           <li key={marker.label} className="flex items-center gap-2">
             <span className={`inline-block h-[8px] w-[8px] rounded-full ${marker.tone}`} />
             <span>
-              {marker.label} <span className="font-bold tabular-nums text-[#162644]">{marker.value}</span>
+              {marker.label} <span className="font-bold tabular-nums text-fb-ink">{marker.value}</span>
             </span>
           </li>
         ))}

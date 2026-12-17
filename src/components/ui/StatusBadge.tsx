@@ -16,15 +16,15 @@ interface StatusBadgeProps {
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
   // Hadir, Aktif, Dibuka, Disetujui, Disertakan, Berlaku
-  blue: "bg-[#deebff] text-[#2052a0]",
+  blue: "bg-fb-blue-soft text-fb-blue",
   // Absensi dibuka pill on dark navy hero card
-  blueLight: "bg-[#bedaff] text-[#162644]",
+  blueLight: "bg-fb-blue-light text-fb-ink",
   // Terlambat, Menunggu, Menunggu aktivasi, Menunggu tinjauan
-  mid: "bg-[#e5edfc] text-[#183a71]",
+  mid: "bg-amber-100 text-amber-900",
   // Terjadwal, Izin, Selesai, Ditutup, Ditolak, Dikecualikan, Belum aktif
-  neutral: "bg-[#e8eff9] text-[#4a5d7a]",
+  neutral: "bg-fb-slate-soft text-fb-ink-secondary",
   // Tidak hadir, Ditangguhkan, Tidak aktif
-  muted: "bg-[#eaf0f9] text-[#162644]",
+  muted: "bg-rose-50 text-rose-800",
 };
 
 export function StatusBadge({
@@ -35,8 +35,8 @@ export function StatusBadge({
 }: StatusBadgeProps) {
   return (
     <span
-      className={`inline-flex h-[25px] items-center justify-center rounded-[5px] px-3 text-[11px] font-bold leading-none whitespace-nowrap ${
-        minWidth ? "min-w-[103px]" : ""
+      className={`inline-flex min-h-7 items-center justify-center rounded-full px-3 py-1 text-xs font-semibold leading-snug text-center ${
+        minWidth ? "min-w-[82px]" : ""
       } ${TONE_CLASSES[tone]} ${className}`}
     >
       {children}
@@ -51,8 +51,9 @@ export function attendanceBadgeTone(status: string): BadgeTone {
     case "late":
       return "mid";
     case "excused":
-    case "pending_review":
       return "neutral";
+    case "pending_review":
+      return "mid";
     default:
       return "muted";
   }

@@ -39,12 +39,12 @@ export default function AdminReviewPermissionPage() {
 
   if (!request || !user) {
     return (
-      <Card className="space-y-4 p-6 text-center text-[14px] text-[#4a5d7a]">
+      <Card className="space-y-4 p-6 text-center text-[14px] text-fb-ink-secondary">
         <p>Pengajuan izin tidak ditemukan.</p>
         <div>
           <Link
             href="/admin/permissions"
-            className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-[#d8e2f2] px-4 text-[13px] font-bold text-[#162644] transition-colors hover:bg-[#f3f6fc]"
+            className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-fb-border px-4 text-[13px] font-bold text-fb-ink transition-colors hover:bg-fb-bg"
           >
             Kembali ke pengajuan
           </Link>
@@ -101,10 +101,10 @@ export default function AdminReviewPermissionPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
+        <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-fb-ink">
           Tinjau pengajuan izin
         </h1>
-        <p className="mt-1 text-[14px] text-[#4a5d7a]">
+        <p className="mt-1 text-[14px] text-fb-ink-secondary">
           {user.name} ·{" "}
           {isPeriod
             ? periodLabel
@@ -124,28 +124,28 @@ export default function AdminReviewPermissionPage() {
             {leaveStatusLabel(request.status, true)}
           </StatusBadge>
 
-          <h2 className="mt-5 text-[18px] font-bold text-[#162644]">
+          <h2 className="mt-5 text-[18px] font-bold text-fb-ink">
             Alasan pengajuan
           </h2>
-          <p className="mt-3 text-[12px] font-bold uppercase tracking-[0.04em] text-[#4a5d7a]">
+          <p className="mt-3 text-[12px] font-bold uppercase tracking-[0.04em] text-fb-ink-secondary">
             {isPeriod ? "Izin periode" : "Izin pertemuan"}
           </p>
-          <p className="mt-1 text-[15px] font-bold text-[#162644]">
+          <p className="mt-1 text-[15px] font-bold text-fb-ink">
             {request.reason}
           </p>
           {request.description && (
-            <p className="mt-1.5 text-[14px] leading-relaxed text-[#4a5d7a]">
+            <p className="mt-1.5 text-[14px] leading-relaxed text-fb-ink-secondary">
               {request.description}
             </p>
           )}
 
-          <hr className="my-6 border-[#d8e2f2]" />
+          <hr className="my-6 border-fb-border" />
 
-          <h3 className="text-[15px] font-bold text-[#162644]">Bukti foto</h3>
+          <h3 className="text-[15px] font-bold text-fb-ink">Bukti foto</h3>
 
           {request.evidenceName ? (
             <>
-              <div className="mt-3.5 overflow-hidden rounded-[10px] border border-[#d8e2f2] bg-[#e8eff9]">
+              <div className="mt-3.5 overflow-hidden rounded-[10px] border border-fb-border bg-fb-slate-soft">
                 {hasEvidenceImage ? (
                   <button
                     type="button"
@@ -157,27 +157,27 @@ export default function AdminReviewPermissionPage() {
                     <img
                       src={request.evidencePreviewUrl!}
                       alt={`Bukti izin ${user.name}`}
-                      className="max-h-[260px] w-full object-contain bg-[#e8eff9]"
+                      className="max-h-[260px] w-full object-contain bg-fb-slate-soft"
                     />
                   </button>
                 ) : (
                   <div className="flex h-[176px] flex-col items-center justify-center gap-3 px-4 text-center">
                     <ImageIcon
-                      className="h-[30px] w-[30px] text-[#2052a0]"
+                      className="h-[30px] w-[30px] text-fb-blue"
                       strokeWidth={1.8}
                     />
-                    <p className="text-[13px] text-[#4a5d7a]">
+                    <p className="text-[13px] text-fb-ink-secondary">
                       {request.evidenceName} · lampiran contoh
                     </p>
                   </div>
                 )}
               </div>
-              <p className="mt-3 text-[12px] text-[#4a5d7a]">
+              <p className="mt-3 text-[12px] text-fb-ink-secondary">
                 Akses terbatas untuk pemilik pengajuan dan admin.
               </p>
             </>
           ) : (
-            <p className="mt-2.5 text-[13.5px] text-[#4a5d7a]">
+            <p className="mt-2.5 text-[13.5px] text-fb-ink-secondary">
               Tidak ada foto yang dilampirkan.
             </p>
           )}
@@ -187,7 +187,7 @@ export default function AdminReviewPermissionPage() {
         <Card className="p-6">
           {isPending ? (
             <>
-              <h2 className="text-[18px] font-bold text-[#162644]">
+              <h2 className="text-[18px] font-bold text-fb-ink">
                 Beri keputusan
               </h2>
 
@@ -230,24 +230,24 @@ export default function AdminReviewPermissionPage() {
                 </Button>
               </div>
 
-              <p className="mt-5 text-[12.5px] leading-relaxed text-[#4a5d7a]">
+              <p className="mt-5 text-[12.5px] leading-relaxed text-fb-ink-secondary">
                 Izin yang disetujui dicatat sebagai izin dan memutus streak
                 kehadiran.
               </p>
             </>
           ) : (
             <>
-              <h2 className="text-[18px] font-bold text-[#162644]">
+              <h2 className="text-[18px] font-bold text-fb-ink">
                 Keputusan tercatat
               </h2>
-              <p className="mt-3 text-[13px] text-[#4a5d7a]">
+              <p className="mt-3 text-[13px] text-fb-ink-secondary">
                 {request.reviewedByName || "Admin FlexBox"} ·{" "}
                 {request.reviewedAt
                   ? `${formatShortDateYear(request.reviewedAt)}, ${formatTimeWib(request.reviewedAt)}`
                   : "-"}
               </p>
 
-              <p className="mt-3 text-[14px] font-bold text-[#162644]">
+              <p className="mt-3 text-[14px] font-bold text-fb-ink">
                 {request.status === "approved"
                   ? "Pengajuan disetujui."
                   : request.status === "rejected"
@@ -256,7 +256,7 @@ export default function AdminReviewPermissionPage() {
               </p>
 
               {request.reviewNote && (
-                <p className="mt-2 text-[13px] text-[#4a5d7a]">
+                <p className="mt-2 text-[13px] text-fb-ink-secondary">
                   Catatan: {request.reviewNote}
                 </p>
               )}
@@ -298,7 +298,7 @@ export default function AdminReviewPermissionPage() {
           title="Bukti foto"
           description={`${user.name} · ${subjectLabel}`}
         >
-          <div className="overflow-hidden rounded-[10px] border border-[#d8e2f2] bg-[#0b1730]">
+          <div className="overflow-hidden rounded-[10px] border border-fb-border bg-[#0b1730]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={request.evidencePreviewUrl!}

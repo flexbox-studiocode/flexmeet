@@ -246,8 +246,8 @@ function CreateMeetingContent() {
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">Ringkasan seri berulang</h1>
-          <p className="mt-1 text-[14px] text-[#4a5d7a]">Tinjau jadwal yang akan dibuat sebelum menyimpan seri.</p>
+          <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-fb-ink">Ringkasan seri berulang</h1>
+          <p className="mt-1 text-[14px] text-fb-ink-secondary">Tinjau jadwal yang akan dibuat sebelum menyimpan seri.</p>
         </div>
 
         {serverError && (
@@ -259,33 +259,33 @@ function CreateMeetingContent() {
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_340px] lg:items-start">
           <Card className="overflow-hidden">
             <div className="px-6 py-4">
-              <h2 className="text-[18px] font-bold text-[#162644]">Jadwal yang akan dibuat</h2>
-              <p className="mt-1 text-[13px] text-[#4a5d7a]">{freqLabel} · {occurrences.length} pertemuan</p>
+              <h2 className="text-[18px] font-bold text-fb-ink">Jadwal yang akan dibuat</h2>
+              <p className="mt-1 text-[13px] text-fb-ink-secondary">{freqLabel} · {occurrences.length} pertemuan</p>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[600px] border-collapse text-left">
                 <thead>
-                  <tr className="h-[41px] bg-[#e8eff9] text-[12px] font-bold text-[#4a5d7a]">
+                  <tr className="h-[41px] bg-fb-slate-soft text-[12px] font-bold text-fb-ink-secondary">
                     <th className="px-6 font-bold">Tanggal</th>
                     <th className="px-4 font-bold">Waktu</th>
                     <th className="px-4 font-bold">Jendela check-in</th>
                     <th className="px-6 font-bold">Peserta</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#d8e2f2] text-[13.5px]">
+                <tbody className="divide-y divide-fb-border text-[13.5px]">
                   {visibleRows.map((occ) => (
                     <tr key={occ.dateStr} className="h-[60px] bg-white">
-                      <td className="px-6 font-bold text-[#162644]">{occ.dateLabel}</td>
-                      <td className="px-4 text-[#4a5d7a]">{occ.timeRangeLabel}</td>
-                      <td className="px-4 text-[#4a5d7a]">{occ.checkinWindowLabel}</td>
-                      <td className="px-6 font-bold text-[#2052a0]">{occ.participantCount}</td>
+                      <td className="px-6 font-bold text-fb-ink">{occ.dateLabel}</td>
+                      <td className="px-4 text-fb-ink-secondary">{occ.timeRangeLabel}</td>
+                      <td className="px-4 text-fb-ink-secondary">{occ.checkinWindowLabel}</td>
+                      <td className="px-6 font-bold text-fb-blue">{occ.participantCount}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
             {remainingRows.length > 0 && (
-              <p className="border-t border-[#d8e2f2] px-6 py-3 text-[12.5px] text-[#4a5d7a]">
+              <p className="border-t border-fb-border px-6 py-3 text-[12.5px] text-fb-ink-secondary">
                 {remainingRows.length} jadwal berikutnya ·{" "}
                 {remainingRows.map((r) => r.dateLabel.replace(/^[^,]+,\s*/, "")).join(", ")}
               </p>
@@ -293,13 +293,13 @@ function CreateMeetingContent() {
           </Card>
 
           <Card className="p-6">
-            <h2 className="text-[18px] font-bold text-[#162644]">Ringkasan</h2>
+            <h2 className="text-[18px] font-bold text-fb-ink">Ringkasan</h2>
             <div className="mt-3"><MeetingSummary data={summary} /></div>
           </Card>
         </div>
 
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-          <p className="text-[13px] text-[#4a5d7a]">Pastikan jadwal sudah benar sebelum menyimpan.</p>
+          <p className="text-[13px] text-fb-ink-secondary">Pastikan jadwal sudah benar sebelum menyimpan.</p>
           <div className="flex gap-3">
             <Button variant="secondary" onClick={() => setStep("form")} disabled={saving}>Ubah pengaturan</Button>
             <Button onClick={handleSaveSeries} disabled={saving} className="min-w-[160px]">
@@ -314,10 +314,10 @@ function CreateMeetingContent() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
+        <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-fb-ink">
           {mode === "recurring" ? "Buat seri berulang" : "Buat pertemuan"}
         </h1>
-        <p className="mt-1 text-[14px] text-[#4a5d7a]">Isi langkah-langkah di bawah, lalu periksa ringkasan sebelum menyimpan.</p>
+        <p className="mt-1 text-[14px] text-fb-ink-secondary">Isi langkah-langkah di bawah, lalu periksa ringkasan sebelum menyimpan.</p>
       </div>
 
       {serverError && (
@@ -329,8 +329,8 @@ function CreateMeetingContent() {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_330px] lg:items-start">
         <div className="space-y-5">
           <Card className="p-6">
-            <h2 className="text-[18px] font-bold text-[#162644]">A. Informasi pertemuan</h2>
-            <p className="mt-1 text-[13px] text-[#4a5d7a]">Nama dan detail dasar pertemuan.</p>
+            <h2 className="text-[18px] font-bold text-fb-ink">A. Informasi pertemuan</h2>
+            <p className="mt-1 text-[13px] text-fb-ink-secondary">Nama dan detail dasar pertemuan.</p>
 
             <div className="mt-4 inline-flex gap-2">
               {(["one-time", "recurring"] as const).map((value) => (
@@ -339,7 +339,7 @@ function CreateMeetingContent() {
                   type="button"
                   onClick={() => handleModeSwitch(value)}
                   className={`h-[40px] rounded-[8px] px-6 text-[13px] font-bold transition-colors cursor-pointer ${
-                    mode === value ? "bg-[#183a71] text-white" : "border border-[#d8e2f2] bg-white text-[#162644] hover:bg-[#f7faff]"
+                    mode === value ? "bg-fb-navy text-white" : "border border-fb-border bg-white text-fb-ink hover:bg-slate-50"
                   }`}
                 >
                   {value === "one-time" ? "Satu kali" : "Berulang"}
@@ -366,9 +366,9 @@ function CreateMeetingContent() {
                 <TextInput id="mtg-location" value={location} onChange={(e) => setLocation(e.target.value)} rightIcon={<MapPin className="h-4 w-4" />} />
               </FormField>
 
-              <hr className="border-[#d8e2f2]" />
-              <h2 className="text-[18px] font-bold text-[#162644]">B. Jadwal pertemuan</h2>
-              <p className="text-[13px] text-[#4a5d7a]">Semua waktu memakai format 24 jam (WIB).</p>
+              <hr className="border-fb-border" />
+              <h2 className="text-[18px] font-bold text-fb-ink">B. Jadwal pertemuan</h2>
+              <p className="text-[13px] text-fb-ink-secondary">Semua waktu memakai format 24 jam (WIB).</p>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <FormField label={mode === "recurring" ? "Mulai pada" : "Tanggal"} htmlFor="mtg-date" required error={errors.date}>
@@ -396,9 +396,9 @@ function CreateMeetingContent() {
                 </div>
               )}
 
-              <hr className="border-[#d8e2f2]" />
-              <h2 className="text-[18px] font-bold text-[#162644]">C. Pengaturan check-in</h2>
-              <p className="text-[13px] text-[#4a5d7a]">
+              <hr className="border-fb-border" />
+              <h2 className="text-[18px] font-bold text-fb-ink">C. Pengaturan check-in</h2>
+              <p className="text-[13px] text-fb-ink-secondary">
                 Check-in adalah proses peserta menandai kehadiran. Atur kapan jendelanya dibuka dan kapan disebut terlambat.
               </p>
 
@@ -414,11 +414,11 @@ function CreateMeetingContent() {
                 </FormField>
               </div>
 
-              <div className="rounded-[10px] border border-[#d8e2f2] bg-white p-4">
-                <p className="flex items-center gap-2 text-[13px] font-bold text-[#162644]">
-                  <Info className="h-[15px] w-[15px] text-[#2052a0]" strokeWidth={1.9} /> Contoh: rapat mulai 09:00
+              <div className="rounded-[10px] border border-fb-border bg-white p-4">
+                <p className="flex items-center gap-2 text-[13px] font-bold text-fb-ink">
+                  <Info className="h-[15px] w-[15px] text-fb-blue" strokeWidth={1.9} /> Contoh: rapat mulai 09:00
                 </p>
-                <p className="mt-1 text-[12.5px] leading-relaxed text-[#4a5d7a]">
+                <p className="mt-1 text-[12.5px] leading-relaxed text-fb-ink-secondary">
                   Check-in dibuka 08:55 · batas tepat waktu 09:10 · check-in ditutup 09:20.
                 </p>
                 <div className="mt-3">
@@ -426,9 +426,9 @@ function CreateMeetingContent() {
                 </div>
               </div>
 
-              <hr className="border-[#d8e2f2]" />
-              <h2 className="text-[18px] font-bold text-[#162644]">D. Peserta</h2>
-              <p className="text-[13px] text-[#4a5d7a]">{activeMembers.length} anggota aktif tersedia.</p>
+              <hr className="border-fb-border" />
+              <h2 className="text-[18px] font-bold text-fb-ink">D. Peserta</h2>
+              <p className="text-[13px] text-fb-ink-secondary">{activeMembers.length} anggota aktif tersedia.</p>
               {errors.participants && <p role="alert" className="text-[12px] font-medium text-[#9f2d2d]">{errors.participants}</p>}
 
               <div className="flex flex-wrap items-center gap-2">
@@ -438,34 +438,34 @@ function CreateMeetingContent() {
                   onChange={(e) => setRosterQuery(e.target.value)}
                   placeholder="Cari nama atau kode anggota"
                   aria-label="Cari anggota"
-                  className="h-[38px] min-w-[200px] flex-1 rounded-[8px] border border-[#d8e2f2] bg-white px-3 text-[13px] text-[#162644] outline-none focus:border-[#2052a0]"
+                  className="h-[38px] min-w-[200px] flex-1 rounded-[8px] border border-fb-border bg-white px-3 text-[13px] text-fb-ink outline-none focus:border-fb-blue"
                 />
-                <button type="button" onClick={() => setSelectedIds((prev) => [...new Set([...prev, ...filteredMembers.map((m) => m.id)])])} className="h-[38px] rounded-[8px] border border-[#d8e2f2] bg-white px-3 text-[12px] font-bold text-[#162644] hover:bg-[#f7faff] cursor-pointer">
+                <button type="button" onClick={() => setSelectedIds((prev) => [...new Set([...prev, ...filteredMembers.map((m) => m.id)])])} className="h-[38px] rounded-[8px] border border-fb-border bg-white px-3 text-[12px] font-bold text-fb-ink hover:bg-slate-50 cursor-pointer">
                   Pilih semua hasil pencarian
                 </button>
-                <button type="button" onClick={() => setSelectedIds([])} className="h-[38px] rounded-[8px] border border-[#d8e2f2] bg-white px-3 text-[12px] font-bold text-[#162644] hover:bg-[#f7faff] cursor-pointer">
+                <button type="button" onClick={() => setSelectedIds([])} className="h-[38px] rounded-[8px] border border-fb-border bg-white px-3 text-[12px] font-bold text-fb-ink hover:bg-slate-50 cursor-pointer">
                   Hapus semua pilihan
                 </button>
               </div>
 
-              <p className="text-[13px] font-bold text-[#2052a0]">{selectedIds.length} peserta dipilih</p>
+              <p className="text-[13px] font-bold text-fb-blue">{selectedIds.length} peserta dipilih</p>
 
-              <div className="max-h-[280px] space-y-2 overflow-y-auto rounded-[10px] border border-[#d8e2f2] p-2">
+              <div className="max-h-[280px] space-y-2 overflow-y-auto rounded-[10px] border border-fb-border p-2">
                 {activeMembers.length === 0 && (
-                  <p className="rounded-[8px] bg-[#f8fbff] px-3.5 py-3 text-[13px] text-[#4a5d7a]">Belum ada anggota aktif yang dapat dipilih.</p>
+                  <p className="rounded-[8px] bg-slate-50 px-3.5 py-3 text-[13px] text-fb-ink-secondary">Belum ada anggota aktif yang dapat dipilih.</p>
                 )}
                 {filteredMembers.map((member) => {
                   const included = selectedIds.includes(member.id);
                   return (
-                    <label key={member.id} className="flex cursor-pointer items-center justify-between gap-3 rounded-[8px] px-2 py-2 hover:bg-[#f7faff]">
+                    <label key={member.id} className="flex cursor-pointer items-center justify-between gap-3 rounded-[8px] px-2 py-2 hover:bg-slate-50">
                       <span className="flex min-w-0 items-center gap-3">
-                        <input type="checkbox" checked={included} onChange={() => toggleParticipant(member.id)} className="h-[18px] w-[18px] shrink-0 accent-[#183a71]" />
+                        <input type="checkbox" checked={included} onChange={() => toggleParticipant(member.id)} className="h-[18px] w-[18px] shrink-0 accent-fb-navy" />
                         <span className="min-w-0">
-                          <span className="block truncate text-[13.5px] font-bold text-[#162644]">{member.name}</span>
-                          <span className="block text-[11.5px] text-[#4a5d7a]">{member.memberCode || "—"}</span>
+                          <span className="block truncate text-[13.5px] font-bold text-fb-ink">{member.name}</span>
+                          <span className="block text-[11.5px] text-fb-ink-secondary">{member.memberCode || "—"}</span>
                         </span>
                       </span>
-                      <span className={`text-[11px] font-bold ${included ? "text-[#2052a0]" : "text-[#8aa2c4]"}`}>{included ? "Dipilih" : "Tidak"}</span>
+                      <span className={`text-[11px] font-bold ${included ? "text-fb-blue" : "text-[#8aa2c4]"}`}>{included ? "Dipilih" : "Tidak"}</span>
                     </label>
                   );
                 })}
@@ -483,25 +483,25 @@ function CreateMeetingContent() {
 
         <div className="space-y-5">
           <Card className="p-6">
-            <h2 className="text-[18px] font-bold text-[#162644]">E. Ringkasan</h2>
-            <p className="mt-1 text-[13px] text-[#4a5d7a]">Ringkasan ini diperbarui mengikuti isian kamu.</p>
+            <h2 className="text-[18px] font-bold text-fb-ink">E. Ringkasan</h2>
+            <p className="mt-1 text-[13px] text-fb-ink-secondary">Ringkasan ini diperbarui mengikuti isian kamu.</p>
             <div className="mt-3"><MeetingSummary data={summary} /></div>
           </Card>
 
           <Card className="p-6">
             <label className="flex cursor-pointer items-start gap-3">
-              <input type="checkbox" checked={countsForStreak} onChange={(e) => setCountsForStreak(e.target.checked)} className="mt-0.5 h-[18px] w-[18px] shrink-0 accent-[#183a71]" />
+              <input type="checkbox" checked={countsForStreak} onChange={(e) => setCountsForStreak(e.target.checked)} className="mt-0.5 h-[18px] w-[18px] shrink-0 accent-fb-navy" />
               <span>
-                <span className="flex items-center gap-1.5 text-[13px] font-bold text-[#162644]"><Check className="h-3.5 w-3.5" strokeWidth={2.8} />Hitung pertemuan dalam streak</span>
-                <span className="mt-0.5 block text-[12px] text-[#4a5d7a]">Matikan untuk pertemuan opsional.</span>
+                <span className="flex items-center gap-1.5 text-[13px] font-bold text-fb-ink"><Check className="h-3.5 w-3.5" strokeWidth={2.8} />Hitung pertemuan dalam streak</span>
+                <span className="mt-0.5 block text-[12px] text-fb-ink-secondary">Matikan untuk pertemuan opsional.</span>
               </span>
             </label>
-            <div className="mt-4 flex items-center gap-2 text-[13px] text-[#4a5d7a]">
-              <Users className="h-[16px] w-[16px] text-[#2052a0]" strokeWidth={1.9} />
+            <div className="mt-4 flex items-center gap-2 text-[13px] text-fb-ink-secondary">
+              <Users className="h-[16px] w-[16px] text-fb-blue" strokeWidth={1.9} />
               <span>{selectedIds.length} dari {activeMembers.length} anggota aktif dipilih</span>
             </div>
-            <div className="mt-3 flex items-center gap-2 text-[12.5px] text-[#4a5d7a]">
-              <Clock className="h-[14px] w-[14px] text-[#2052a0]" strokeWidth={1.9} />
+            <div className="mt-3 flex items-center gap-2 text-[12.5px] text-fb-ink-secondary">
+              <Clock className="h-[14px] w-[14px] text-fb-blue" strokeWidth={1.9} />
               <span>Waktu ditulis 24 jam, misalnya 16:20 WIB.</span>
             </div>
           </Card>
@@ -516,7 +516,7 @@ export default function AdminNewMeetingPage() {
     <Suspense
       fallback={
         <div className="flex min-h-[40vh] items-center justify-center">
-          <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#d8e2f2] border-t-[#183a71]" />
+          <div className="h-7 w-7 animate-spin rounded-full border-2 border-fb-border border-t-fb-navy" />
         </div>
       }
     >

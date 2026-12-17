@@ -93,8 +93,8 @@ export default function MemberDashboardPage() {
       <main className="px-5 pt-5">
         <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
           <div className="lg:col-span-8">
-            <p className="text-[12px] text-[#4a5d7a]">{today}</p>
-            <h1 className="mt-1 text-[34px] font-bold leading-tight tracking-[-0.02em] text-[#162644] lg:text-[32px]">
+            <p className="text-[12px] text-fb-ink-secondary">{today}</p>
+            <h1 className="mt-1 text-[34px] font-bold leading-tight tracking-[-0.02em] text-fb-ink lg:text-[32px]">
               Halo, {getFirstName(member.name)}!
             </h1>
 
@@ -102,7 +102,7 @@ export default function MemberDashboardPage() {
             {activeMeeting ? (
               <section
                 aria-label="Pertemuan aktif"
-                className="mt-5 rounded-[12px] bg-[#183a71] p-[18px] text-white lg:p-7"
+                className="mt-5 rounded-[12px] bg-fb-navy p-[18px] text-white lg:p-7"
               >
                 <StatusBadge tone="blueLight" minWidth={false} className="px-3.5">
                   {heroBadgeLabel}
@@ -112,10 +112,10 @@ export default function MemberDashboardPage() {
                   {activeMeeting.title}
                 </h2>
 
-                <div className="mt-3 space-y-2 text-[13px] text-[#deebff]">
+                <div className="mt-3 space-y-2 text-[13px] text-fb-blue-soft">
                   <p className="flex items-center gap-2.5">
                     <Clock
-                      className="h-[15px] w-[15px] shrink-0 text-[#bedaff]"
+                      className="h-[15px] w-[15px] shrink-0 text-fb-blue-light"
                       strokeWidth={1.8}
                     />
                     <span>
@@ -129,7 +129,7 @@ export default function MemberDashboardPage() {
                   </p>
                   <p className="flex items-center gap-2.5">
                     <MapPin
-                      className="h-[15px] w-[15px] shrink-0 text-[#bedaff]"
+                      className="h-[15px] w-[15px] shrink-0 text-fb-blue-light"
                       strokeWidth={1.8}
                     />
                     <span>{activeMeeting.location}</span>
@@ -139,14 +139,14 @@ export default function MemberDashboardPage() {
                 <div className="mt-5 grid grid-cols-2 gap-2.5 lg:max-w-[420px]">
                   <Link
                     href="/scan"
-                    className="inline-flex h-[45px] items-center justify-center gap-2 rounded-[8px] bg-[#bedaff] px-3 text-[14px] font-bold text-[#162644] transition-colors hover:bg-[#a9ceff]"
+                    className="inline-flex h-[45px] items-center justify-center gap-2 rounded-[8px] bg-fb-blue-light px-3 text-[14px] font-bold text-fb-ink transition-colors hover:bg-teal-200"
                   >
                     <ScanLine className="h-[15px] w-[15px]" strokeWidth={2} />
                     <span>Scan QR</span>
                   </Link>
                   <Link
                     href="/token"
-                    className="inline-flex h-[45px] items-center justify-center gap-2 rounded-[8px] bg-white px-3 text-[14px] font-bold text-[#162644] transition-colors hover:bg-[#f3f6fc]"
+                    className="inline-flex h-[45px] items-center justify-center gap-2 rounded-[8px] bg-white px-3 text-[14px] font-bold text-fb-ink transition-colors hover:bg-fb-bg"
                   >
                     <KeyRound className="h-[15px] w-[15px]" strokeWidth={2} />
                     <span>Input token</span>
@@ -155,10 +155,10 @@ export default function MemberDashboardPage() {
               </section>
             ) : (
               <Card className="mt-5 p-6">
-                <p className="text-[14px] font-bold text-[#162644]">
+                <p className="text-[14px] font-bold text-fb-ink">
                   Belum ada sesi absensi aktif
                 </p>
-                <p className="mt-1 text-[13px] leading-relaxed text-[#4a5d7a]">
+                <p className="mt-1 text-[13px] leading-relaxed text-fb-ink-secondary">
                   Sesi akan muncul di sini setelah admin membuka absensi
                   pertemuan.
                 </p>
@@ -171,32 +171,32 @@ export default function MemberDashboardPage() {
               className="mt-4 grid grid-cols-2 gap-3"
             >
               <Link href="/streak" className="block group">
-                <Card className="flex h-[110px] flex-col justify-between p-4 transition-colors group-hover:border-[#2052a0]/40 lg:h-[124px] lg:p-5">
+                <Card className="flex h-[110px] flex-col justify-between p-4 transition-colors group-hover:border-fb-blue/40 lg:h-[124px] lg:p-5">
                   <div className="flex items-start justify-between">
-                    <span className="text-[34px] font-bold leading-none tracking-[-0.02em] text-[#162644]">
+                    <span className="text-[34px] font-bold leading-none tracking-[-0.02em] text-fb-ink">
                       {memberStreak?.currentStreak ?? 0}
                     </span>
                     <TrendingUp
-                      className="mt-1 h-[16px] w-[16px] text-[#2052a0]"
+                      className="mt-1 h-[16px] w-[16px] text-fb-blue"
                       strokeWidth={2}
                     />
                   </div>
-                  <p className="text-[13px] text-[#4a5d7a]">Streak saat ini</p>
+                  <p className="text-[13px] text-fb-ink-secondary">Streak saat ini</p>
                 </Card>
               </Link>
 
               <Link href="/attendance" className="block group">
-                <Card className="flex h-[110px] flex-col justify-between p-4 transition-colors group-hover:border-[#2052a0]/40 lg:h-[124px] lg:p-5">
+                <Card className="flex h-[110px] flex-col justify-between p-4 transition-colors group-hover:border-fb-blue/40 lg:h-[124px] lg:p-5">
                   <div className="flex items-start justify-between">
-                    <span className="text-[34px] font-bold leading-none tracking-[-0.02em] text-[#162644]">
+                    <span className="text-[34px] font-bold leading-none tracking-[-0.02em] text-fb-ink">
                       {attendancePct}%
                     </span>
                     <BarChart2
-                      className="mt-1 h-[16px] w-[16px] text-[#2052a0]"
+                      className="mt-1 h-[16px] w-[16px] text-fb-blue"
                       strokeWidth={2}
                     />
                   </div>
-                  <p className="text-[13px] text-[#4a5d7a]">
+                  <p className="text-[13px] text-fb-ink-secondary">
                     Kehadiran bulan ini
                   </p>
                 </Card>
@@ -206,12 +206,12 @@ export default function MemberDashboardPage() {
             {/* Desktop attendance snapshot */}
             <Card className="mt-5 hidden overflow-hidden lg:block">
               <div className="flex items-center justify-between px-6 py-4">
-                <h2 className="text-[17px] font-bold text-[#162644]">
+                <h2 className="text-[17px] font-bold text-fb-ink">
                   Kehadiran terakhir
                 </h2>
                 <Link
                   href="/attendance"
-                  className="text-[13px] font-bold text-[#2052a0] hover:underline"
+                  className="text-[13px] font-bold text-fb-blue hover:underline"
                 >
                   Lihat rekap →
                 </Link>
@@ -219,14 +219,14 @@ export default function MemberDashboardPage() {
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[560px] border-collapse text-left">
                   <thead>
-                    <tr className="h-[40px] bg-[#e8eff9] text-[12px] font-bold text-[#4a5d7a]">
+                    <tr className="h-[40px] bg-fb-slate-soft text-[12px] font-bold text-fb-ink-secondary">
                       <th className="px-6 font-bold">Pertemuan</th>
                       <th className="px-4 font-bold">Jadwal</th>
                       <th className="px-4 font-bold">Metode</th>
                       <th className="px-6 font-bold">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#d8e2f2] text-[13px]">
+                  <tbody className="divide-y divide-fb-border text-[13px]">
                     {userRecords
                       .slice()
                       .sort(
@@ -241,16 +241,16 @@ export default function MemberDashboardPage() {
                         );
                         return (
                           <tr key={record.id} className="h-[52px] bg-white">
-                            <td className="px-6 font-bold text-[#162644]">
+                            <td className="px-6 font-bold text-fb-ink">
                               {meeting?.title ?? "Pertemuan"}
                             </td>
-                            <td className="px-4 text-[#4a5d7a]">
+                            <td className="px-4 text-fb-ink-secondary">
                               {meeting ? formatScheduleInline(meeting.startsAt) : "—"}
                             </td>
-                            <td className="px-4 text-[#4a5d7a]">
+                            <td className="px-4 text-fb-ink-secondary">
                               {checkinMethodLabel(record.checkinMethod)}
                             </td>
-                            <td className="px-6 text-[#162644]">
+                            <td className="px-6 text-fb-ink">
                               <StatusBadge tone={attendanceBadgeTone(record.status)}>
                                 {attendanceStatusLabel(record.status, "member")}
                               </StatusBadge>
@@ -262,7 +262,7 @@ export default function MemberDashboardPage() {
                       <tr>
                         <td
                           colSpan={4}
-                          className="px-6 py-8 text-center text-[#4a5d7a]"
+                          className="px-6 py-8 text-center text-fb-ink-secondary"
                         >
                           Belum ada riwayat kehadiran.
                         </td>
@@ -277,21 +277,21 @@ export default function MemberDashboardPage() {
           <div className="lg:col-span-4">
             {/* Next Meeting */}
             <section aria-label="Pertemuan berikutnya" className="mt-6 lg:mt-0">
-              <h2 className="text-[19px] font-bold text-[#162644]">
+              <h2 className="text-[19px] font-bold text-fb-ink">
                 Pertemuan berikutnya
               </h2>
 
               {nextMeeting ? (
                 <Card className="mt-3 flex items-center justify-between gap-3 px-3.5 py-3.5 lg:px-4 lg:py-4">
                   <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex h-[39px] w-[39px] shrink-0 items-center justify-center rounded-[8px] bg-[#e8eff9] text-[#4a5d7a]">
+                    <div className="flex h-[39px] w-[39px] shrink-0 items-center justify-center rounded-[8px] bg-fb-slate-soft text-fb-ink-secondary">
                       <Calendar className="h-[16px] w-[16px]" strokeWidth={1.9} />
                     </div>
                     <div className="min-w-0">
-                      <p className="truncate text-[14px] font-bold text-[#162644]">
+                      <p className="truncate text-[14px] font-bold text-fb-ink">
                         {nextMeeting.title}
                       </p>
-                      <p className="mt-0.5 text-[12px] text-[#4a5d7a]">
+                      <p className="mt-0.5 text-[12px] text-fb-ink-secondary">
                         {formatScheduleInline(nextMeeting.startsAt)}
                       </p>
                     </div>
@@ -299,7 +299,7 @@ export default function MemberDashboardPage() {
                   <StatusBadge tone="neutral">Terjadwal</StatusBadge>
                 </Card>
               ) : (
-                <Card className="mt-3 p-4 text-[13px] text-[#4a5d7a]">
+                <Card className="mt-3 p-4 text-[13px] text-fb-ink-secondary">
                   Belum ada pertemuan terjadwal berikutnya.
                 </Card>
               )}
@@ -309,10 +309,10 @@ export default function MemberDashboardPage() {
             <div className="mt-5 lg:mt-5">
               <Link
                 href="/permissions/new"
-                className="relative flex h-[46px] w-full items-center justify-center rounded-[8px] border border-[#d8e2f2] bg-white px-4 text-[14px] font-bold text-[#162644] transition-colors hover:bg-[#f7faff]"
+                className="relative flex h-[46px] w-full items-center justify-center rounded-[8px] border border-fb-border bg-white px-4 text-[14px] font-bold text-fb-ink transition-colors hover:bg-slate-50"
               >
                 <FileText
-                  className="absolute left-4 h-[15px] w-[15px] text-[#162644]"
+                  className="absolute left-4 h-[15px] w-[15px] text-fb-ink"
                   strokeWidth={1.9}
                 />
                 <span>Ajukan izin</span>

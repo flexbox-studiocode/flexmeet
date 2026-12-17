@@ -35,25 +35,25 @@ export function Modal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#162644]/50 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-fb-ink/50 p-4 backdrop-blur-[1px]"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-[440px] rounded-[14px] border border-[#d8e2f2] bg-white p-6 shadow-xl">
+      <div className="w-full max-w-[440px] rounded-[14px] border border-fb-border bg-white p-6 shadow-xl">
         {icon && (
-          <div className="mb-4 inline-flex h-[42px] w-[42px] items-center justify-center rounded-[8px] bg-[#e8eff9] text-[#183a71]">
+          <div className="mb-4 inline-flex h-[42px] w-[42px] items-center justify-center rounded-[8px] bg-fb-slate-soft text-fb-navy">
             {icon}
           </div>
         )}
         <h2
           id="modal-title"
-          className="text-[22px] font-bold tracking-[-0.01em] text-[#162644]"
+          className="text-[22px] font-bold tracking-[-0.01em] text-fb-ink"
         >
           {title}
         </h2>
         {description && (
-          <p className="mt-2 text-[14px] leading-relaxed text-[#4a5d7a]">
+          <p className="mt-2 text-[14px] leading-relaxed text-fb-ink-secondary">
             {description}
           </p>
         )}

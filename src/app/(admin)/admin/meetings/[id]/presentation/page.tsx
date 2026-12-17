@@ -111,7 +111,7 @@ export default function MeetingPresentationPage() {
   if (!hydrated) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-white">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#d8e2f2] border-t-[#183a71]" />
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-fb-border border-t-fb-navy" />
       </div>
     );
   }
@@ -119,12 +119,12 @@ export default function MeetingPresentationPage() {
   if (!meeting) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-white px-6 text-center">
-        <h1 className="text-[22px] font-bold text-[#162644]">
+        <h1 className="text-[22px] font-bold text-fb-ink">
           Pertemuan tidak ditemukan
         </h1>
         <Link
           href="/admin/meetings"
-          className="text-[13px] font-bold text-[#2052a0] hover:underline"
+          className="text-[13px] font-bold text-fb-blue hover:underline"
         >
           Kembali ke daftar pertemuan
         </Link>
@@ -146,14 +146,14 @@ export default function MeetingPresentationPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href={`/admin/attendance?meetingId=${meeting.id}`}
-              className="inline-flex h-[40px] items-center gap-2 rounded-[8px] border border-[#d8e2f2] bg-white px-4 text-[13px] font-bold text-[#162644] transition-colors hover:bg-[#f7faff]"
+              className="inline-flex h-[40px] items-center gap-2 rounded-[8px] border border-fb-border bg-white px-4 text-[13px] font-bold text-fb-ink transition-colors hover:bg-slate-50"
             >
               <ArrowLeft className="h-4 w-4" /> Kembali
             </Link>
             <button
               type="button"
               onClick={() => void toggleFullscreen()}
-              className="inline-flex h-[40px] items-center gap-2 rounded-[8px] border border-[#d8e2f2] bg-white px-4 text-[13px] font-bold text-[#162644] transition-colors hover:bg-[#f7faff] cursor-pointer"
+              className="inline-flex h-[40px] items-center gap-2 rounded-[8px] border border-fb-border bg-white px-4 text-[13px] font-bold text-fb-ink transition-colors hover:bg-slate-50 cursor-pointer"
             >
               {isFullscreen ? (
                 <Minimize className="h-4 w-4" />
@@ -171,7 +171,7 @@ export default function MeetingPresentationPage() {
             <h1 className="w-full break-words text-[26px] font-bold leading-tight text-fb-ink sm:text-[34px]">
               {meeting.title}
             </h1>
-            <p className="mt-2 text-[15px] text-[#4a5d7a]">
+            <p className="mt-2 text-[15px] text-fb-ink-secondary">
               {formatDayLongDateNoYear(meeting.startsAt)} ·{" "}
               {formatTimeRangeWib(meeting.startsAt, meeting.endsAt)}
             </p>
@@ -189,7 +189,7 @@ export default function MeetingPresentationPage() {
               ) : (
                 <div className="flex max-w-[420px] flex-col items-center gap-3 text-center">
                   <ScanLine className="h-12 w-12 text-[#8aa2c4]" strokeWidth={1.6} />
-                  <p className="text-[16px] font-bold text-[#162644]">
+                  <p className="text-[16px] font-bold text-fb-ink">
                     {isCancelled
                       ? "Pertemuan dibatalkan — QR tidak tersedia."
                       : isFinished
@@ -201,7 +201,7 @@ export default function MeetingPresentationPage() {
                   {canOpenSession && (
                     <Link
                       href={`/admin/attendance/open?meetingId=${meeting.id}`}
-                      className="inline-flex h-[42px] items-center gap-2 rounded-[8px] bg-[#183a71] px-5 text-[13px] font-bold text-white transition-colors hover:bg-[#122d59]"
+                      className="inline-flex h-[42px] items-center gap-2 rounded-[8px] bg-fb-navy px-5 text-[13px] font-bold text-white transition-colors hover:bg-fb-navy-hover"
                     >
                       <ScanLine className="h-4 w-4" /> Buka absensi
                     </Link>
@@ -211,7 +211,7 @@ export default function MeetingPresentationPage() {
             </div>
 
             {qrValue && session?.qrExpiresAt && (
-              <p className="mt-3 text-[13px] font-bold text-[#4a5d7a]">
+              <p className="mt-3 text-[13px] font-bold text-fb-ink-secondary">
                 QR berlaku sampai {formatTimeWib(session.qrExpiresAt)}
               </p>
             )}
@@ -222,7 +222,7 @@ export default function MeetingPresentationPage() {
                   type="button"
                   disabled={busy}
                   onClick={() => setPendingAction("qr")}
-                  className="inline-flex h-[40px] items-center gap-2 rounded-[8px] bg-[#183a71] px-4 text-[13px] font-bold text-white transition-colors hover:bg-[#122d59] disabled:opacity-60 cursor-pointer"
+                  className="inline-flex h-[40px] items-center gap-2 rounded-[8px] bg-fb-navy px-4 text-[13px] font-bold text-white transition-colors hover:bg-fb-navy-hover disabled:opacity-60 cursor-pointer"
                 >
                   <RefreshCw className="h-4 w-4" /> Perbarui QR
                 </button>
@@ -230,7 +230,7 @@ export default function MeetingPresentationPage() {
                   type="button"
                   disabled={busy}
                   onClick={() => setPendingAction("token")}
-                  className="inline-flex h-[40px] items-center gap-2 rounded-[8px] border border-[#d8e2f2] bg-white px-4 text-[13px] font-bold text-[#162644] transition-colors hover:bg-[#f7faff] disabled:opacity-60 cursor-pointer"
+                  className="inline-flex h-[40px] items-center gap-2 rounded-[8px] border border-fb-border bg-white px-4 text-[13px] font-bold text-fb-ink transition-colors hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
                 >
                   <ShieldCheck className="h-4 w-4" /> Buat token
                 </button>
@@ -241,10 +241,10 @@ export default function MeetingPresentationPage() {
           {/* Statistics panel */}
           <aside className="flex min-w-0 flex-col justify-center gap-4 rounded-2xl border border-fb-border bg-fb-slate-soft p-4 sm:p-6">
             <div>
-              <p className="text-[12px] font-bold uppercase tracking-[0.08em] text-[#4a5d7a]">
+              <p className="text-[12px] font-bold uppercase tracking-[0.08em] text-fb-ink-secondary">
                 Status check-in
               </p>
-              <p className="mt-1 text-[22px] font-bold text-[#162644]">{statusLabel}</p>
+              <p className="mt-1 text-[22px] font-bold text-fb-ink">{statusLabel}</p>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -257,8 +257,8 @@ export default function MeetingPresentationPage() {
             </div>
 
             {session?.backupTokenVisible && session?.backupToken && canManage && (
-              <div className="rounded-[10px] border border-[#d8e2f2] bg-white p-4">
-                <p className="text-[12px] font-bold text-[#4a5d7a]">
+              <div className="rounded-[10px] border border-fb-border bg-white p-4">
+                <p className="text-[12px] font-bold text-fb-ink-secondary">
                   Token cadangan
                 </p>
                 <p className="mt-1 break-all text-[22px] font-bold tracking-[0.12em] text-fb-ink">
@@ -268,14 +268,14 @@ export default function MeetingPresentationPage() {
             )}
 
             {(isFinished || isCancelled) && (
-              <p className="rounded-[10px] border border-[#d8e2f2] bg-white p-4 text-[12.5px] text-[#4a5d7a]">
+              <p className="rounded-[10px] border border-fb-border bg-white p-4 text-[12.5px] text-fb-ink-secondary">
                 QR dan token tidak dapat digunakan lagi.
                 {!isCancelled && <Link href={`/admin/records?meetingId=${meeting.id}`} className="mt-2 block font-bold text-fb-blue underline">Lihat rekap</Link>}
               </p>
             )}
 
             {isOpen && (
-              <p className="text-[12px] text-[#4a5d7a]">
+              <p className="text-[12px] text-fb-ink-secondary">
                 Statistik diperbarui otomatis selama sesi terbuka.
               </p>
             )}
@@ -302,9 +302,9 @@ export default function MeetingPresentationPage() {
 
 function StatCard({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-[10px] border border-[#d8e2f2] bg-white p-4">
-      <p className="text-[11.5px] text-[#4a5d7a]">{label}</p>
-      <p className="mt-1 text-[26px] font-bold leading-none text-[#162644]">
+    <div className="rounded-[10px] border border-fb-border bg-white p-4">
+      <p className="text-[11.5px] text-fb-ink-secondary">{label}</p>
+      <p className="mt-1 text-[26px] font-bold leading-none text-fb-ink">
         {value}
       </p>
     </div>

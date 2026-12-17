@@ -13,7 +13,7 @@ import { renderSceneToCanvas } from "@/lib/card/render";
 export function MemberIdentityCardDialog({
   memberId,
   triggerLabel = "Lihat Kartu Identitas",
-  triggerClassName = "relative flex h-[46px] w-full items-center justify-center rounded-[8px] border border-[#d8e2f2] bg-white px-4 text-[14px] font-bold text-[#162644] transition-colors hover:bg-[#f7faff]",
+  triggerClassName = "relative flex h-[46px] w-full items-center justify-center rounded-[8px] border border-fb-border bg-white px-4 text-[14px] font-bold text-fb-ink transition-colors hover:bg-slate-50",
 }: {
   memberId?: string;
   triggerLabel?: string;
@@ -70,7 +70,7 @@ export function MemberIdentityCardDialog({
         <div className="space-y-4">
           <MemberIdentityCard memberId={member.id} />
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#d8e2f2] pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-fb-border pt-4">
             <div className="flex flex-wrap gap-2">
               <Button variant="secondary" size="sm" disabled={busy} onClick={() => handleDownload("png")}>
                 PNG

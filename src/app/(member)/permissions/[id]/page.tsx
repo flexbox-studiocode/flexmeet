@@ -51,12 +51,12 @@ export default function MemberPermissionDetailPage() {
       <div>
         <MemberHeader title="Detail izin" backHref="/permissions" />
         <main className="px-5 pt-6">
-          <Card className="space-y-4 p-6 text-center text-[14px] text-[#4a5d7a]">
+          <Card className="space-y-4 p-6 text-center text-[14px] text-fb-ink-secondary">
             <p>Pengajuan izin tidak ditemukan.</p>
             <div>
               <Link
                 href="/permissions"
-                className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-[#d8e2f2] px-4 text-[13px] font-bold text-[#162644] transition-colors hover:bg-[#f3f6fc]"
+                className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-fb-border px-4 text-[13px] font-bold text-fb-ink transition-colors hover:bg-fb-bg"
               >
                 Kembali ke riwayat izin
               </Link>
@@ -99,23 +99,23 @@ export default function MemberPermissionDetailPage() {
       <MemberHeader title="Detail izin" backHref="/permissions" />
 
       <main className="px-5 pt-6">
-        <h2 className="text-[29px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
+        <h2 className="text-[29px] font-bold leading-tight tracking-[-0.02em] text-fb-ink">
           {headingByStatus}
         </h2>
-        <p className="mt-1.5 text-[14px] text-[#4a5d7a]">
+        <p className="mt-1.5 text-[14px] text-fb-ink-secondary">
           Keputusan untuk {subjectTitle}.
         </p>
 
         <Card className="mt-5 flex items-center justify-between gap-3 px-3.5 py-3.5">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-[39px] w-[39px] shrink-0 items-center justify-center rounded-[8px] bg-[#e8eff9] text-[#4a5d7a]">
+            <div className="flex h-[39px] w-[39px] shrink-0 items-center justify-center rounded-[8px] bg-fb-slate-soft text-fb-ink-secondary">
               <Calendar className="h-[16px] w-[16px]" strokeWidth={1.9} />
             </div>
             <div className="min-w-0">
-              <p className="truncate text-[14px] font-bold text-[#162644]">
+              <p className="truncate text-[14px] font-bold text-fb-ink">
                 {subjectTitle}
               </p>
-              <p className="mt-0.5 text-[12px] text-[#4a5d7a]">
+              <p className="mt-0.5 text-[12px] text-fb-ink-secondary">
                 {subjectMeta}
               </p>
             </div>
@@ -127,20 +127,20 @@ export default function MemberPermissionDetailPage() {
 
         <Card className="mt-4 p-5">
           <div>
-            <p className="text-[13px] font-bold text-[#162644]">Alasan</p>
-            <p className="mt-1.5 text-[14px] text-[#4a5d7a]">{request.reason}</p>
+            <p className="text-[13px] font-bold text-fb-ink">Alasan</p>
+            <p className="mt-1.5 text-[14px] text-fb-ink-secondary">{request.reason}</p>
             {request.description && (
-              <p className="mt-1 text-[13px] text-[#4a5d7a]">
+              <p className="mt-1 text-[13px] text-fb-ink-secondary">
                 {request.description}
               </p>
             )}
           </div>
 
-          <hr className="my-4 border-[#d8e2f2]" />
+          <hr className="my-4 border-fb-border" />
 
           <div>
-            <p className="text-[13px] font-bold text-[#162644]">Catatan admin</p>
-            <p className="mt-1.5 text-[13.5px] text-[#4a5d7a]">
+            <p className="text-[13px] font-bold text-fb-ink">Catatan admin</p>
+            <p className="mt-1.5 text-[13.5px] text-fb-ink-secondary">
               {adminNoteDisplay}
             </p>
           </div>

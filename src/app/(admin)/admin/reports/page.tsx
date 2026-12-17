@@ -31,10 +31,10 @@ export default function AdminReportsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
+        <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-fb-ink">
           Laporan kehadiran
         </h1>
-        <p className="mt-1 text-[14px] text-[#4a5d7a]">
+        <p className="mt-1 text-[14px] text-fb-ink-secondary">
           Lihat tren kehadiran per pertemuan dan ringkasan anggota.
         </p>
       </div>
@@ -51,7 +51,7 @@ export default function AdminReportsPage() {
 
         <Link
           href={range === "all" ? "/admin/reports/members" : `/admin/reports/members?range=${range}`}
-          className="inline-flex h-[40px] items-center gap-2 rounded-[8px] border border-[#d8e2f2] bg-white px-4 text-[13px] font-bold text-[#162644] transition-colors hover:bg-[#f7faff]"
+          className="inline-flex h-[40px] items-center gap-2 rounded-[8px] border border-fb-border bg-white px-4 text-[13px] font-bold text-fb-ink transition-colors hover:bg-slate-50"
         >
           <Users className="h-[15px] w-[15px]" strokeWidth={1.9} />
           <span>Per anggota</span>
@@ -62,37 +62,37 @@ export default function AdminReportsPage() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Card className="p-5">
           <div className="flex items-center justify-between">
-            <p className="text-[13px] text-[#4a5d7a]">Tingkat kehadiran</p>
-            <BarChart2 className="h-[17px] w-[17px] text-[#2052a0]" strokeWidth={1.9} />
+            <p className="text-[13px] text-fb-ink-secondary">Tingkat kehadiran</p>
+            <BarChart2 className="h-[17px] w-[17px] text-fb-blue" strokeWidth={1.9} />
           </div>
-          <p className="mt-2.5 text-[28px] font-bold leading-none text-[#162644]">
+          <p className="mt-2.5 text-[28px] font-bold leading-none text-fb-ink">
             {summary.rate}%
           </p>
-          <p className="mt-2.5 text-[12px] text-[#4a5d7a]">Izin dan tinjauan dikecualikan</p>
+          <p className="mt-2.5 text-[12px] text-fb-ink-secondary">Izin dan tinjauan dikecualikan</p>
         </Card>
 
         <Card className="p-5">
           <div className="flex items-center justify-between">
-            <p className="text-[13px] text-[#4a5d7a]">Check-in tercatat</p>
-            <Check className="h-[17px] w-[17px] text-[#2052a0]" strokeWidth={2.2} />
+            <p className="text-[13px] text-fb-ink-secondary">Check-in tercatat</p>
+            <Check className="h-[17px] w-[17px] text-fb-blue" strokeWidth={2.2} />
           </div>
-          <p className="mt-2.5 text-[28px] font-bold leading-none text-[#162644]">
+          <p className="mt-2.5 text-[28px] font-bold leading-none text-fb-ink">
             {summary.totalCheckins}
           </p>
-          <p className="mt-2.5 text-[12px] text-[#4a5d7a]">
+          <p className="mt-2.5 text-[12px] text-fb-ink-secondary">
             {summary.late} di antaranya terlambat
           </p>
         </Card>
 
         <Card className="p-5">
           <div className="flex items-center justify-between">
-            <p className="text-[13px] text-[#4a5d7a]">Pertemuan selesai</p>
-            <Calendar className="h-[17px] w-[17px] text-[#2052a0]" strokeWidth={1.9} />
+            <p className="text-[13px] text-fb-ink-secondary">Pertemuan selesai</p>
+            <Calendar className="h-[17px] w-[17px] text-fb-blue" strokeWidth={1.9} />
           </div>
-          <p className="mt-2.5 text-[28px] font-bold leading-none text-[#162644]">
+          <p className="mt-2.5 text-[28px] font-bold leading-none text-fb-ink">
             {summary.finishedMeetings}
           </p>
-          <p className="mt-2.5 text-[12px] text-[#4a5d7a]">
+          <p className="mt-2.5 text-[12px] text-fb-ink-secondary">
             Hanya pertemuan wajib
           </p>
         </Card>
@@ -101,17 +101,17 @@ export default function AdminReportsPage() {
       {/* Bottom 2-Column Section: Trend Bar Chart + Status Breakdown */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
         <Card className="p-6">
-          <h2 className="text-[18px] font-bold text-[#162644]">
+          <h2 className="text-[18px] font-bold text-fb-ink">
             Tren kehadiran
           </h2>
-          <p className="mt-1 text-[13px] text-[#4a5d7a]">
+          <p className="mt-1 text-[13px] text-fb-ink-secondary">
             {range === "all"
               ? "Persentase peserta yang check-in per bulan"
               : "Persentase peserta yang check-in per pertemuan"}
           </p>
 
           {bars.length === 0 ? (
-            <div className="mt-6 flex h-[212px] items-center justify-center rounded-[10px] border border-dashed border-[#d8e2f2] bg-[#f8fbff] px-4 text-center text-[13.5px] text-[#4a5d7a]">
+            <div className="mt-6 flex h-[212px] items-center justify-center rounded-[10px] border border-dashed border-fb-border bg-slate-50 px-4 text-center text-[13.5px] text-fb-ink-secondary">
               Belum ada data pertemuan selesai untuk rentang ini.
             </div>
           ) : (
@@ -126,10 +126,10 @@ export default function AdminReportsPage() {
                       className="pointer-events-none absolute inset-x-0 -left-10 flex items-center"
                       style={{ bottom: `${(tick / 100) * 185}px` }}
                     >
-                      <span className="w-9 pr-2 text-right text-[11px] text-[#4a5d7a]">
+                      <span className="w-9 pr-2 text-right text-[11px] text-fb-ink-secondary">
                         {tick}%
                       </span>
-                      <div className="h-px flex-1 bg-[#e8eff9]" />
+                      <div className="h-px flex-1 bg-fb-slate-soft" />
                     </div>
                   ))}
 
@@ -161,7 +161,7 @@ export default function AdminReportsPage() {
                   {bars.map((bar) => (
                     <span
                       key={bar.label}
-                      className="flex-1 max-w-[74px] truncate text-center text-[11px] text-[#4a5d7a] sm:text-[11.5px]"
+                      className="flex-1 max-w-[74px] truncate text-center text-[11px] text-fb-ink-secondary sm:text-[11.5px]"
                     >
                       {bar.label}
                     </span>
@@ -173,31 +173,31 @@ export default function AdminReportsPage() {
         </Card>
 
         <Card className="p-6">
-          <h2 className="text-[18px] font-bold text-[#162644]">
+          <h2 className="text-[18px] font-bold text-fb-ink">
             Rincian status
           </h2>
 
-          <div className="mt-4 divide-y divide-[#d8e2f2]">
+          <div className="mt-4 divide-y divide-fb-border">
             <div className="flex items-center justify-between py-4">
-              <span className="text-[14px] text-[#162644]">Hadir</span>
+              <span className="text-[14px] text-fb-ink">Hadir</span>
               <StatusBadge tone="blue" minWidth={false} className="min-w-[46px]">
                 {summary.present}
               </StatusBadge>
             </div>
             <div className="flex items-center justify-between py-4">
-              <span className="text-[14px] text-[#162644]">Terlambat</span>
+              <span className="text-[14px] text-fb-ink">Terlambat</span>
               <StatusBadge tone="mid" minWidth={false} className="min-w-[46px]">
                 {summary.late}
               </StatusBadge>
             </div>
             <div className="flex items-center justify-between py-4">
-              <span className="text-[14px] text-[#162644]">Izin disetujui</span>
+              <span className="text-[14px] text-fb-ink">Izin disetujui</span>
               <StatusBadge tone="neutral" minWidth={false} className="min-w-[46px]">
                 {summary.excused}
               </StatusBadge>
             </div>
             <div className="flex items-center justify-between py-4">
-              <span className="text-[14px] text-[#162644]">Tidak hadir</span>
+              <span className="text-[14px] text-fb-ink">Tidak hadir</span>
               <StatusBadge tone="muted" minWidth={false} className="min-w-[46px]">
                 {summary.absent}
               </StatusBadge>

@@ -575,13 +575,13 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-24 right-4 z-50 max-w-sm rounded-[12px] border border-[#d8e2f2] bg-[#183a71] px-4 py-3 text-white shadow-lg md:bottom-6 md:right-6"
+          className="fixed bottom-24 right-4 z-50 max-w-sm rounded-[12px] border border-fb-border bg-fb-navy px-4 py-3 text-white shadow-lg md:bottom-6 md:right-6"
         >
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-[13px] font-bold leading-snug">{toast.title}</p>
               {toast.description && (
-                <p className="mt-0.5 text-[12px] text-[#bedaff]">
+                <p className="mt-0.5 text-[12px] text-fb-blue-light">
                   {toast.description}
                 </p>
               )}
@@ -590,7 +590,7 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={dismissToast}
               aria-label="Tutup notifikasi"
-              className="text-xs font-bold text-[#bedaff] hover:text-white"
+              className="text-xs font-bold text-fb-blue-light hover:text-white"
             >
               ×
             </button>

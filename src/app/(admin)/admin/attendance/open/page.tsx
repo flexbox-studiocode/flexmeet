@@ -65,12 +65,12 @@ function OpenAttendanceContent() {
 
   if (!meeting) {
     return (
-      <Card className="space-y-4 p-6 text-center text-[14px] text-[#4a5d7a]">
+      <Card className="space-y-4 p-6 text-center text-[14px] text-fb-ink-secondary">
         <p>Pertemuan tidak ditemukan.</p>
         <div>
           <Link
             href="/admin/meetings"
-            className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-[#d8e2f2] px-4 text-[13px] font-bold text-[#162644] transition-colors hover:bg-[#f3f6fc]"
+            className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-fb-border px-4 text-[13px] font-bold text-fb-ink transition-colors hover:bg-fb-bg"
           >
             Kembali ke jadwal
           </Link>
@@ -139,10 +139,10 @@ function OpenAttendanceContent() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
+        <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-fb-ink">
           Buka absensi
         </h1>
-        <p className="mt-1 text-[14px] text-[#4a5d7a]">
+        <p className="mt-1 text-[14px] text-fb-ink-secondary">
           {meeting.title} · {formatDayLongDateNoYear(meeting.startsAt)} ·{" "}
           {formatTimeRangeWib(meeting.startsAt, meeting.endsAt)}
         </p>
@@ -150,14 +150,14 @@ function OpenAttendanceContent() {
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_310px] lg:items-start">
         <Card className="p-6">
-          <h2 className="text-[18px] font-bold text-[#162644]">
+          <h2 className="text-[18px] font-bold text-fb-ink">
             Jendela dan kode check-in
           </h2>
 
           {error && (
             <div
               role="alert"
-              className="mt-4 rounded-[8px] border border-[#d8e2f2] bg-[#eaf0f9] px-4 py-3 text-[13px] text-[#162644]"
+              className="mt-4 rounded-[8px] border border-fb-border bg-fb-slate-muted px-4 py-3 text-[13px] text-fb-ink"
             >
               {error}
             </div>
@@ -187,32 +187,32 @@ function OpenAttendanceContent() {
               </FormField>
             </div>
 
-            <div className="mt-6 rounded-[10px] border border-[#d8e2f2] bg-[#f8fbff] p-4">
-              <p className="text-[13px] font-bold text-[#162644]">
+            <div className="mt-6 rounded-[10px] border border-fb-border bg-slate-50 p-4">
+              <p className="text-[13px] font-bold text-fb-ink">
                 Pratinjau jadwal check-in
               </p>
-              <ul className="mt-2 space-y-1 text-[12.5px] text-[#4a5d7a]">
+              <ul className="mt-2 space-y-1 text-[12.5px] text-fb-ink-secondary">
                 <li>
                   Rapat:{" "}
-                  <span className="font-bold tabular-nums text-[#162644]">
+                  <span className="font-bold tabular-nums text-fb-ink">
                     {isoToJakartaHHmm(meeting.startsAt)}–{isoToJakartaHHmm(meeting.endsAt)}
                   </span>
                 </li>
                 <li>
                   Check-in dibuka:{" "}
-                  <span className="font-bold tabular-nums text-[#162644]">{openTime || "—"}</span>
+                  <span className="font-bold tabular-nums text-fb-ink">{openTime || "—"}</span>
                 </li>
                 <li>
                   Batas tepat waktu:{" "}
-                  <span className="font-bold tabular-nums text-[#162644]">{lateTime || "—"}</span>
+                  <span className="font-bold tabular-nums text-fb-ink">{lateTime || "—"}</span>
                 </li>
                 <li>
                   Check-in ditutup:{" "}
-                  <span className="font-bold tabular-nums text-[#162644]">{closeTime || "—"}</span>
+                  <span className="font-bold tabular-nums text-fb-ink">{closeTime || "—"}</span>
                 </li>
                 <li>
                   QR berlaku hingga:{" "}
-                  <span className="font-bold tabular-nums text-[#162644]">{qrExpiryTime || "—"}</span>
+                  <span className="font-bold tabular-nums text-fb-ink">{qrExpiryTime || "—"}</span>
                 </li>
               </ul>
             </div>
@@ -245,15 +245,15 @@ function OpenAttendanceContent() {
         </Card>
 
         <Card className="p-6">
-          <h2 className="text-[18px] font-bold text-[#162644]">
+          <h2 className="text-[18px] font-bold text-fb-ink">
             Daftar peserta
           </h2>
-          <p className="mt-3 text-[13.5px] text-[#4a5d7a]">
+          <p className="mt-3 text-[13.5px] text-fb-ink-secondary">
             {meeting.participantIds.length} peserta diundang
           </p>
           <Link
             href={`/admin/meetings/${meeting.id}/participants`}
-            className="relative mt-4 flex h-[42px] w-full items-center justify-center rounded-[8px] border border-[#d8e2f2] bg-white px-4 text-[13.5px] font-bold text-[#162644] transition-colors hover:bg-[#f7faff]"
+            className="relative mt-4 flex h-[42px] w-full items-center justify-center rounded-[8px] border border-fb-border bg-white px-4 text-[13.5px] font-bold text-fb-ink transition-colors hover:bg-slate-50"
           >
             <Users
               className="absolute left-3.5 h-[15px] w-[15px]"
@@ -272,7 +272,7 @@ export default function AdminOpenAttendancePage() {
     <Suspense
       fallback={
         <div className="flex min-h-[40vh] items-center justify-center">
-          <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#d8e2f2] border-t-[#183a71]" />
+          <div className="h-7 w-7 animate-spin rounded-full border-2 border-fb-border border-t-fb-navy" />
         </div>
       }
     >

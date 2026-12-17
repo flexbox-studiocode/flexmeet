@@ -22,8 +22,8 @@ export interface MeetingSummaryData {
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-4 py-2.5">
-      <dt className="text-[12.5px] text-[#4a5d7a]">{label}</dt>
-      <dd className="text-right text-[13px] font-bold text-[#162644]">{value || "—"}</dd>
+      <dt className="text-[12.5px] text-fb-ink-secondary">{label}</dt>
+      <dd className="text-right text-[13px] font-bold text-fb-ink">{value || "—"}</dd>
     </div>
   );
 }

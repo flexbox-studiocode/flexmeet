@@ -66,12 +66,12 @@ export default function AdminMeetingParticipantsPage() {
 
   if (!meeting) {
     return (
-      <Card className="space-y-4 p-6 text-center text-[14px] text-[#4a5d7a]">
+      <Card className="space-y-4 p-6 text-center text-[14px] text-fb-ink-secondary">
         <p>Pertemuan tidak ditemukan.</p>
         <div>
           <Link
             href="/admin/meetings"
-            className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-[#d8e2f2] px-4 text-[13px] font-bold text-[#162644] transition-colors hover:bg-[#f3f6fc]"
+            className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-fb-border px-4 text-[13px] font-bold text-fb-ink transition-colors hover:bg-fb-bg"
           >
             Kembali ke jadwal
           </Link>
@@ -84,10 +84,10 @@ export default function AdminMeetingParticipantsPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
+          <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-fb-ink">
             Daftar peserta
           </h1>
-          <p className="mt-1 text-[14px] text-[#4a5d7a]">
+          <p className="mt-1 text-[14px] text-fb-ink-secondary">
             {meeting.title} · {locked ? "Daftar peserta terkunci." : "Peserta dengan catatan izin atau kehadiran tetap disertakan."}
           </p>
         </div>
@@ -104,7 +104,7 @@ export default function AdminMeetingParticipantsPage() {
       <div>
         <Link
           href="/admin/meetings"
-          className="inline-flex h-[40px] items-center gap-2 rounded-[8px] border border-[#d8e2f2] bg-white px-4 text-[13px] font-bold text-[#162644] transition-colors hover:bg-[#f7faff]"
+          className="inline-flex h-[40px] items-center gap-2 rounded-[8px] border border-fb-border bg-white px-4 text-[13px] font-bold text-fb-ink transition-colors hover:bg-slate-50"
         >
           <ArrowLeft className="h-[15px] w-[15px]" strokeWidth={2} />
           <span>Kembali ke jadwal</span>
@@ -113,7 +113,7 @@ export default function AdminMeetingParticipantsPage() {
 
       <Card className="overflow-hidden">
         <div className="px-6 py-4">
-          <h2 className="text-[18px] font-bold text-[#162644]">
+          <h2 className="text-[18px] font-bold text-fb-ink">
             {selectedIds.length} dari {members.length} anggota dipilih
           </h2>
         </div>
@@ -121,25 +121,25 @@ export default function AdminMeetingParticipantsPage() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[600px] border-collapse text-left">
             <thead>
-              <tr className="h-[41px] bg-[#e8eff9] text-[12px] font-bold text-[#4a5d7a]">
+              <tr className="h-[41px] bg-fb-slate-soft text-[12px] font-bold text-fb-ink-secondary">
                 <th className="px-6 font-bold">Nama anggota</th>
                 <th className="px-4 font-bold">Kode</th>
                 <th className="px-4 font-bold">Akun</th>
                 <th className="px-6 font-bold">Keikutsertaan</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#d8e2f2] text-[13.5px]">
+            <tbody className="divide-y divide-fb-border text-[13.5px]">
               {members.map((member) => {
                 const included = selectedIds.includes(member.id);
                 return (
                   <tr
                     key={member.id}
-                    className="h-[60px] bg-white transition-colors hover:bg-[#f8fbff]"
+                    className="h-[60px] bg-white transition-colors hover:bg-slate-50"
                   >
-                    <td className="px-6 font-bold text-[#162644]">
+                    <td className="px-6 font-bold text-fb-ink">
                       {member.name}
                     </td>
-                    <td className="px-4 text-[#4a5d7a]">
+                    <td className="px-4 text-fb-ink-secondary">
                       {member.memberCode || "—"}
                     </td>
                     <td className="px-4">
@@ -155,8 +155,8 @@ export default function AdminMeetingParticipantsPage() {
                         disabled={locked || saving || (included ? protectedIds.has(member.id) : member.accountStatus !== "active")}
                         className={`inline-flex min-h-10 disabled:opacity-60 min-w-[103px] items-center justify-center rounded-[5px] px-3 text-[11px] font-bold transition-colors cursor-pointer ${
                           included
-                            ? "bg-[#deebff] text-[#2052a0] hover:bg-[#cde0ff]"
-                            : "bg-[#e8eff9] text-[#4a5d7a] hover:bg-[#dce7f7]"
+                            ? "bg-fb-blue-soft text-fb-blue hover:bg-teal-100"
+                            : "bg-fb-slate-soft text-fb-ink-secondary hover:bg-slate-200"
                         }`}
                       >
                         {included ? "Disertakan" : "Dikecualikan"}
@@ -170,7 +170,7 @@ export default function AdminMeetingParticipantsPage() {
         </div>
       </Card>
 
-      <p className="text-[12.5px] text-[#4a5d7a]">
+      <p className="text-[12.5px] text-fb-ink-secondary">
         Perubahan peserta berlaku untuk pertemuan ini.
       </p>
     </div>
