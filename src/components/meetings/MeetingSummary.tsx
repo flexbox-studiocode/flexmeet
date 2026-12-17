@@ -21,8 +21,8 @@ export interface MeetingSummaryData {
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-4 py-2.5">
-      <dt className="text-[12.5px] text-fb-ink-secondary">{label}</dt>
+    <div className="grid grid-cols-[36%_1fr] gap-3 py-2.5">
+      <dt className="text-[13px] text-fb-ink-secondary">{label}</dt>
       <dd className="text-right text-[13px] font-bold text-fb-ink">{value || "—"}</dd>
     </div>
   );
@@ -42,7 +42,7 @@ export function MeetingSummary({ data }: { data: MeetingSummaryData }) {
   return (
     <div data-testid="meeting-summary">
       <dl className="divide-y divide-fb-border">
-        <Row label="Nama" value={data.title} />
+        <div className="py-3"><dt className="sr-only">Nama</dt><dd className="text-base font-bold">{data.title || "Belum diberi nama"}</dd></div>
         <Row label="Tanggal" value={dateLabel} />
         <Row
           label="Waktu rapat"

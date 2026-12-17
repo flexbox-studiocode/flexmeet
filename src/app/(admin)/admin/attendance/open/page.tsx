@@ -153,10 +153,10 @@ function OpenAttendanceContent() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_310px] lg:items-start">
-        <Card className="p-6">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_260px] lg:items-start">
+        <Card className="p-4 sm:p-6">
           <h2 className="text-[18px] font-bold text-fb-ink">
-            Jendela dan kode check-in
+            Jadwal check-in (WIB)
           </h2>
 
           {error && (
@@ -169,7 +169,7 @@ function OpenAttendanceContent() {
           )}
 
           <form onSubmit={handleOpenSession} className="mt-5 space-y-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
               <FormField label="Buka pukul" htmlFor="open-time">
                 <TimePicker24 id="open-time" value={openTime} onChange={setOpenTime} />
               </FormField>
@@ -182,7 +182,7 @@ function OpenAttendanceContent() {
               </FormField>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
               <FormField label="Terlambat mulai" htmlFor="late-time">
                 <TimePicker24 id="late-time" value={lateTime} onChange={setLateTime} />
               </FormField>
@@ -190,36 +190,6 @@ function OpenAttendanceContent() {
               <FormField label="QR berlaku hingga" htmlFor="qr-expiry">
                 <TimePicker24 id="qr-expiry" value={qrExpiryTime} onChange={setQrExpiryTime} />
               </FormField>
-            </div>
-
-            <div className="mt-6 rounded-[10px] border border-fb-border bg-slate-50 p-4">
-              <p className="text-[13px] font-bold text-fb-ink">
-                Pratinjau jadwal check-in
-              </p>
-              <ul className="mt-2 space-y-1 text-[12.5px] text-fb-ink-secondary">
-                <li>
-                  Rapat:{" "}
-                  <span className="font-bold tabular-nums text-fb-ink">
-                    {isoToJakartaHHmm(meeting.startsAt)}–{isoToJakartaHHmm(meeting.endsAt)}
-                  </span>
-                </li>
-                <li>
-                  Check-in dibuka:{" "}
-                  <span className="font-bold tabular-nums text-fb-ink">{openTime || "—"}</span>
-                </li>
-                <li>
-                  Batas tepat waktu:{" "}
-                  <span className="font-bold tabular-nums text-fb-ink">{lateTime || "—"}</span>
-                </li>
-                <li>
-                  Check-in ditutup:{" "}
-                  <span className="font-bold tabular-nums text-fb-ink">{closeTime || "—"}</span>
-                </li>
-                <li>
-                  QR berlaku hingga:{" "}
-                  <span className="font-bold tabular-nums text-fb-ink">{qrExpiryTime || "—"}</span>
-                </li>
-              </ul>
             </div>
 
             <div className="mt-4">
@@ -233,11 +203,7 @@ function OpenAttendanceContent() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
-              <Link href="/admin/meetings">
-                <Button variant="secondary" size="sm">
-                  Kembali
-                </Button>
-              </Link>
+              <Link href="/admin/meetings" className="action-alt">Kembali</Link>
               <Button
                 type="submit"
                 disabled={submitting}
@@ -249,9 +215,9 @@ function OpenAttendanceContent() {
           </form>
         </Card>
 
-        <Card className="p-6">
+        <Card className="p-4 sm:p-6">
           <h2 className="text-[18px] font-bold text-fb-ink">
-            Daftar peserta
+            Peserta
           </h2>
           <p className="mt-3 text-[13.5px] text-fb-ink-secondary">
             {meeting.participantIds.length} peserta diundang

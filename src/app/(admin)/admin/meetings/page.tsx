@@ -93,18 +93,15 @@ export default function AdminMeetingsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-fb-ink">
             Pertemuan
           </h1>
-          <p className="mt-1 text-[14px] text-fb-ink-secondary">
-            Kelola jadwal satu kali, seri berulang, dan daftar peserta.
-          </p>
         </div>
         <Link
           href="/admin/meetings/new"
-          className="inline-flex h-[44px] items-center justify-center gap-2 self-start rounded-[8px] bg-fb-navy px-5 text-[14px] font-bold text-white transition-colors hover:bg-fb-navy-hover sm:self-auto"
+          className="action"
         >
           <Plus className="h-[16px] w-[16px]" strokeWidth={2.2} />
           <span>Buat pertemuan</span>
@@ -117,7 +114,7 @@ export default function AdminMeetingsPage() {
             type="button"
             aria-pressed={filter === value}
             onClick={() => setFilter(value)}
-            className={`inline-flex h-[40px] items-center justify-center rounded-[8px] px-4 text-[13px] font-bold transition-colors cursor-pointer ${filter === value ? "bg-fb-navy text-white" : "border border-fb-border bg-white text-fb-ink hover:bg-slate-50"}`}
+            className={`inline-flex min-h-[44px] items-center justify-center rounded-[8px] px-4 text-[13px] font-bold transition-colors cursor-pointer ${filter === value ? "bg-fb-blue-soft text-fb-blue" : "border border-fb-border bg-white text-fb-ink hover:bg-slate-50"}`}
           >
             {value === "all" ? "Semua jadwal" : "Seri berulang"}
           </button>
@@ -128,17 +125,12 @@ export default function AdminMeetingsPage() {
           placeholder="Cari judul, lokasi, atau tanggal"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          className="h-[40px] w-full rounded-[8px] border border-fb-border bg-white px-3.5 text-sm text-fb-ink placeholder:text-fb-ink-secondary sm:ml-auto sm:w-72"
+          className="min-h-[44px] w-full rounded-[8px] border border-fb-border bg-white px-3.5 text-sm text-fb-ink placeholder:text-fb-ink-secondary sm:ml-auto sm:w-72"
         />
       </div>
       <Card className="overflow-hidden">
-        <div className="px-6 py-4">
-          <h2 className="text-[18px] font-bold text-fb-ink">
-            Daftar pertemuan
-          </h2>
-        </div>
         <div className="meeting-list overflow-x-auto">
-          <table className="w-full min-w-[820px] border-collapse text-left">
+          <table className="w-full  border-collapse text-left">
             <thead>
               <tr className="h-[41px] bg-fb-slate-soft text-[12px] font-bold text-fb-ink-secondary">
                 <th className="px-6 font-bold">Pertemuan</th>
@@ -177,7 +169,7 @@ export default function AdminMeetingsPage() {
                       key={meeting.id}
                       className="h-[64px] bg-white transition-colors hover:bg-slate-50"
                     >
-                      <td className="px-6 font-bold text-fb-ink">
+                      <td className="px-6 font-bold text-fb-ink min-[1101px]:w-[23%]">
                         {meeting.title}
                       </td>
                       <td className="px-4 text-fb-ink-secondary">
@@ -190,7 +182,7 @@ export default function AdminMeetingsPage() {
                         {meeting.participantIds.length}
                       </td>
                       <td className="px-4">
-                        <StatusBadge tone={isOpen ? "blue" : "neutral"}>
+                        <StatusBadge tone={isOpen ? "success" : isCancelled ? "muted":"neutral"}>
                           {statusLabel}
                         </StatusBadge>
                       </td>
