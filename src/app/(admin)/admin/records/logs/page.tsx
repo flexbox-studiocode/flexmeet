@@ -70,7 +70,7 @@ function AdminCorrectionLogsContent() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] border-collapse text-left">
+          <table role="grid" className="w-full min-w-[640px] border-collapse text-left">
             <thead>
               <tr className="h-[41px] bg-fb-slate-soft text-[12px] font-bold text-fb-ink-secondary">
                 <th className="px-6 font-bold">Waktu</th>
@@ -101,6 +101,7 @@ function AdminCorrectionLogsContent() {
                     <tr
                       key={log.id}
                       tabIndex={0}
+                      aria-selected={selected}
                       onClick={() => setSelectedId(log.id)}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {

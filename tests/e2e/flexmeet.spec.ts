@@ -34,9 +34,9 @@ test.describe("FlexMeet — End-to-End Member & Admin Journeys + Responsive Audi
     await expect(page.getByRole("heading", { name: "Check-in pakai token" })).toBeVisible();
     await page.getByLabel(/Token cadangan/).fill("6027 1904");
     await page.getByRole("button", { name: "Konfirmasi check-in" }).click();
-    await expect(page.getByRole("alert")).toContainText("Token ini sudah kedaluwarsa");
+    await expect(page.locator("#token-error")).toContainText("Token ini sudah kedaluwarsa");
     await page.goto("/dashboard");
-    await page.getByRole("link", { name: "Scan QR" }).click();
+    await page.getByRole("region", { name: "Pertemuan aktif" }).getByRole("link", { name: "Scan QR" }).click();
     await expect(page).toHaveURL(/\/scan/);
     await expect(page.getByRole("heading", { name: "Pindai kode QR" })).toBeVisible();
 
@@ -46,12 +46,12 @@ test.describe("FlexMeet — End-to-End Member & Admin Journeys + Responsive Audi
       });
     });
     await page.getByRole("button", { name: "Aktifkan kamera" }).click();
-    await expect(page.getByRole("alert")).toContainText("Kamera tidak diizinkan");
+    await expect(page.locator("main").getByRole("alert")).toContainText("Izin kamera ditolak");
     const photo = page.getByLabel("Foto kode QR");
     await photo.setInputFiles({
       name: "other.png", mimeType: "image/png", buffer: await QRCode.toBuffer("https://example.org"),
     });
-    await expect(page.getByRole("alert")).toContainText("bukan QR absensi");
+    await expect(page.locator("main").getByRole("alert")).toContainText("bukan QR absensi");
     const credential = createInitialSeed().attendanceSessions.find((item) => item.status === "open")!.qrCodeValue!;
     await photo.setInputFiles({
       name: "meeting.png", mimeType: "image/png", buffer: await QRCode.toBuffer(credential),
@@ -197,6 +197,7 @@ test.describe("FlexMeet — End-to-End Member & Admin Journeys + Responsive Audi
     await page.goto("/admin/members/usr-nara");
     await expect(page.getByRole("heading", { name: "Kelola anggota" })).toBeVisible();
     await page.getByRole("button", { name: "Tangguhkan akun" }).click();
+    await page.getByRole("button", { name: "Ya, tangguhkan" }).click();
     await expect(page.getByRole("heading", { name: "Akun ditangguhkan" })).toBeVisible();
     await page.getByRole("button", { name: "Aktifkan kembali" }).click();
     await expect(page.getByRole("heading", { name: "Kelola anggota" })).toBeVisible();

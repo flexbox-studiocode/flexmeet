@@ -50,19 +50,24 @@ test.describe("FlexBox branding, meeting delete and attendance recap", () => {
     await loginAsAdmin(page);
     await page.goto("/admin/meetings");
 
-    // Open a session for the scheduled meeting without attendance history.
-    await page.getByRole("link", { name: "Atur absensi" }).click();
-    await expect(page).toHaveURL(/\/admin\/attendance\/open\?meetingId=mtg-dec12/);
-    await page.getByRole("button", { name: "Buka absensi" }).click();
-    await expect(page).toHaveURL(/\/admin\/attendance\?meetingId=mtg-dec12/);
-
-    await page.goto("/admin/meetings");
+    // Open a session for the scheduled meeting without attendance or leave history.
     const row = page
       .getByRole("row")
-      .filter({ hasText: "Review Desain" })
-      .filter({ hasText: "12 Des" });
+      .filter({ hasText: "Sync Tim Mingguan" })
+      .filter({ hasText: "19 Des" });
     await expect(row).toHaveCount(1);
-    await row.getByRole("button", { name: "Hapus" }).click();
+    await row.getByRole("link", { name: "Buka absensi" }).click();
+    await expect(page).toHaveURL(/\/admin\/attendance\/open\?meetingId=mtg-dec19/);
+    await page.getByRole("button", { name: "Buka absensi" }).click();
+    await expect(page).toHaveURL(/\/admin\/attendance\?meetingId=mtg-dec19/);
+
+    await page.goto("/admin/meetings");
+    const openRow = page
+      .getByRole("row")
+      .filter({ hasText: "Sync Tim Mingguan" })
+      .filter({ hasText: "19 Des" });
+    await expect(openRow).toHaveCount(1);
+    await openRow.getByRole("button", { name: "Hapus" }).click();
 
     const deleteDialog = page.getByRole("dialog", { name: "Hapus pertemuan?" });
     await expect(deleteDialog).toBeVisible();
@@ -74,7 +79,7 @@ test.describe("FlexBox branding, meeting delete and attendance recap", () => {
       "Tutup sesi absensi terlebih dahulu sebelum menghapus pertemuan."
     );
     await blocked.getByRole("button", { name: "Buka kontrol absensi" }).click();
-    await expect(page).toHaveURL(/\/admin\/attendance\?meetingId=mtg-dec12/);
+    await expect(page).toHaveURL(/\/admin\/attendance\?meetingId=mtg-dec19/);
   });
 
   test("attendance recap respects the meeting filter and uses server report rules", async ({

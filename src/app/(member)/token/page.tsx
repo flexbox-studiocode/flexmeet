@@ -63,7 +63,7 @@ function TokenForm({ meetingId }: { meetingId: string }) {
           id="backup-token-input"
           inputMode="numeric"
           autoComplete="one-time-code"
-          maxLength={tokenLength}
+          maxLength={tokenLength + 4}
           value={digits}
           onChange={(event) => {
             setDigits(event.target.value.replace(/\D+/g, "").slice(0, tokenLength));

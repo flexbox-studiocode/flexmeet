@@ -239,13 +239,18 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               />
               <span className="truncate flex-1">{item.label}</span>
               {item.href === "/admin/permissions" && pendingLeaveCount > 0 && (
-                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-100 px-1.5 text-[11px] font-bold text-amber-800 tabular-nums">
+                <span
+                  aria-hidden="true"
+                  title={`${pendingLeaveCount} pengajuan menunggu`}
+                  className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-100 px-1.5 text-[11px] font-bold text-amber-800 tabular-nums"
+                >
                   {pendingLeaveCount}
                 </span>
               )}
               {item.href === "/admin/attendance" && hasOpenSession && (
                 <span
-                  aria-label="Ada sesi aktif"
+                  aria-hidden="true"
+                  title="Ada sesi absensi aktif"
                   className="h-2 w-2 shrink-0 rounded-full bg-emerald-500 ring-2 ring-emerald-200"
                 />
               )}
