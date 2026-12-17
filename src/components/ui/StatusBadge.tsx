@@ -17,7 +17,7 @@ interface StatusBadgeProps {
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
   // Hadir, Aktif, Disetujui
-  success: "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/15",
+  success: "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-600/15",
   // Absensi dibuka, Dibuka, Berlaku
   blue: "bg-fb-blue-soft text-fb-blue ring-1 ring-inset ring-fb-blue/20",
   // Pill on dark navy hero card
@@ -47,7 +47,7 @@ export function StatusBadge({
   const dot = DOT_CLASSES[tone];
   return (
     <span
-      className={`inline-flex min-h-7 items-center justify-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold leading-snug text-center ${
+      className={`inline-flex min-h-7 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold leading-snug text-center ${
         minWidth ? "min-w-[82px]" : ""
       } ${TONE_CLASSES[tone]} ${className}`}
     >

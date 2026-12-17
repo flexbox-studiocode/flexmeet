@@ -21,9 +21,9 @@ export interface ButtonProps
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "bg-fb-navy text-white hover:bg-fb-navy-hover active:bg-fb-navy-active border border-transparent shadow-[0_1px_2px_rgba(15,23,42,0.08)]",
+    "bg-fb-blue text-white hover:bg-blue-800 active:bg-blue-900 border border-transparent shadow-[0_1px_2px_rgba(15,23,42,0.08)]",
   secondary:
-    "bg-white text-fb-ink hover:bg-fb-slate-muted active:bg-fb-slate-soft border border-fb-border",
+    "bg-white text-fb-ink hover:bg-fb-slate-muted active:bg-fb-slate-soft border border-fb-border-strong",
   soft:
     "bg-fb-slate-soft text-fb-ink hover:bg-slate-200 active:bg-slate-300/80 border border-transparent",
   accent:
@@ -33,8 +33,8 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  md: "h-[46px] px-5 text-[14px]",
-  sm: "h-[40px] px-4 text-[13px]",
+  md: "min-h-[46px] px-5 text-[14px]",
+  sm: "min-h-[42px] px-4 text-[13px]",
 };
 
 export function Button({
@@ -50,7 +50,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center gap-2 rounded-[8px] font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${fullWidth ? "w-full" : ""} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-[10px] font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${fullWidth ? "w-full" : ""} ${className}`}
       {...props}
     >
       {leftIcon && <span className="inline-flex shrink-0">{leftIcon}</span>}

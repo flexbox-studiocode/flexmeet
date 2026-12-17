@@ -1,11 +1,11 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { NavDrawer } from "./NavDrawer";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowLeft,
-  BarChart2,
   Clock,
   FileText,
   Home,
@@ -39,7 +39,7 @@ export function MemberHeader({
 
   return (
     <>
-      <header className="sticky top-0 z-30 flex h-[68px] w-full items-center justify-between border-b border-fb-border bg-white px-5 lg:hidden">
+      <header className="glass-nav sticky top-0 z-30 flex h-[62px] w-full items-center justify-between border-b border-fb-border bg-white px-5 lg:hidden">
         {mode === "brand" ? (
           <>
             <Link href="/dashboard" aria-label="Beranda FlexBox">
@@ -49,7 +49,7 @@ export function MemberHeader({
               type="button"
               onClick={() => setMenuOpen(true)}
               aria-label="Buka menu akun"
-              className="rounded-full transition-transform hover:scale-[1.03]"
+              className="grid size-11 place-items-center rounded-full"
             >
               <Avatar initials={currentUser.initials} size="sm" />
             </button>
@@ -79,7 +79,7 @@ export function MemberHeader({
               type="button"
               onClick={() => setMenuOpen(true)}
               aria-label="Buka menu akun"
-              className="rounded-full transition-transform hover:scale-[1.03] cursor-pointer"
+              className="grid size-11 place-items-center rounded-full cursor-pointer"
             >
               <Avatar initials={currentUser.initials} size="sm" />
             </button>
@@ -102,15 +102,6 @@ function MemberMobileDrawer({
   const router = useRouter();
   const { currentUser, memberStreak, logout } = useFlexMeet();
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
   if (!open || !currentUser) return null;
 
   const handleLogout = async () => {
@@ -122,23 +113,15 @@ function MemberMobileDrawer({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Menu akun anggota"
-      className="fixed inset-0 z-50 flex justify-end bg-fb-ink/50 backdrop-blur-[1px] lg:hidden"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div className="flex h-full w-[80%] max-w-[320px] flex-col bg-white shadow-xl">
+    <NavDrawer label="Menu akun anggota" onClose={onClose} right>
+      <div className="flex h-full flex-col">
         <div className="flex items-center justify-between border-b border-fb-border px-5 py-4">
           <span className="text-[15px] font-bold text-fb-ink">Akun saya</span>
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup menu"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] text-fb-ink-secondary hover:bg-fb-slate-soft"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-[8px] text-fb-ink-secondary hover:bg-fb-slate-soft"
           >
             <X className="h-4 w-4" strokeWidth={2} />
           </button>
@@ -166,7 +149,7 @@ function MemberMobileDrawer({
                 href={item.href}
                 onClick={onClose}
                 aria-current={active ? "page" : undefined}
-                className={`flex h-[42px] items-center gap-3 rounded-[8px] px-3 text-[14px] transition-colors ${
+                className={`flex h-[44px] items-center gap-3 rounded-[8px] px-3 text-[14px] transition-colors ${
                   active
                     ? "bg-fb-blue-soft font-bold text-fb-blue"
                     : "font-medium text-fb-ink hover:bg-fb-bg"
@@ -207,7 +190,7 @@ function MemberMobileDrawer({
           </button>
         </div>
       </div>
-    </div>
+    </NavDrawer>
   );
 }
 
@@ -241,7 +224,7 @@ export function MemberBottomNav() {
   return (
     <nav
       aria-label="Navigasi anggota"
-      className="fixed bottom-0 left-1/2 z-30 flex h-[76px] w-full max-w-[460px] -translate-x-1/2 items-center justify-around border-t border-fb-border bg-white px-2.5 md:max-w-[720px] lg:hidden"
+      className="glass-nav fixed bottom-0 left-1/2 z-30 flex h-[76px] w-full max-w-[540px] -translate-x-1/2 items-center justify-around border-t border-fb-border bg-white px-2.5 md:max-w-[720px] lg:hidden"
     >
       {MEMBER_NAV_ITEMS.map((item) => {
         const active = item.match.some((m) => isNavActive(pathname, m));
@@ -252,13 +235,13 @@ export function MemberBottomNav() {
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
-            className={`flex h-[55px] flex-1 flex-col items-center justify-center gap-1 rounded-[8px] transition-colors ${
+            className={`flex h-[55px] flex-1 flex-col items-center justify-center gap-1 rounded-xl transition-colors ${
               active
                 ? "bg-fb-blue-soft text-fb-blue"
                 : "text-fb-ink-secondary hover:bg-fb-bg"
             }`}
           >
-            <Icon className="h-[17px] w-[17px]" strokeWidth={1.9} />
+            <Icon className="h-5 w-5" strokeWidth={1.9} />
             <span className="text-[11px] font-bold leading-none">
               {item.label}
             </span>
@@ -272,7 +255,7 @@ export function MemberBottomNav() {
 function MemberDesktopSidebar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { currentUser, memberStreak, logout } = useFlexMeet();
+  const { currentUser, logout } = useFlexMeet();
 
   if (!currentUser) return null;
 
@@ -285,8 +268,8 @@ function MemberDesktopSidebar() {
   };
 
   return (
-    <aside className="hidden w-[252px] shrink-0 border-r border-fb-border bg-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col xl:w-[268px]">
-      <div className="flex h-[76px] items-center px-6">
+    <aside className="hidden w-[224px] shrink-0 border-r border-fb-border bg-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col xl:w-[244px]">
+      <div className="flex h-[88px] items-center px-6">
         <Link href="/dashboard" aria-label="Beranda FlexBox">
           <BrandLogo size="sm" />
         </Link>
@@ -294,11 +277,11 @@ function MemberDesktopSidebar() {
 
       <div className="px-6">
         <p className="text-[11px] font-bold tracking-[0.06em] text-fb-ink-secondary">
-          RUANG ANGGOTA
+          FLEXMEET / ANGGOTA
         </p>
       </div>
 
-      <nav aria-label="Navigasi anggota desktop" className="mt-3 flex-1 space-y-1 px-3">
+      <nav aria-label="Navigasi anggota desktop" className="workspace-nav mt-3 flex-1 space-y-1 px-4">
         {MEMBER_DESKTOP_NAV.map((item) => {
           const active = isNavActive(pathname, item.href);
           const Icon = item.icon;
@@ -307,7 +290,7 @@ function MemberDesktopSidebar() {
               key={item.href}
               href={item.href}
               aria-current={active ? "page" : undefined}
-              className={`flex h-[42px] items-center gap-3 rounded-[8px] px-3 text-[14px] transition-colors ${
+              className={`flex h-[44px] items-center gap-3 rounded-[8px] px-3 text-[14px] transition-colors ${
                 active
                   ? "bg-fb-blue-soft font-bold text-fb-blue"
                   : "font-normal text-fb-ink hover:bg-fb-bg"
@@ -324,19 +307,6 @@ function MemberDesktopSidebar() {
           );
         })}
       </nav>
-
-      <div className="mx-4 mb-4 rounded-[10px] bg-fb-bg p-4">
-        <div className="flex items-center gap-2 text-fb-blue">
-          <BarChart2 className="h-[15px] w-[15px]" strokeWidth={2} />
-          <span className="text-[12px] font-bold">Streak saat ini</span>
-        </div>
-        <p className="mt-1 text-[26px] font-bold leading-none text-fb-ink">
-          {memberStreak?.currentStreak ?? 0}
-        </p>
-        <p className="mt-1 text-[11.5px] text-fb-ink-secondary">
-          pertemuan berurutan
-        </p>
-      </div>
 
       <div className="border-t border-fb-border p-4">
         <div className="flex items-center justify-between gap-2">
@@ -356,7 +326,7 @@ function MemberDesktopSidebar() {
             onClick={handleLogout}
             title="Keluar"
             aria-label="Keluar dari akun anggota"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-fb-ink-secondary transition-colors hover:bg-fb-slate-soft hover:text-fb-ink cursor-pointer"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] text-fb-ink-secondary transition-colors hover:bg-fb-slate-soft hover:text-fb-ink cursor-pointer"
           >
             <LogOut className="h-4 w-4" strokeWidth={1.9} />
           </button>
@@ -389,7 +359,7 @@ export function MemberShell({ children }: { children: React.ReactNode }) {
   if (!hydrated) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-fb-bg">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-fb-border border-t-fb-navy" />
+        <div role="status" aria-label="Memuat ruang anggota" className="h-8 w-8 animate-spin rounded-full border-2 border-fb-border border-t-fb-navy" />
       </div>
     );
   }
@@ -459,10 +429,11 @@ export function MemberShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen w-full bg-fb-bg/60 lg:bg-fb-bg">
-      <div className="relative mx-auto flex min-h-screen w-full max-w-[460px] flex-col bg-fb-bg md:max-w-[720px] md:border-x md:border-fb-border md:shadow-sm lg:max-w-none lg:flex-row lg:border-0 lg:shadow-none">
+      <div className="relative mx-auto flex min-h-screen w-full max-w-[540px] flex-col bg-fb-bg md:max-w-[720px] md:border-x md:border-fb-border md:shadow-sm lg:max-w-none lg:flex-row lg:border-0 lg:shadow-none">
+        <a className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:bg-white focus:p-3" href="#member-content">Lewati navigasi</a>
         <MemberDesktopSidebar />
         <div className="relative flex min-h-screen w-full min-w-0 flex-col bg-fb-bg lg:flex-1">
-          <div className="member-content flex-1 pb-[92px] lg:pb-0">{children}</div>
+          <div id="member-content" tabIndex={-1} className="member-content flex-1 pb-[92px] lg:pb-0">{children}</div>
           <MemberBottomNav />
         </div>
       </div>

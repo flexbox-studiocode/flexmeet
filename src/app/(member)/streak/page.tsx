@@ -35,7 +35,7 @@ export default function MemberStreakPage() {
           {/* Current Streak Card */}
           <section
             aria-label="Streak saat ini"
-            className="hero-surface mt-5 rounded-2xl p-6 text-white shadow-sm"
+            className="bg-fb-navy mt-5 rounded-2xl p-6 text-white shadow-sm"
           >
             <div className="flex items-center justify-between">
               <p className="text-[14px] font-bold text-white">Streak saat ini</p>
