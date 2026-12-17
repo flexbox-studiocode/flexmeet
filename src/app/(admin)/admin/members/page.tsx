@@ -45,14 +45,11 @@ export default function AdminMembersPage() {
           <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-fb-ink">
             Anggota
           </h1>
-          <p className="mt-1 text-[14px] text-fb-ink-secondary">
-            Kelola akun, aktivasi, dan keanggotaan FlexBox.
-          </p>
         </div>
 
         <Link
           href="/admin/members/new"
-          className="inline-flex h-[44px] items-center justify-center gap-2 rounded-[8px] bg-fb-navy px-5 text-[14px] font-bold text-white transition-colors hover:bg-fb-navy-hover self-start sm:self-auto"
+          className="action"
         >
           <Plus className="h-[16px] w-[16px]" strokeWidth={2.2} />
           <span>Buat akun anggota</span>
@@ -60,12 +57,9 @@ export default function AdminMembersPage() {
       </div>
 
       <Card className="overflow-hidden">
-        <div className="flex flex-col gap-3 border-b border-fb-border px-6 py-4 lg:flex-row lg:items-center lg:justify-between">
-          <h2 className="text-[18px] font-bold text-fb-ink">
-            Daftar anggota
-          </h2>
+        <div className="flex flex-col gap-3 border-b border-fb-border px-4 py-4 xl:flex-row lg:items-center lg:justify-between">
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
             {(
               [
                 ["all", "Semua"],
@@ -84,8 +78,8 @@ export default function AdminMembersPage() {
                 }}
                 className={
                   statusFilter === value
-                    ? "h-[38px] rounded-[8px] bg-fb-navy px-3.5 text-[13px] font-semibold text-white transition-colors cursor-pointer"
-                    : "h-[38px] rounded-[8px] border border-fb-border bg-white px-3.5 text-[13px] font-medium text-fb-ink transition-colors hover:bg-fb-slate-muted cursor-pointer"
+                    ? "min-h-11 rounded-[8px] bg-fb-blue-soft px-3.5 text-[13px] font-semibold text-fb-blue transition-colors cursor-pointer"
+                    : "min-h-11 rounded-[8px] border border-fb-border bg-white px-3.5 text-[13px] font-medium text-fb-ink transition-colors hover:bg-fb-slate-muted cursor-pointer"
                 }
               >
                 {label}
@@ -104,13 +98,13 @@ export default function AdminMembersPage() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cari nama atau kode..."
               aria-label="Cari anggota"
-              className="h-[38px] w-full rounded-[8px] border border-fb-border bg-white pl-9 pr-3 text-[13px] text-fb-ink placeholder:text-fb-ink-secondary focus:border-fb-blue focus:outline-none"
+              className="min-h-11 w-full rounded-[8px] border border-fb-border bg-white pl-9 pr-3 text-[13px] text-fb-ink placeholder:text-fb-ink-secondary focus:border-fb-blue focus:outline-none"
             />
           </div>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] border-collapse text-left">
+          <table className="directory members w-full border-collapse text-left">
             <thead>
               <tr className="h-[41px] bg-fb-slate-soft text-[12px] font-bold text-fb-ink-secondary">
                 <th className="px-6 font-bold">Nama</th>

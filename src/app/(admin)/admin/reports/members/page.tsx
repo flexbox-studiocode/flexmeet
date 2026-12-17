@@ -11,18 +11,27 @@ import { useFlexMeet } from "@/context/FlexMeetContext";
 
 function MemberReport() {
   const query = useSearchParams().get("range");
-  const initialRange: ReportRange =
-    query === "4weeks" || query === "8weeks" ? query : "all";
+  const initialRange: ReportRange = query === "4weeks" || query === "8weeks" ? query : "all";
   const [range, setRange] = useState<ReportRange>(initialRange);
   const { state } = useFlexMeet();
 
-  const now = useMemo(() => state.serverNow ? new Date(state.serverNow) : new Date(), [state.serverNow]);
-  const memberStats = useMemo(() => buildAttendanceReport({
-    members: state.users,
-    meetings: state.meetings,
-    records: state.attendanceRecords,
-  }, { start: rangeStart(range, now) }, now).members,
-  [state.users, state.meetings, state.attendanceRecords, range, now]);
+  const now = useMemo(
+    () => (state.serverNow ? new Date(state.serverNow) : new Date()),
+    [state.serverNow],
+  );
+  const memberStats = useMemo(
+    () =>
+      buildAttendanceReport(
+        {
+          members: state.users,
+          meetings: state.meetings,
+          records: state.attendanceRecords,
+        },
+        { start: rangeStart(range, now) },
+        now,
+      ).members,
+    [state.users, state.meetings, state.attendanceRecords, range, now],
+  );
 
   return (
     <div className="space-y-6">
@@ -44,7 +53,11 @@ function MemberReport() {
           <span>Ringkasan pertemuan</span>
         </Link>
 
-        <div className="flex flex-wrap gap-1 rounded-xl border border-fb-border bg-white p-1" role="group" aria-label="Rentang laporan">
+        <div
+          className="flex flex-wrap gap-1 rounded-xl border border-fb-border bg-white p-1"
+          role="group"
+          aria-label="Rentang laporan"
+        >
           {(Object.keys(REPORT_RANGE_LABELS) as ReportRange[]).map((key) => (
             <button
               key={key}
@@ -52,9 +65,7 @@ function MemberReport() {
               onClick={() => setRange(key)}
               aria-pressed={key === range}
               className={`min-h-9 rounded-lg px-3 text-xs font-semibold transition-colors cursor-pointer ${
-                key === range
-                  ? "bg-fb-navy text-white"
-                  : "text-fb-ink-secondary hover:bg-fb-bg"
+                key === range ? "bg-fb-navy text-white" : "text-fb-ink-secondary hover:bg-fb-bg"
               }`}
             >
               {REPORT_RANGE_LABELS[key]}
@@ -66,13 +77,11 @@ function MemberReport() {
       {/* Per Member Table */}
       <Card className="overflow-hidden">
         <div className="px-6 py-4">
-          <h2 className="text-[18px] font-bold text-fb-ink">
-            Kehadiran seluruh anggota
-          </h2>
+          <h2 className="text-[18px] font-bold text-fb-ink">Kehadiran seluruh anggota</h2>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[600px] border-collapse text-left">
+          <table className="recap-table recap-stats report-members w-full border-collapse text-left">
             <thead>
               <tr className="h-[41px] bg-fb-slate-soft text-[12px] font-bold text-fb-ink-secondary">
                 <th className="px-6 font-bold">Nama</th>
@@ -87,10 +96,7 @@ function MemberReport() {
             <tbody className="divide-y divide-fb-border text-[13.5px]">
               {memberStats.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan={7}
-                    className="px-6 py-8 text-center text-fb-ink-secondary"
-                  >
+                  <td colSpan={7} className="px-6 py-8 text-center text-fb-ink-secondary">
                     Belum ada anggota dalam periode ini.
                   </td>
                 </tr>
@@ -108,12 +114,40 @@ function MemberReport() {
                         </span>
                       )}
                     </td>
-                    <td className="px-4 text-fb-ink tabular-nums">{row.present}</td>
-                    <td className="px-4 text-fb-ink tabular-nums">{row.late}</td>
-                    <td className="px-4 text-fb-ink tabular-nums">{row.excused}</td>
-                    <td className="px-4 text-fb-ink tabular-nums">{row.absent}</td>
-                    <td className="px-4 text-fb-ink tabular-nums">{row.pendingReview}</td>
+                    <td className="px-4 text-fb-ink tabular-nums">
+                      <span className="recap-key" aria-hidden>
+                        Hadir
+                      </span>
+                      {row.present}
+                    </td>
+                    <td className="px-4 text-fb-ink tabular-nums">
+                      <span className="recap-key" aria-hidden>
+                        Terlambat
+                      </span>
+                      {row.late}
+                    </td>
+                    <td className="px-4 text-fb-ink tabular-nums">
+                      <span className="recap-key" aria-hidden>
+                        Izin
+                      </span>
+                      {row.excused}
+                    </td>
+                    <td className="px-4 text-fb-ink tabular-nums">
+                      <span className="recap-key" aria-hidden>
+                        Tidak hadir
+                      </span>
+                      {row.absent}
+                    </td>
+                    <td className="px-4 text-fb-ink tabular-nums">
+                      <span className="recap-key" aria-hidden>
+                        Tinjauan
+                      </span>
+                      {row.pendingReview}
+                    </td>
                     <td className="px-6 font-bold text-fb-blue tabular-nums">
+                      <span className="recap-key" aria-hidden>
+                        Kehadiran
+                      </span>
                       {row.attendanceRate.toFixed(2)}%
                     </td>
                   </tr>
