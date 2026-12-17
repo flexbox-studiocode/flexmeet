@@ -40,29 +40,35 @@ export function commitTimeDraft(pending: string): string {
   return pending;
 }
 
-interface TimePicker24Props
-  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type"> {
+interface TimePicker24Props extends Omit<
+  React.InputHTMLAttributes<HTMLInputElement>,
+  "value" | "onChange" | "type"
+> {
   value: string;
   onChange: (value: string) => void;
 }
 
 /**
- * 24-hour HH:mm input with a clock popover: hour grid (00-23), minute grid
+ * 24-hour HH:mm input with a clock dialog: hour grid (00-23), minute grid
  * (00-59) and 5-minute quick presets. Manual typing still works and never
  * shows AM/PM. Arrow keys move inside a grid (+/- columns for up/down),
  * Home/End jump to first/last, Escape closes and returns focus to the
- * input, and clicking outside closes the popover. On mobile the popover
- * becomes a bottom sheet spanning the viewport width.
+ * input, and clicking outside closes the popover. The dialog stays inside the viewport on small screens.
  *
  * Usage:
  *   <TimePicker24 id="mtg-start" aria-label="Waktu mulai" value={startTime} onChange={setStartTime} />
  */
-export function TimePicker24({ value, onChange, className = "", disabled, ...props }: TimePicker24Props) {
+export function TimePicker24({
+  value,
+  onChange,
+  className = "",
+  disabled,
+  ...props
+}: TimePicker24Props) {
   const [draft, setDraft] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDialogElement>(null);
   const panelId = useId();
 
   const shown = draft ?? value;
@@ -71,36 +77,18 @@ export function TimePicker24({ value, onChange, className = "", disabled, ...pro
   const selectedMinute = selected ? pad2(selected.minute) : null;
 
   const close = useCallback((returnFocus = false) => {
+    panelRef.current?.close();
     setOpen(false);
     if (returnFocus) inputRef.current?.focus();
   }, []);
 
-  // Outside click closes the popover.
+  // Focus the selected hour (or first option) when the dialog opens.
   useEffect(() => {
     if (!open) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) close();
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [open, close]);
-
-  // Escape closes globally (focus may sit on any button in the panel).
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close(true);
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, close]);
-
-  // Focus the selected hour (or first option) when the popover opens.
-  useEffect(() => {
-    if (!open) return;
+    panelRef.current?.showModal();
     const target =
       panelRef.current?.querySelector<HTMLButtonElement>('[data-selected="true"]') ??
-      panelRef.current?.querySelector<HTMLButtonElement>("button");
+      panelRef.current?.querySelector<HTMLButtonElement>('[role="group"] button');
     target?.focus();
   }, [open]);
 
@@ -125,8 +113,7 @@ export function TimePicker24({ value, onChange, className = "", disabled, ...pro
   const pickMinute = (minute: string) => {
     onChange(formatTime(selected?.hour ?? 0, Number(minute)));
     setDraft(null);
-    close();
-    inputRef.current?.focus();
+    close(true);
   };
 
   const handleInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -161,14 +148,12 @@ export function TimePicker24({ value, onChange, className = "", disabled, ...pro
   };
 
   const optionClass = (isSelected: boolean) =>
-    `h-[36px] rounded-[6px] text-[13px] tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-fb-blue ${
-      isSelected
-        ? "bg-fb-navy font-bold text-white"
-        : "bg-fb-bg text-fb-ink hover:bg-fb-slate-soft"
+    `scroll-mt-18 h-[40px] rounded-[6px] text-[13px] tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-fb-blue ${
+      isSelected ? "bg-fb-navy font-bold text-white" : "bg-fb-bg text-fb-ink hover:bg-fb-slate-soft"
     }`;
 
   return (
-    <div ref={rootRef} className="relative">
+    <div className="relative">
       <div className="relative">
         <input
           {...props}
@@ -207,91 +192,117 @@ export function TimePicker24({ value, onChange, className = "", disabled, ...pro
       </p>
 
       {open && (
-        <div
+        <dialog
           ref={panelRef}
+          onCancel={() => close(true)}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) close(true);
+          }}
           id={panelId}
           role="dialog"
-          aria-modal="false"
+          aria-modal="true"
           aria-label="Pilih waktu 24 jam"
-          className="fixed inset-x-3 bottom-3 z-50 max-h-[72vh] overflow-y-auto rounded-[12px] border border-fb-border bg-white p-4 shadow-xl sm:absolute sm:inset-x-auto sm:bottom-auto sm:top-full sm:mt-1.5 sm:max-h-none sm:w-[300px]"
+          className="fixed inset-0 m-auto w-[min(94vw,370px)] max-w-none rounded-2xl bg-white text-fb-ink shadow-xl backdrop:bg-fb-ink/35 backdrop:backdrop-blur-sm"
         >
-          <div className="mb-3 flex items-center justify-between">
-            <p className="text-[13px] font-bold text-fb-ink">Pilih waktu</p>
-            <span className="rounded-[6px] bg-fb-slate-soft px-2 py-1 text-[13px] font-bold tabular-nums text-fb-navy">
-              {shown || "--:--"}
-            </span>
-          </div>
-
-          <p id={`${panelId}-hour-label`} className="mb-1.5 text-[12px] font-bold text-fb-ink-secondary">
-            Jam
-          </p>
-          <div
-            role="group"
-            aria-labelledby={`${panelId}-hour-label`}
-            className="grid grid-cols-6 gap-1"
-            onKeyDown={(e) => moveFocus(e, 6)}
-          >
-            {HOURS.map((hour) => (
+          <div className="max-h-[85dvh] overflow-y-auto px-4 pb-4">
+            <div className="sticky top-0 flex items-center justify-between bg-white py-3">
+              <p className="text-[13px] font-bold text-fb-ink">Pilih waktu</p>
               <button
-                key={hour}
                 type="button"
-                data-selected={hour === selectedHour || undefined}
-                aria-pressed={hour === selectedHour}
-                aria-label={`Jam ${hour}`}
-                className={optionClass(hour === selectedHour)}
-                onClick={() => pickHour(hour)}
+                onClick={() => close(true)}
+                className="order-last min-h-11 px-2 text-sm font-semibold text-fb-blue"
               >
-                {hour}
+                Tutup
               </button>
-            ))}
-          </div>
+              <span className="rounded-[6px] bg-fb-slate-soft px-2 py-1 text-[13px] font-bold tabular-nums text-fb-navy">
+                {shown || "--:--"}
+              </span>
+            </div>
 
-          <p id={`${panelId}-minute-label`} className="mb-1.5 mt-4 text-[12px] font-bold text-fb-ink-secondary">
-            Menit
-          </p>
-          <div
-            role="group"
-            aria-labelledby={`${panelId}-minute-label`}
-            className="grid grid-cols-10 gap-1"
-            onKeyDown={(e) => moveFocus(e, 10)}
-          >
-            {MINUTES.map((minute) => (
-              <button
-                key={minute}
-                type="button"
-                data-selected={minute === selectedMinute || undefined}
-                aria-pressed={minute === selectedMinute}
-                aria-label={`Menit ${minute}`}
-                className={optionClass(minute === selectedMinute)}
-                onClick={() => pickMinute(minute)}
-              >
-                {minute}
-              </button>
-            ))}
-          </div>
+            <p
+              id={`${panelId}-hour-label`}
+              className="mb-1.5 text-[12px] font-bold text-fb-ink-secondary"
+            >
+              Jam
+            </p>
+            <div
+              role="group"
+              aria-labelledby={`${panelId}-hour-label`}
+              className="grid grid-cols-6 gap-1"
+              onKeyDown={(e) => moveFocus(e, 6)}
+            >
+              {HOURS.map((hour) => (
+                <button
+                  key={hour}
+                  type="button"
+                  data-selected={hour === selectedHour || undefined}
+                  aria-pressed={hour === selectedHour}
+                  aria-label={`Jam ${hour}`}
+                  className={optionClass(hour === selectedHour)}
+                  onClick={() => pickHour(hour)}
+                >
+                  {hour}
+                </button>
+              ))}
+            </div>
 
-          <p id={`${panelId}-quick-label`} className="mb-1.5 mt-4 text-[12px] font-bold text-fb-ink-secondary">
-            Cepat · tiap 5 menit
-          </p>
-          <div role="group" aria-labelledby={`${panelId}-quick-label`} className="flex flex-wrap gap-1">
-            {QUICK_MINUTES.map((minute) => (
-              <button
-                key={minute}
-                type="button"
-                aria-pressed={minute === selectedMinute}
-                aria-label={`Menit ${minute}`}
-                className={`h-[32px] min-w-[40px] flex-1 rounded-full px-2 text-[12.5px] tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-fb-blue ${
-                  minute === selectedMinute
-                    ? "bg-fb-navy font-bold text-white"
-                    : "border border-fb-border bg-white text-fb-ink hover:bg-fb-bg"
-                }`}
-                onClick={() => pickMinute(minute)}
-              >
-                {minute}
-              </button>
-            ))}
+            <p
+              id={`${panelId}-minute-label`}
+              className="mb-1.5 mt-4 text-[12px] font-bold text-fb-ink-secondary"
+            >
+              Menit
+            </p>
+            <div
+              role="group"
+              aria-labelledby={`${panelId}-minute-label`}
+              className="grid grid-cols-6 gap-1"
+              onKeyDown={(e) => moveFocus(e, 6)}
+            >
+              {MINUTES.map((minute) => (
+                <button
+                  key={minute}
+                  type="button"
+                  data-selected={minute === selectedMinute || undefined}
+                  aria-pressed={minute === selectedMinute}
+                  aria-label={`Menit ${minute}`}
+                  className={optionClass(minute === selectedMinute)}
+                  onClick={() => pickMinute(minute)}
+                >
+                  {minute}
+                </button>
+              ))}
+            </div>
+
+            <p
+              id={`${panelId}-quick-label`}
+              className="mb-1.5 mt-4 text-[12px] font-bold text-fb-ink-secondary"
+            >
+              Cepat · tiap 5 menit
+            </p>
+            <div
+              role="group"
+              aria-labelledby={`${panelId}-quick-label`}
+              className="flex flex-wrap gap-1"
+            >
+              {QUICK_MINUTES.map((minute) => (
+                <button
+                  key={minute}
+                  type="button"
+                  aria-pressed={minute === selectedMinute}
+                  aria-label={`Menit ${minute}`}
+                  className={`h-[32px] min-w-[40px] flex-1 rounded-full px-2 text-[12.5px] tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-fb-blue ${
+                    minute === selectedMinute
+                      ? "bg-fb-navy font-bold text-white"
+                      : "border border-fb-border bg-white text-fb-ink hover:bg-fb-bg"
+                  }`}
+                  onClick={() => pickMinute(minute)}
+                >
+                  {minute}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        </dialog>
       )}
     </div>
   );

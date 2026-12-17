@@ -65,9 +65,9 @@ function AdminPermissionsContent() {
           type="button"
           aria-pressed={filter === "pending"}
           onClick={() => setFilter("pending")}
-          className={`inline-flex h-[40px] items-center justify-center rounded-[8px] px-4 text-[13px] font-bold transition-colors cursor-pointer ${
+          className={`inline-flex min-h-11 items-center justify-center rounded-[8px] px-4 text-[13px] font-bold transition-colors cursor-pointer ${
             filter === "pending"
-              ? "bg-fb-navy text-white"
+              ? "bg-fb-blue-soft text-fb-blue"
               : "border border-fb-border bg-white text-fb-ink hover:bg-fb-slate-muted"
           }`}
         >
@@ -78,9 +78,9 @@ function AdminPermissionsContent() {
           type="button"
           aria-pressed={filter === "all"}
           onClick={() => setFilter("all")}
-          className={`inline-flex h-[40px] items-center justify-center rounded-[8px] px-4 text-[13px] font-bold transition-colors cursor-pointer ${
+          className={`inline-flex min-h-11 items-center justify-center rounded-[8px] px-4 text-[13px] font-bold transition-colors cursor-pointer ${
             filter === "all"
-              ? "bg-fb-navy text-white"
+              ? "bg-fb-blue-soft text-fb-blue"
               : "border border-fb-border bg-white text-fb-ink hover:bg-fb-slate-muted"
           }`}
         >
@@ -90,14 +90,10 @@ function AdminPermissionsContent() {
 
       {/* Permissions Queue Table */}
       <Card className="overflow-hidden">
-        <div className="px-6 py-4">
-          <h2 className="text-[18px] font-bold text-fb-ink">
-            Pengajuan terbaru
-          </h2>
-        </div>
+
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[660px] border-collapse text-left">
+          <table className="directory permissions w-full border-collapse text-left">
             <thead>
               <tr className="h-[41px] bg-fb-slate-soft text-[12px] font-bold text-fb-ink-secondary">
                 <th className="px-6 font-bold">Anggota</th>

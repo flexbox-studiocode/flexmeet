@@ -198,10 +198,10 @@ test.describe("Meeting form", () => {
     await page.locator("#mtg-close").fill("09:20");
 
     await expect(
-      page.getByText("Waktu mulai adalah waktu ketika rapat dimulai.")
+      page.getByText("Contoh 09:00 WIB.")
     ).toBeVisible();
     await expect(
-      page.getByText("Waktu selesai adalah waktu ketika rapat berakhir.")
+      page.getByText("Harus pada hari yang sama.")
     ).toBeVisible();
     await expect(page.getByTestId("checkin-timeline")).toContainText("08:55");
     await expect(page.getByTestId("checkin-timeline")).toContainText("09:20");

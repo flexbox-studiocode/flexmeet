@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { BarChart2, Calendar, Check, Users } from "lucide-react";
+import { Users } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useFlexMeet } from "@/context/FlexMeetContext";
@@ -17,15 +17,18 @@ export default function AdminReportsPage() {
   const { state } = useFlexMeet();
   const [range, setRange] = useState<ReportRange>("4weeks");
 
-  const now = useMemo(() => state.serverNow ? new Date(state.serverNow) : new Date(), [state.serverNow]);
+  const now = useMemo(
+    () => (state.serverNow ? new Date(state.serverNow) : new Date()),
+    [state.serverNow],
+  );
   const summary = useMemo(
     () => computeReportSummary(state.meetings, state.attendanceRecords, range, now),
-    [state.meetings, state.attendanceRecords, range, now]
+    [state.meetings, state.attendanceRecords, range, now],
   );
 
   const bars = useMemo(
     () => computeReportTrend(state.meetings, state.attendanceRecords, range, now),
-    [state.meetings, state.attendanceRecords, range, now]
+    [state.meetings, state.attendanceRecords, range, now],
   );
 
   return (
@@ -40,10 +43,19 @@ export default function AdminReportsPage() {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1 rounded-xl border border-fb-border bg-white p-1" role="group" aria-label="Rentang laporan">
-          {(Object.keys(REPORT_RANGE_LABELS) as ReportRange[]).map(key => (
-            <button key={key} type="button" onClick={() => setRange(key)} aria-pressed={key === range}
-              className={`min-h-10 rounded-lg px-3 text-sm font-semibold ${key === range ? "bg-fb-navy text-white" : "text-fb-ink-secondary hover:bg-fb-bg"}`}>
+        <div
+          className="flex flex-wrap gap-1 rounded-xl border border-fb-border bg-white p-1"
+          role="group"
+          aria-label="Rentang laporan"
+        >
+          {(Object.keys(REPORT_RANGE_LABELS) as ReportRange[]).map((key) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setRange(key)}
+              aria-pressed={key === range}
+              className={`min-h-10 rounded-lg px-3 text-sm font-semibold ${key === range ? "bg-fb-blue-soft text-fb-blue" : "text-fb-ink-secondary hover:bg-fb-bg"}`}
+            >
               {REPORT_RANGE_LABELS[key]}
             </button>
           ))}
@@ -58,52 +70,24 @@ export default function AdminReportsPage() {
         </Link>
       </div>
 
-      {/* 3 Metric Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Card className="p-5">
-          <div className="flex items-center justify-between">
-            <p className="text-[13px] text-fb-ink-secondary">Tingkat kehadiran</p>
-            <BarChart2 className="h-[17px] w-[17px] text-fb-blue" strokeWidth={1.9} />
+      <dl className="grid grid-cols-3 gap-3 border-y border-fb-border py-5 text-xs text-fb-ink-secondary sm:text-sm">
+        {[
+          ["Kehadiran", `${summary.rate.toFixed(2)}%`, "Tanpa izin dan tinjauan"],
+          ["Check-in", summary.totalCheckins, `${summary.late} terlambat`],
+          ["Selesai", summary.finishedMeetings, "Pertemuan wajib"],
+        ].map(([label, value, detail]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd className="my-1 text-lg font-bold tracking-tight text-fb-ink sm:text-3xl">{value}</dd>
+            <dd>{detail}</dd>
           </div>
-          <p className="mt-2.5 text-[28px] font-bold leading-none text-fb-ink tabular-nums">
-            {summary.rate.toFixed(2)}%
-          </p>
-          <p className="mt-2.5 text-[12px] text-fb-ink-secondary">Izin dan tinjauan dikecualikan</p>
-        </Card>
-
-        <Card className="p-5">
-          <div className="flex items-center justify-between">
-            <p className="text-[13px] text-fb-ink-secondary">Check-in tercatat</p>
-            <Check className="h-[17px] w-[17px] text-fb-blue" strokeWidth={2.2} />
-          </div>
-          <p className="mt-2.5 text-[28px] font-bold leading-none text-fb-ink">
-            {summary.totalCheckins}
-          </p>
-          <p className="mt-2.5 text-[12px] text-fb-ink-secondary">
-            {summary.late} di antaranya terlambat
-          </p>
-        </Card>
-
-        <Card className="p-5">
-          <div className="flex items-center justify-between">
-            <p className="text-[13px] text-fb-ink-secondary">Pertemuan selesai</p>
-            <Calendar className="h-[17px] w-[17px] text-fb-blue" strokeWidth={1.9} />
-          </div>
-          <p className="mt-2.5 text-[28px] font-bold leading-none text-fb-ink">
-            {summary.finishedMeetings}
-          </p>
-          <p className="mt-2.5 text-[12px] text-fb-ink-secondary">
-            Hanya pertemuan wajib
-          </p>
-        </Card>
-      </div>
+        ))}
+      </dl>
 
       {/* Bottom 2-Column Section: Trend Bar Chart + Status Breakdown */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
         <Card className="p-6">
-          <h2 className="text-[18px] font-bold text-fb-ink">
-            Tren kehadiran
-          </h2>
+          <h2 className="text-[18px] font-bold text-fb-ink">Tren kehadiran</h2>
           <p className="mt-1 text-[13px] text-fb-ink-secondary">
             {range === "all"
               ? "Persentase peserta yang check-in per bulan"
@@ -115,7 +99,12 @@ export default function AdminReportsPage() {
               Belum ada data pertemuan selesai untuk rentang ini.
             </div>
           ) : (
-            <div className="mt-6 overflow-x-auto" tabIndex={0} role="region" aria-label="Grafik tren kehadiran">
+            <div
+              className="mt-6 overflow-x-auto"
+              tabIndex={0}
+              role="region"
+              aria-label="Grafik tren kehadiran"
+            >
               <div className="relative pl-10" style={{ minWidth: 40 + bars.length * 78 }}>
                 {/* Plot area (185px exact scale for 0%-100%) */}
                 <div className="relative h-[212px] pt-[27px]">
@@ -173,9 +162,7 @@ export default function AdminReportsPage() {
         </Card>
 
         <Card className="p-6">
-          <h2 className="text-[18px] font-bold text-fb-ink">
-            Rincian status
-          </h2>
+          <h2 className="text-[18px] font-bold text-fb-ink">Rincian status</h2>
 
           <div className="mt-4 divide-y divide-fb-border">
             <div className="flex items-center justify-between py-3.5">

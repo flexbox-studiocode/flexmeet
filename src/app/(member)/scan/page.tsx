@@ -96,11 +96,9 @@ function CameraPreview({
         if (stopped) return stop();
         const videoTrack = stream.getVideoTracks()[0] ?? null;
         trackRef.current = videoTrack;
-        videoTrack?.addEventListener(
-          "ended",
-          () => fail("Kamera terputus. Aktifkan kembali."),
-          { once: true }
-        );
+        videoTrack?.addEventListener("ended", () => fail("Kamera terputus. Aktifkan kembali."), {
+          once: true,
+        });
         const caps = videoTrack?.getCapabilities?.() as { torch?: boolean } | undefined;
         if (caps?.torch) setTorchSupported(true);
 
@@ -142,7 +140,7 @@ function CameraPreview({
             ? "Izin kamera ditolak. Ketuk ikon gembok di bilah alamat browser untuk mengizinkan kamera, lalu coba lagi."
             : reason === "NotFoundError"
               ? "Kamera tidak ditemukan pada perangkat ini. Pilih foto QR atau gunakan token cadangan."
-              : "Kamera tidak dapat digunakan. Tutup aplikasi kamera lain lalu coba lagi."
+              : "Kamera tidak dapat digunakan. Tutup aplikasi kamera lain lalu coba lagi.",
         );
       }
     }
@@ -275,7 +273,7 @@ function Scanner({ meetingId }: { meetingId: string }) {
       if (!mounted.current) return;
       if (!value) {
         return setError(
-          "Kode QR tidak ditemukan pada gambar. Pastikan keempat sudut kode terlihat jelas."
+          "Kode QR tidak ditemukan pada gambar. Pastikan keempat sudut kode terlihat jelas.",
         );
       }
       // Never navigate to a scanned URL or submit unrelated QR contents.
@@ -296,7 +294,7 @@ function Scanner({ meetingId }: { meetingId: string }) {
               ? "QR ini milik pertemuan lain. Pastikan kamu memilih pertemuan yang tepat."
               : err instanceof TypeError
                 ? "Koneksi terputus. Periksa rekap kehadiran sebelum mencoba lagi."
-                : apiErrorMessage(err)
+                : apiErrorMessage(err),
       );
     } finally {
       pending.current = false;
@@ -311,11 +309,11 @@ function Scanner({ meetingId }: { meetingId: string }) {
           {camera ? "Posisikan kode QR" : "Pindai kode QR"}
         </h1>
         <p className="mt-1 text-sm text-fb-ink-secondary">
-          Arahkan kamera ke kode dari admin untuk mencatat kehadiran.
+          Pastikan keempat sudut QR masuk dalam bingkai.
         </p>
       </div>
 
-      <div className="relative flex h-[clamp(240px,38svh,360px)] items-center justify-center overflow-hidden rounded-2xl bg-[#0F203D] text-white shadow-inner">
+      <div className="relative flex h-[clamp(190px,34svh,350px)] items-center justify-center overflow-hidden rounded-2xl bg-[#111e39] text-white">
         {camera ? (
           <CameraPreview
             facingMode={facingMode}
@@ -337,19 +335,19 @@ function Scanner({ meetingId }: { meetingId: string }) {
             <p role="status" className="text-[13px] font-semibold text-slate-100">
               {busy ? "Memverifikasi kode QR…" : "Kamera belum aktif"}
             </p>
-            {!busy && (
-              <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
-                Ketuk tombol di bawah untuk mulai memindai
-              </p>
-            )}
           </div>
         )}
-        <span
-          className={`pointer-events-none absolute aspect-square h-[64%] rounded-2xl border-2 transition-colors ${
-            camera ? "border-sky-300/90" : "border-white/30"
-          } shadow-[0_0_0_500px_rgba(15,23,42,.28)]`}
+        <svg
           aria-hidden
-        />
+          viewBox="0 0 200 200"
+          className="pointer-events-none absolute aspect-square h-[76%] max-w-[90%]"
+          fill="none"
+          stroke={camera ? "#80ffe2" : "#96b6ff"}
+          strokeWidth="3"
+          strokeLinecap="round"
+        >
+          <path d="M4 48V16Q4 4 16 4H48 M152 4H184Q196 4 196 16V48 M196 152V184Q196 196 184 196H152 M48 196H16Q4 196 4 184V152" />
+        </svg>
       </div>
 
       {error && (
@@ -374,10 +372,11 @@ function Scanner({ meetingId }: { meetingId: string }) {
         {camera ? "Matikan kamera" : "Aktifkan kamera"}
       </Button>
 
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-2">
         <Button
           variant="secondary"
           fullWidth
+          className="px-1"
           disabled={busy}
           leftIcon={<ImagePlus size={17} />}
           onClick={() => {
@@ -408,13 +407,13 @@ function Scanner({ meetingId }: { meetingId: string }) {
         />
         <Link
           href={`/token?meetingId=${encodeURIComponent(meetingId)}`}
-          className="inline-flex h-[46px] w-full items-center justify-center gap-2 rounded-[8px] border border-fb-border bg-white px-4 text-[14px] font-bold text-fb-ink transition-colors hover:bg-fb-slate-muted"
+          className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[10px] border border-fb-border-strong bg-white px-1 text-center text-sm font-bold text-fb-ink transition-colors hover:bg-fb-slate-muted"
         >
-          <KeyRound size={17} /> Gunakan token
+          <KeyRound size={17} /> Input token
         </Link>
       </div>
       <p className="text-center text-xs text-fb-ink-secondary">
-        Foto diproses lokal di perangkatmu. Hanya kode QR yang dikirim ke server.
+        Foto tetap di perangkatmu. Hanya kode QR yang dikirim.
       </p>
     </div>
   );

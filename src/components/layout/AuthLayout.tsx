@@ -1,59 +1,36 @@
-import { Clock, FileCheck2, ScanLine } from "lucide-react";
 import { BrandLogo } from "@/components/ui/BrandLogo";
-
-const HIGHLIGHTS = [
-  { icon: ScanLine, label: "Check-in QR & token instan" },
-  { icon: Clock, label: "Penutupan otomatis sesuai jadwal WIB" },
-  { icon: FileCheck2, label: "Rekap kehadiran & izin terintegrasi" },
-];
 
 export function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto grid min-h-dvh w-full bg-white lg:grid-cols-2 lg:p-4">
-      <section className="auth-art relative hidden flex-col justify-between overflow-hidden rounded-3xl p-12 text-white lg:flex xl:p-16">
-        <div className="inline-flex w-fit items-center gap-2.5 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-sm font-bold tracking-tight backdrop-blur-sm">
-          <ScanLine className="size-4 text-sky-300" aria-hidden />
-          <span>FlexMeet · Absensi Internal</span>
-        </div>
-
-        <div className="max-w-lg">
-          <p className="text-xs font-bold uppercase tracking-[0.12em] text-sky-300">
-            FlexBox Studio
-          </p>
-          <h2 className="mt-4 text-4xl font-bold leading-[1.14] tracking-[-0.035em] xl:text-5xl">
-            Satu kali pindai,<br />kehadiran langsung tercatat.
-          </h2>
-          <p className="mt-5 max-w-md text-[15px] leading-relaxed text-slate-200/90">
-            Kelola jadwal pertemuan, absensi QR secara real-time, pengajuan izin,
-            dan rekap tim FlexBox dalam satu ruang kerja yang rapi.
-          </p>
-
-          <ul className="mt-8 space-y-3">
-            {HIGHLIGHTS.map(({ icon: Icon, label }) => (
-              <li
-                key={label}
-                className="flex items-center gap-3 text-[13.5px] font-medium text-slate-100"
-              >
-                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/10 text-sky-300 ring-1 ring-white/15">
-                  <Icon className="h-3.5 w-3.5" aria-hidden />
-                </span>
-                <span>{label}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <p className="text-xs font-medium text-slate-300/80">
-          FlexBox Studio · Sistem Absensi Pertemuan Internal
-        </p>
+    <main className="grid min-h-dvh bg-white lg:grid-cols-[1.1fr_1fr]">
+      <section className="relative hidden overflow-hidden bg-[#193cc1] p-14 text-white lg:flex lg:flex-col lg:justify-between">
+        <h2 className="text-5xl font-semibold tracking-tight">FlexMeet</h2>
+        <svg aria-hidden viewBox="0 0 620 540" className="mx-auto w-full max-w-[680px]">
+          <defs>
+            <pattern id="isometric" width="128" height="74" patternUnits="userSpaceOnUse">
+              <path d="M0 0 128 74M0 74 128 0" fill="none" stroke="white" strokeOpacity=".17" />
+            </pattern>
+            <g id="layer" strokeLinejoin="round">
+              <path d="M64 222 320 74 576 222 320 370Z" fill="currentColor"/>
+              <path d="M64 222v32l256 148v-32Z" fill="#85abff"/>
+              <path d="M576 222v32L320 402v-32Z" fill="#5889fb"/>
+            </g>
+          </defs>
+          <rect width="620" height="540" fill="url(#isometric)"/>
+          <use href="#layer" y="94" color="#658bff"/>
+          <use href="#layer" y="22" color="#b4cfff"/>
+          <use href="#layer" y="-50" color="#fff"/>
+          <path d="m218 160 72 63 145-100" fill="none" stroke="#214add" strokeWidth="32" />
+          <path d="M99 157 51 185v50M541 157l48 28v50M267 356l53 31 53-31M267 40l53-31 53 31" fill="none" stroke="#a1f4dd" strokeWidth="7"/>
+        </svg>
+        <p className="text-lg font-medium">Absensi pertemuan FlexBox</p>
       </section>
-
-      <main className="flex items-center px-6 py-12 lg:px-14">
-        <div className="mx-auto w-full max-w-[400px]">
+      <section className="my-auto px-6 py-10">
+        <div className="mx-auto w-full max-w-[386px]">
           <BrandLogo size="lg" className="mb-9" />
           {children}
         </div>
-      </main>
-    </div>
+      </section>
+    </main>
   );
 }

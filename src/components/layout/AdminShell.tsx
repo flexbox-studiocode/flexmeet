@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { NavDrawer } from "./NavDrawer";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -63,15 +64,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!drawerOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setDrawerOpen(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [drawerOpen]);
-
-  useEffect(() => {
     if (hydrated && !bootstrapError && !currentUser) {
       const rawTarget =
         typeof window !== "undefined"
@@ -103,7 +95,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   if (!hydrated) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-fb-bg">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-fb-border border-t-fb-navy" />
+        <div role="status" aria-label="Memuat ruang admin" className="h-8 w-8 animate-spin rounded-full border-2 border-fb-border border-t-fb-navy" />
       </div>
     );
   }
@@ -190,7 +182,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-white">
-      <div className="flex h-[68px] items-center justify-between px-5">
+      <div className="flex h-[88px] items-center justify-between px-6">
         <Link
           href="/admin/dashboard"
           onClick={() => setDrawerOpen(false)}
@@ -202,19 +194,19 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           type="button"
           onClick={() => setDrawerOpen(false)}
           aria-label="Tutup menu"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-fb-ink-secondary hover:bg-fb-bg md:hidden"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-md text-fb-ink-secondary hover:bg-fb-bg md:hidden"
         >
           <X className="h-5 w-5" />
         </button>
       </div>
 
-      <div className="mt-4 px-5">
+      <div className="px-6">
         <p className="text-[11px] font-bold tracking-[0.04em] text-fb-ink-secondary">
-          RUANG ADMIN
+          FLEXMEET / ADMIN
         </p>
       </div>
 
-      <nav aria-label="Navigasi admin" className="mt-3 flex-1 space-y-1 px-3">
+      <nav aria-label="Navigasi admin" className="workspace-nav mt-3 flex-1 space-y-1 px-4">
         {ADMIN_NAV.map((item) => {
           const active =
             pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -225,7 +217,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               href={item.href}
               onClick={() => setDrawerOpen(false)}
               aria-current={active ? "page" : undefined}
-              className={`flex h-[43px] items-center gap-3 rounded-[8px] px-3 text-[14px] transition-colors ${
+              className={`flex h-[45px] items-center gap-3 rounded-[8px] px-3 text-[14px] transition-colors ${
                 active
                   ? "bg-fb-blue-soft font-bold text-fb-blue"
                   : "font-normal text-fb-ink hover:bg-fb-bg"
@@ -277,7 +269,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             onClick={handleLogout}
             title="Keluar"
             aria-label="Keluar dari akun admin"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-fb-ink-secondary transition-colors hover:bg-fb-slate-soft hover:text-fb-ink cursor-pointer"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] text-fb-ink-secondary transition-colors hover:bg-fb-slate-soft hover:text-fb-ink cursor-pointer"
           >
             <LogOut className="h-4 w-4" strokeWidth={1.9} />
           </button>
@@ -288,53 +280,42 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen w-full bg-fb-bg">
-      {/* Desktop & Tablet Sidebar */}
-      <aside className="hidden md:sticky md:top-0 md:block md:h-screen md:w-[208px] lg:w-[228px] shrink-0 border-r border-fb-border bg-white">
+      <a className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:bg-white focus:p-3" href="#main-content">Lewati navigasi</a>
+      <aside className="hidden md:sticky md:top-0 md:block md:h-screen md:w-[208px] lg:w-[244px] shrink-0 border-r border-fb-border bg-white">
         {sidebarContent}
       </aside>
 
       {/* Mobile Drawer Sidebar */}
       {drawerOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Menu navigasi admin"
-          className="fixed inset-0 z-50 flex md:hidden"
-        >
-          <div
-            className="fixed inset-0 bg-fb-ink/40"
-            onClick={() => setDrawerOpen(false)}
-          />
-          <aside className="relative z-10 h-full w-[256px] border-r border-fb-border bg-white shadow-xl">
-            {sidebarContent}
-          </aside>
-        </div>
+        <NavDrawer label="Menu navigasi admin" onClose={()=>setDrawerOpen(false)}>
+          {sidebarContent}
+        </NavDrawer>
       )}
 
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-[68px] items-center justify-between border-b border-fb-border bg-white px-4 md:px-7">
+        <header className="glass-nav sticky top-0 z-20 flex h-[62px] items-center justify-between border-b border-fb-border bg-white px-4 md:px-7">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="Buka menu navigasi"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-[8px] bg-fb-slate-soft text-fb-ink md:hidden cursor-pointer"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-[8px] bg-fb-slate-soft text-fb-ink md:hidden cursor-pointer"
             >
               <Menu className="h-5 w-5" />
             </button>
             <p className="truncate text-[13px] text-fb-ink-secondary">
-              FlexBox / {currentNav.crumb}
+              <span className="font-bold text-fb-ink">FlexMeet</span><span className="hidden sm:inline"><span className="mx-2 text-fb-ink-muted">/</span>{currentNav.crumb}</span>
             </p>
           </div>
-          <div className="flex shrink-0 items-center gap-2 text-[13px] text-fb-ink-secondary">
+          <div className="hidden shrink-0 items-center gap-2 text-[13px] min-[370px]:flex text-fb-ink-secondary">
             <Calendar className="h-[15px] w-[15px] text-fb-ink-secondary" strokeWidth={1.8} />
             <span className="hidden lg:inline">{todayLabel} · WIB</span>
             <span className="lg:hidden">{todayLabel}</span>
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1160px] flex-1 px-4 py-6 md:px-7 md:py-7">
+        <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-5 md:px-7 md:py-8 xl:px-11">
           {children}
         </main>
       </div>
