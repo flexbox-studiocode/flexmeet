@@ -566,37 +566,62 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
   return (
     <FlexMeetContext.Provider value={value}>
       {currentUser && bootstrapError && (
-        <div role="alert" className="fixed inset-x-0 top-0 z-50 bg-amber-100 p-3 text-center text-sm text-amber-950">
-          Data belum diperbarui. <button className="font-bold underline" onClick={retryBootstrap}>Coba lagi</button>
+        <div
+          role="alert"
+          className="fixed left-1/2 top-3 z-50 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-medium text-amber-950 shadow-md"
+        >
+          <span>Data belum diperbarui.</span>
+          <button
+            type="button"
+            className="font-bold underline cursor-pointer"
+            onClick={retryBootstrap}
+          >
+            Coba lagi
+          </button>
         </div>
       )}
       {children}
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-24 right-4 z-50 max-w-sm rounded-[12px] border border-fb-border bg-fb-navy px-4 py-3 text-white shadow-lg md:bottom-6 md:right-6"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[13px] font-bold leading-snug">{toast.title}</p>
-              {toast.description && (
-                <p className="mt-0.5 text-[12px] text-fb-blue-light">
-                  {toast.description}
-                </p>
-              )}
+      {toast && (() => {
+        const isError = /gagal|tidak|ditolak|kesalahan/i.test(toast.title);
+        return (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`fixed bottom-24 right-4 z-50 max-w-sm rounded-xl border px-4 py-3 shadow-lg lg:bottom-6 lg:right-6 ${
+              isError
+                ? "border-rose-200 bg-rose-50 text-rose-950"
+                : "border-white/10 bg-fb-navy text-white"
+            }`}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 py-0.5">
+                <p className="text-[13px] font-bold leading-snug">{toast.title}</p>
+                {toast.description && (
+                  <p
+                    className={`mt-0.5 text-[12px] ${
+                      isError ? "text-rose-800" : "text-fb-blue-light"
+                    }`}
+                  >
+                    {toast.description}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={dismissToast}
+                aria-label="Tutup notifikasi"
+                className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-base font-bold transition-colors cursor-pointer ${
+                  isError
+                    ? "text-rose-700 hover:bg-rose-100"
+                    : "text-fb-blue-light hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                ×
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={dismissToast}
-              aria-label="Tutup notifikasi"
-              className="text-xs font-bold text-fb-blue-light hover:text-white"
-            >
-              ×
-            </button>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </FlexMeetContext.Provider>
   );
 }

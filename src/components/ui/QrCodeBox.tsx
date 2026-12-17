@@ -37,7 +37,7 @@ export function QrCodeBox({ value, size = 196 }: QrCodeBoxProps) {
     >
       <svg className="block h-full w-full" viewBox={`0 0 ${matrix.side} ${matrix.side}`} shapeRendering="crispEdges" aria-hidden>
         <rect width={matrix.side} height={matrix.side} fill="#fff" />
-        <path d={matrix.path} fill="#102e32" />
+        <path d={matrix.path} fill="#162c52" />
       </svg>
     </div>
   );

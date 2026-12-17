@@ -1,31 +1,25 @@
 @import "tailwindcss";
 
 :root {
-  /* Brand & Surface Palette — Extracted Directly from FlexBox Figma */
-  --fb-bg: #f5f7f9;
+  /* FlexBox Calm Design System — Aligned with Official Cobalt-Navy Brand Mark */
+  --fb-bg: #f6f8fb;
   --fb-surface: #ffffff;
-  --fb-border: #dee5ea;
-  --fb-border-strong: #bccbd2;
+  --fb-border: #e2e8f0;
+  --fb-border-strong: #cbd5e1;
 
-  --fb-navy: #10665d;
-  --fb-navy-hover: #0a514b;
-  --fb-navy-active: #083e3a;
-  --fb-blue: #09675f;
-  --fb-blue-soft: #def5ee;
-  --fb-blue-light: #8bf1d3;
-  --fb-blue-mid: #fff1d6;
+  --fb-navy: #162c52;
+  --fb-navy-hover: #0f2140;
+  --fb-navy-active: #0a162d;
+  --fb-blue: #2362b0;
+  --fb-blue-soft: #ebf3ff;
+  --fb-blue-light: #d6e6ff;
 
-  --fb-slate-soft: #eff3f6;
-  --fb-slate-muted: #f1f4f6;
+  --fb-slate-soft: #f1f5f9;
+  --fb-slate-muted: #f8fafc;
 
-  --fb-ink: #122335;
-  --fb-ink-secondary: #506276;
-  --fb-ink-muted: #596d80;
-
-  /* Radii */
-  --radius-badge: 5px;
-  --radius-control: 8px;
-  --radius-card: 12px;
+  --fb-ink: #0f172a;
+  --fb-ink-secondary: #475569;
+  --fb-ink-muted: #64748b;
 
   /* Typography */
   --font-sans: "Plus Jakarta Sans Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -35,16 +29,18 @@
   --color-fb-bg: var(--fb-bg);
   --color-fb-surface: var(--fb-surface);
   --color-fb-border: var(--fb-border);
+  --color-fb-border-strong: var(--fb-border-strong);
   --color-fb-navy: var(--fb-navy);
   --color-fb-navy-hover: var(--fb-navy-hover);
+  --color-fb-navy-active: var(--fb-navy-active);
   --color-fb-blue: var(--fb-blue);
   --color-fb-blue-soft: var(--fb-blue-soft);
   --color-fb-blue-light: var(--fb-blue-light);
-  --color-fb-blue-mid: var(--fb-blue-mid);
   --color-fb-slate-soft: var(--fb-slate-soft);
   --color-fb-slate-muted: var(--fb-slate-muted);
   --color-fb-ink: var(--fb-ink);
   --color-fb-ink-secondary: var(--fb-ink-secondary);
+  --color-fb-ink-muted: var(--fb-ink-muted);
   --font-sans: "Plus Jakarta Sans Variable", system-ui, sans-serif;
 }
 
@@ -169,14 +165,19 @@ button:disabled {
   box-shadow: inset 3px 0 var(--fb-blue);
 }
 
-.session-panel {
-  background-color: #102b39;
-  background-image: repeating-radial-gradient(circle at 92% 135%, transparent 0 18px, #86ebd61a 19px 20px, transparent 21px 32px);
+.hero-surface {
+  background-color: #162c52;
+  background-image:
+    radial-gradient(circle at 92% 18%, rgba(59, 130, 246, 0.28) 0%, transparent 52%),
+    linear-gradient(135deg, #1b3869 0%, #162c52 55%, #0f203d 100%);
 }
 
 .auth-art {
-  background-color: #112d3b;
-  background-image: repeating-radial-gradient(circle at 94% 94%, transparent 0 26px, #97ebdf26 27px 28px, transparent 29px 46px);
+  background-color: #102446;
+  background-image:
+    radial-gradient(circle at 86% 14%, rgba(56, 139, 253, 0.28) 0%, transparent 48%),
+    repeating-radial-gradient(circle at 94% 94%, transparent 0 28px, rgba(147, 197, 253, 0.1) 29px 30px, transparent 31px 50px),
+    linear-gradient(155deg, #193668 0%, #102446 60%, #0b1830 100%);
 }
 
 @media (max-width: 767px) {

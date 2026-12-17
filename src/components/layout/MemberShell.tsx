@@ -55,25 +55,35 @@ export function MemberHeader({
             </button>
           </>
         ) : (
-          <div className="flex min-w-0 items-center gap-3">
+          <>
+            <div className="flex min-w-0 items-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  if (backHref) {
+                    router.push(backHref);
+                  } else {
+                    router.back();
+                  }
+                }}
+                aria-label="Kembali"
+                className="inline-flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-[8px] bg-fb-slate-soft text-fb-ink transition-colors hover:bg-slate-200 cursor-pointer"
+              >
+                <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={2} />
+              </button>
+              <span className="truncate text-[17px] font-bold text-fb-ink">
+                {title}
+              </span>
+            </div>
             <button
               type="button"
-              onClick={() => {
-                if (backHref) {
-                  router.push(backHref);
-                } else {
-                  router.back();
-                }
-              }}
-              aria-label="Kembali"
-              className="inline-flex h-[41px] w-[41px] shrink-0 items-center justify-center rounded-[8px] bg-fb-slate-soft text-fb-ink transition-colors hover:bg-slate-200 cursor-pointer"
+              onClick={() => setMenuOpen(true)}
+              aria-label="Buka menu akun"
+              className="rounded-full transition-transform hover:scale-[1.03] cursor-pointer"
             >
-              <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={2} />
+              <Avatar initials={currentUser.initials} size="sm" />
             </button>
-            <span className="truncate text-[17px] font-bold text-fb-ink">
-              {title}
-            </span>
-          </div>
+          </>
         )}
       </header>
       <MemberMobileDrawer open={menuOpen} onClose={() => setMenuOpen(false)} />
@@ -88,8 +98,9 @@ function MemberMobileDrawer({
   open: boolean;
   onClose: () => void;
 }) {
+  const pathname = usePathname();
   const router = useRouter();
-  const { currentUser, logout } = useFlexMeet();
+  const { currentUser, memberStreak, logout } = useFlexMeet();
 
   useEffect(() => {
     if (!open) return;
@@ -145,13 +156,51 @@ function MemberMobileDrawer({
           </div>
         </div>
 
-        <div className="flex-1" />
+        <nav aria-label="Menu navigasi anggota" className="flex-1 space-y-1 overflow-y-auto px-3 py-3">
+          {MEMBER_DESKTOP_NAV.map((item) => {
+            const active = isNavActive(pathname, item.href);
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={onClose}
+                aria-current={active ? "page" : undefined}
+                className={`flex h-[42px] items-center gap-3 rounded-[8px] px-3 text-[14px] transition-colors ${
+                  active
+                    ? "bg-fb-blue-soft font-bold text-fb-blue"
+                    : "font-medium text-fb-ink hover:bg-fb-bg"
+                }`}
+              >
+                <Icon
+                  className={`h-[16px] w-[16px] shrink-0 ${
+                    active ? "text-fb-blue" : "text-fb-ink-secondary"
+                  }`}
+                  strokeWidth={1.9}
+                />
+                <span className="truncate">{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="mx-4 mb-3 rounded-xl border border-fb-border bg-fb-bg px-4 py-3">
+          <p className="text-[11px] font-bold uppercase tracking-[0.05em] text-fb-ink-secondary">
+            Streak saat ini
+          </p>
+          <p className="mt-1 text-[22px] font-bold leading-none text-fb-navy tabular-nums">
+            {memberStreak?.currentStreak ?? 0}{" "}
+            <span className="text-[12px] font-normal text-fb-ink-secondary">
+              pertemuan berurutan
+            </span>
+          </p>
+        </div>
 
         <div className="border-t border-fb-border p-4">
           <button
             type="button"
             onClick={handleLogout}
-            className="flex w-full items-center gap-2.5 rounded-[10px] bg-fb-slate-soft px-4 py-3 text-[14px] font-bold text-fb-ink transition-colors hover:bg-slate-200"
+            className="flex w-full items-center justify-center gap-2.5 rounded-[10px] border border-fb-border bg-white px-4 py-3 text-[14px] font-bold text-fb-ink transition-colors hover:bg-fb-slate-soft cursor-pointer"
           >
             <LogOut className="h-4 w-4" strokeWidth={1.9} />
             Keluar
@@ -164,6 +213,7 @@ function MemberMobileDrawer({
 
 const MEMBER_NAV_ITEMS = [
   { label: "Beranda", href: "/dashboard", icon: Home, match: ["/dashboard"] },
+  { label: "Scan QR", href: "/scan", icon: ScanLine, match: ["/scan", "/token"] },
   { label: "Rekap", href: "/attendance", icon: Clock, match: ["/attendance"] },
   { label: "Izin", href: "/permissions", icon: FileText, match: ["/permissions"] },
 ];
@@ -179,12 +229,7 @@ const MEMBER_DESKTOP_NAV = [
 
 function isNavActive(pathname: string, href: string): boolean {
   if (href === "/permissions") {
-    return (
-      pathname === "/permissions" ||
-      (pathname.startsWith("/permissions/") &&
-        !pathname.startsWith("/permissions/new") &&
-        !pathname.startsWith("/permissions/submitted"))
-    );
+    return pathname === "/permissions" || pathname.startsWith("/permissions/");
   }
   if (href === "/dashboard") return pathname === "/dashboard";
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -199,7 +244,7 @@ export function MemberBottomNav() {
       className="fixed bottom-0 left-1/2 z-30 flex h-[76px] w-full max-w-[460px] -translate-x-1/2 items-center justify-around border-t border-fb-border bg-white px-2.5 md:max-w-[720px] lg:hidden"
     >
       {MEMBER_NAV_ITEMS.map((item) => {
-        const active = isNavActive(pathname, item.href);
+        const active = item.match.some((m) => isNavActive(pathname, m));
         const Icon = item.icon;
 
         return (

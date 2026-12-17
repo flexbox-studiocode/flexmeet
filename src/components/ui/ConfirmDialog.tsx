@@ -15,13 +15,13 @@ export type ConfirmDialogAction =
   | "important";
 
 const CONFIG: Record<ConfirmDialogAction, { icon: React.ElementType; tone: string; confirm: string }> = {
-  delete: { icon: Trash2, tone: "bg-red-50 text-red-700", confirm: "Hapus permanen" },
+  delete: { icon: Trash2, tone: "bg-rose-50 text-rose-700", confirm: "Hapus permanen" },
   cancel: { icon: Ban, tone: "bg-amber-50 text-amber-700", confirm: "Batalkan pertemuan" },
   "close-attendance": { icon: Clock, tone: "bg-amber-50 text-amber-700", confirm: "Tutup absensi" },
-  "regenerate-qr": { icon: RefreshCw, tone: "bg-blue-50 text-fb-blue", confirm: "Perbarui QR" },
-  "regenerate-token": { icon: KeyRound, tone: "bg-blue-50 text-fb-blue", confirm: "Buat token baru" },
-  approve: { icon: Check, tone: "bg-blue-50 text-fb-blue", confirm: "Setujui izin" },
-  reject: { icon: Ban, tone: "bg-red-50 text-red-700", confirm: "Tolak izin" },
+  "regenerate-qr": { icon: RefreshCw, tone: "bg-fb-blue-soft text-fb-blue", confirm: "Perbarui QR" },
+  "regenerate-token": { icon: KeyRound, tone: "bg-fb-blue-soft text-fb-blue", confirm: "Buat token baru" },
+  approve: { icon: Check, tone: "bg-emerald-50 text-emerald-700", confirm: "Setujui izin" },
+  reject: { icon: Ban, tone: "bg-rose-50 text-rose-700", confirm: "Tolak izin" },
   important: { icon: AlertTriangle, tone: "bg-amber-50 text-amber-700", confirm: "Lanjutkan" },
 };
 

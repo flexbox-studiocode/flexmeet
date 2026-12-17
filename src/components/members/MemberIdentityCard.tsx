@@ -57,7 +57,7 @@ function FrontCard({ member }: { member: UserAccount }) {
   const { src: avatarSrc } = usePrivateImage(member.avatarUrl, member.updatedAt);
   return (
     <div
-      className="relative aspect-[85.6/53.98] w-full overflow-hidden rounded-[14px] bg-gradient-to-br from-[#1e4a9e] via-fb-navy to-[#0d1b33] p-4 text-white shadow-lg"
+      className="relative aspect-[85.6/53.98] w-full overflow-hidden rounded-[14px] bg-gradient-to-br from-[#1e4484] via-[#162c52] to-[#0d1b33] p-4 text-white shadow-lg"
       aria-label="Sisi depan kartu identitas"
     >
       {/* Decorative geometric stripes */}
@@ -65,7 +65,9 @@ function FrontCard({ member }: { member: UserAccount }) {
       <div className="pointer-events-none absolute -bottom-20 -left-10 h-[140px] w-[140px] rounded-full bg-white/5" />
 
       <div className="relative flex items-start justify-between">
-        <BrandLogo size="sm" />
+        <div className="inline-flex items-center rounded-lg bg-white/95 px-2.5 py-1 shadow-xs">
+          <BrandLogo size="sm" />
+        </div>
       </div>
 
       <div className="relative mt-2 flex items-center gap-3">
@@ -117,7 +119,7 @@ function BackCard({
 }) {
   return (
     <div
-      className="relative aspect-[85.6/53.98] w-full overflow-hidden rounded-[14px] bg-gradient-to-br from-[#0d1b33] via-fb-navy to-[#1e4a9e] p-4 text-white shadow-lg"
+      className="relative aspect-[85.6/53.98] w-full overflow-hidden rounded-[14px] bg-gradient-to-br from-[#0d1b33] via-[#162c52] to-[#1e4484] p-4 text-white shadow-lg"
       aria-label="Sisi belakang kartu identitas"
     >
       <div className="pointer-events-none absolute inset-0 opacity-20 [background-image:repeating-linear-gradient(45deg,transparent,transparent_10px,rgba(255,255,255,0.08)_10px,rgba(255,255,255,0.08)_20px)]" />
