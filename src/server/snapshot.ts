@@ -84,13 +84,14 @@ export async function loadSnapshot(actor: Actor): Promise<FlexMeetStateSnapshot>
       .where(eq(auditLogs.action, "attendance.corrected"))
       .orderBy(desc(auditLogs.createdAt)) : [];
     const [settings] = await db.select().from(systemSettings).limit(1);
+    const serverNow = await databaseTime(db);
     return {
-      serverNow: (await databaseTime(db)).toISOString(),
+      serverNow: serverNow.toISOString(),
       session: self ? { user: self, authenticatedAt: actor.authenticatedAt } : null,
       users: accounts,
       series: admin ? buildSeries(series) : [],
       meetings: buildMeetings(events, roster, series),
-      attendanceSessions: buildSessions(sessions, codes, { includeSecrets: admin }),
+      attendanceSessions: buildSessions(sessions, codes, { includeSecrets: admin, now: serverNow }),
       attendanceRecords: buildRecords(records),
       leaveRequests: buildLeaves(leaves, names, { records, meetings: events }),
       auditLogs: buildAudit(logs, names),

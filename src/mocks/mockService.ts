@@ -944,22 +944,36 @@ export class MockFlexMeetService implements FlexMeetService {
     session.backupTokenVisible = false;
     meeting.status = "completed";
 
-    // Finalize missing participants per PRD §6.7
+    // Finalize missing participants per PRD §6.7 (meeting-specific + overlapping period leaves)
+    const meetingDateWib = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date(meeting.startsAt));
+
     for (const userId of meeting.participantIds) {
       const hasRecord = state.attendanceRecords.some(
         (r) => r.meetingId === meetingId && r.userId === userId
       );
       if (hasRecord) continue;
 
-      const leave = state.leaveRequests.find(
-        (lr) => lr.meetingId === meetingId && lr.userId === userId
+      const matchingLeaves = state.leaveRequests.filter(
+        (lr) =>
+          lr.userId === userId &&
+          (lr.status === "approved" || lr.status === "pending") &&
+          (lr.meetingId === meetingId ||
+            (lr.requestType === "period" &&
+              Boolean(lr.startDate) &&
+              Boolean(lr.endDate) &&
+              lr.startDate! <= meetingDateWib &&
+              lr.endDate! >= meetingDateWib))
       );
-      const finalStatus =
-        leave?.status === "approved"
-          ? "excused"
-          : leave?.status === "pending"
-            ? "pending_review"
-            : "absent";
+      const finalStatus = matchingLeaves.some((lr) => lr.status === "approved")
+        ? "excused"
+        : matchingLeaves.some((lr) => lr.status === "pending")
+          ? "pending_review"
+          : "absent";
 
       state.attendanceRecords.push({
         id: uid("rec"),

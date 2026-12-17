@@ -23,7 +23,7 @@ const inputStyle = "min-w-0 w-full h-11 rounded-lg border border-fb-border bg-wh
 const pageSize = 25;
 
 function AdminRecordsContent({ initialMeeting }: { initialMeeting: string }) {
-  const { state } = useFlexMeet();
+  const { state, refresh } = useFlexMeet();
   const [mode, setMode] = useState<Mode>("meetings");
   const [query, setQuery] = useState("");
   const [meetingFilter, setMeetingFilter] = useState(initialMeeting);
@@ -89,6 +89,7 @@ function AdminRecordsContent({ initialMeeting }: { initialMeeting: string }) {
     setError("");
     setExporting(true);
     try {
+      await refresh();
       const search = new URLSearchParams();
       for (const [key, value] of Object.entries(params)) {
         if (value) search.set(key, value);

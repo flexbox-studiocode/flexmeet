@@ -18,6 +18,12 @@ import { StatusBadge, attendanceBadgeTone } from "@/components/ui/StatusBadge";
 import { LeaveDecisionWatcher } from "@/components/permissions/LeaveDecisionWatcher";
 import { useFlexMeet } from "@/context/FlexMeetContext";
 import {
+  attendanceRate,
+  countStatus,
+  isQualifyingMeeting,
+  wibDate,
+} from "@/lib/attendance-report";
+import {
   attendanceStatusLabel,
   checkinMethodLabel,
   formatScheduleInline,
@@ -46,16 +52,46 @@ export default function MemberDashboardPage() {
   const member = currentUser?.role === "member" ? currentUser : null;
   if (!member) return null;
 
+  const now = state.serverNow ? new Date(state.serverNow) : new Date();
+  const currentMonth = wibDate(now.toISOString()).slice(0, 7);
+  const meetingById = new Map(state.meetings.map((m) => [m.id, m]));
   const userRecords = state.attendanceRecords.filter(
     (r) => r.userId === member.id
   );
-  const attendedCount = userRecords.filter(
-    (r) => r.status === "present" || r.status === "late"
-  ).length;
-  const attendancePct =
-    userRecords.length > 0
-      ? Math.round((attendedCount / userRecords.length) * 100)
-      : 0;
+  const recordByMeeting = new Map(userRecords.map((r) => [r.meetingId, r]));
+
+  // Canonical current-month attendance rate (matches admin/report policy):
+  // qualifying completed required meetings in current WIB month, excluding
+  // approved leave (`excused`) and `pending_review` from the denominator.
+  const monthlyCounts = { present: 0, late: 0, excused: 0, absent: 0, pendingReview: 0 };
+  for (const meeting of state.meetings) {
+    if (
+      !meeting.participantIds.includes(member.id) ||
+      !isQualifyingMeeting(meeting, now) ||
+      !wibDate(meeting.startsAt).startsWith(currentMonth)
+    ) {
+      continue;
+    }
+    const rec = recordByMeeting.get(meeting.id);
+    if (rec) countStatus(monthlyCounts, rec.status);
+  }
+  const attendancePct = Math.round(attendanceRate(monthlyCounts));
+
+  const recentAttendanceRows = userRecords
+    .map((record) => ({ record, meeting: meetingById.get(record.meetingId) }))
+    .filter(
+      (item): item is { record: (typeof userRecords)[number]; meeting: NonNullable<typeof item.meeting> } =>
+        Boolean(
+          item.meeting &&
+            (item.meeting.status === "completed" ||
+              item.meeting.status === "ongoing")
+        )
+    )
+    .sort(
+      (a, b) =>
+        Date.parse(b.meeting.startsAt) - Date.parse(a.meeting.startsAt)
+    )
+    .slice(0, 4);
 
   const isSessionOpen = activeSession?.status === "open";
   const alreadyCheckedIn = activeMeeting
@@ -136,22 +172,34 @@ export default function MemberDashboardPage() {
                   </p>
                 </div>
 
-                <div className="mt-5 grid grid-cols-2 gap-2.5 lg:max-w-[420px]">
-                  <Link
-                    href="/scan"
-                    className="inline-flex h-[45px] items-center justify-center gap-2 rounded-[8px] bg-fb-blue-light px-3 text-[14px] font-bold text-fb-ink transition-colors hover:bg-teal-200"
-                  >
-                    <ScanLine className="h-[15px] w-[15px]" strokeWidth={2} />
-                    <span>Scan QR</span>
-                  </Link>
-                  <Link
-                    href="/token"
-                    className="inline-flex h-[45px] items-center justify-center gap-2 rounded-[8px] bg-white px-3 text-[14px] font-bold text-fb-ink transition-colors hover:bg-fb-bg"
-                  >
-                    <KeyRound className="h-[15px] w-[15px]" strokeWidth={2} />
-                    <span>Input token</span>
-                  </Link>
-                </div>
+                {alreadyCheckedIn ? (
+                  <div className="mt-5 flex flex-wrap items-center gap-2.5">
+                    <Link
+                      href="/attendance"
+                      className="inline-flex h-[45px] items-center justify-center gap-2 rounded-[8px] bg-fb-blue-light px-5 text-[14px] font-bold text-fb-ink transition-colors hover:bg-blue-200"
+                    >
+                      <BarChart2 className="h-[15px] w-[15px]" strokeWidth={2} />
+                      <span>Lihat rekap absensi</span>
+                    </Link>
+                  </div>
+                ) : (
+                  <div className="mt-5 grid grid-cols-2 gap-2.5 lg:max-w-[420px]">
+                    <Link
+                      href="/scan"
+                      className="inline-flex h-[45px] items-center justify-center gap-2 rounded-[8px] bg-fb-blue-light px-3 text-[14px] font-bold text-fb-ink transition-colors hover:bg-blue-200"
+                    >
+                      <ScanLine className="h-[15px] w-[15px]" strokeWidth={2} />
+                      <span>Scan QR</span>
+                    </Link>
+                    <Link
+                      href="/token"
+                      className="inline-flex h-[45px] items-center justify-center gap-2 rounded-[8px] bg-white px-3 text-[14px] font-bold text-fb-ink transition-colors hover:bg-fb-bg"
+                    >
+                      <KeyRound className="h-[15px] w-[15px]" strokeWidth={2} />
+                      <span>Input token</span>
+                    </Link>
+                  </div>
+                )}
               </section>
             ) : (
               <Card className="mt-5 p-6">
@@ -227,25 +275,13 @@ export default function MemberDashboardPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-fb-border text-[13px]">
-                    {userRecords
-                      .slice()
-                      .sort(
-                        (a, b) =>
-                          new Date(b.checkedInAt ?? b.updatedAt).getTime() -
-                          new Date(a.checkedInAt ?? a.updatedAt).getTime()
-                      )
-                      .slice(0, 4)
-                      .map((record) => {
-                        const meeting = state.meetings.find(
-                          (m) => m.id === record.meetingId
-                        );
-                        return (
+                    {recentAttendanceRows.map(({ record, meeting }) => (
                           <tr key={record.id} className="h-[52px] bg-white">
                             <td className="px-6 font-bold text-fb-ink">
-                              {meeting?.title ?? "Pertemuan"}
+                              {meeting.title}
                             </td>
                             <td className="px-4 text-fb-ink-secondary">
-                              {meeting ? formatScheduleInline(meeting.startsAt) : "—"}
+                              {formatScheduleInline(meeting.startsAt)}
                             </td>
                             <td className="px-4 text-fb-ink-secondary">
                               {checkinMethodLabel(record.checkinMethod)}
@@ -256,9 +292,8 @@ export default function MemberDashboardPage() {
                               </StatusBadge>
                             </td>
                           </tr>
-                        );
-                      })}
-                    {userRecords.length === 0 && (
+                        ))}
+                    {recentAttendanceRows.length === 0 && (
                       <tr>
                         <td
                           colSpan={4}

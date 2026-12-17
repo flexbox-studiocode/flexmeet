@@ -50,6 +50,8 @@ describe("buildQrPdf", () => {
     expect(text).toContain("/Height 1200");
     // Parentheses in the title are escaped in the PDF string.
     expect(text).toContain("Sync Tim \\(Review\\)");
+    expect(text).toContain("Selasa, 15 Des 2026 - 09.00-10.00 WIB");
+    expect(text).not.toContain("\u0013");
     expect(text).toContain("09.20 WIB");
     // The QR secret must never be printed as text — only the image is embedded.
     expect(text).not.toContain("FLEXBOX-QR-");

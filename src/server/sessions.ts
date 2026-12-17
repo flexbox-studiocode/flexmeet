@@ -61,11 +61,12 @@ function assertSessionWindow(input: OpenSessionInput): void {
 async function revokeCodes(
   sessionId: string,
   type: "qr" | "backup_token",
-  db: DbExecutor = getDb()
+  db: DbExecutor = getDb(),
+  now: Date = new Date()
 ): Promise<void> {
   await db
     .update(attendanceCodes)
-    .set({ revokedAt: new Date() })
+    .set({ revokedAt: now })
     .where(
       and(
         eq(attendanceCodes.sessionId, sessionId),
@@ -80,9 +81,10 @@ async function issueQr(
   meetingId: string,
   expiresAt: Date,
   actorId: string,
-  db: DbExecutor = getDb()
+  db: DbExecutor = getDb(),
+  now: Date = new Date()
 ): Promise<void> {
-  await revokeCodes(sessionId, "qr", db);
+  await revokeCodes(sessionId, "qr", db, now);
   const raw = `FLEXBOX-QR-${meetingId.toUpperCase()}-${randomToken(18)}`;
   await db.insert(attendanceCodes).values({
     sessionId,
@@ -99,9 +101,10 @@ async function issueToken(
   expiresAt: Date,
   actorId: string,
   tokenLength: number,
-  db: DbExecutor = getDb()
+  db: DbExecutor = getDb(),
+  now: Date = new Date()
 ): Promise<void> {
-  await revokeCodes(sessionId, "backup_token", db);
+  await revokeCodes(sessionId, "backup_token", db, now);
   // The hash is unique across historical as well as active tokens.
   for (let attempt = 0; attempt < 5; attempt++) {
     const raw = randomNumericToken(tokenLength);
@@ -189,8 +192,8 @@ export async function openSession(
 
     // QR + backup token must be issued atomically: never leave a session with a
     // freshly rotated QR but a stale token (or vice-versa).
-    await issueQr(id, input.meetingId, input.qrExpiresAt, actor.userId, tx);
-    await issueToken(id, input.checkinClosesAt, actor.userId, tokenLength, tx);
+    await issueQr(id, input.meetingId, input.qrExpiresAt, actor.userId, tx, now);
+    await issueToken(id, input.checkinClosesAt, actor.userId, tokenLength, tx, now);
 
     return id;
   });
@@ -231,8 +234,8 @@ async function updateCredentials(
     if (meeting.status !== "ongoing" || session.status !== "open" || now >= expiresAt) {
       throw Errors.conflict("SESSION_CLOSED", "Sesi belum dibuka atau sudah ditutup.");
     }
-    if (action === "qr") await issueQr(session.id, meetingId, expiresAt, actor.userId, tx);
-    if (action !== "visibility") await issueToken(session.id, expiresAt, actor.userId, tokenLength, tx);
+    if (action === "qr") await issueQr(session.id, meetingId, expiresAt, actor.userId, tx, now);
+    if (action !== "visibility") await issueToken(session.id, expiresAt, actor.userId, tokenLength, tx, now);
     await tx.update(attendanceSessions)
       .set({ backupTokenVisible: action === "visibility" ? !session.backupTokenVisible : action === "token" })
       .where(eq(attendanceSessions.id, session.id));

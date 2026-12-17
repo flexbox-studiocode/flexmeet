@@ -57,6 +57,7 @@ describe("Reports summary and trend computation", () => {
       late: 0,
       excused: 0,
       absent: 0,
+      pendingReview: 0,
       finishedMeetings: 0,
     });
     expect(computeReportTrend([], [], "4weeks")).toEqual([]);
@@ -82,6 +83,7 @@ describe("Reports summary and trend computation", () => {
       late: 0,
       excused: 0,
       absent: 1,
+      pendingReview: 0,
       finishedMeetings: 1,
     });
   });

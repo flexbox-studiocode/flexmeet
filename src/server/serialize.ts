@@ -157,8 +157,9 @@ function reveal(secretCiphertext: string, includeSecrets: boolean): string | nul
 export function buildSessions(
   rows: SessionRow[],
   codes: CodeRow[],
-  opts: { includeSecrets: boolean }
+  opts: { includeSecrets: boolean; now?: Date }
 ): AttendanceSession[] {
+  const nowMs = (opts.now ?? new Date()).getTime();
   const codesBySession = new Map<string, CodeRow[]>();
   for (const code of codes) {
     const list = codesBySession.get(code.sessionId) ?? [];
@@ -177,9 +178,9 @@ export function buildSessions(
       closedAt: iso(r.closedAt),
       openedBy: r.openedBy,
       closedBy: r.closedBy,
-      qrCodeValue: qr && qr.expiresAt.getTime() > Date.now() ? reveal(qr.secretCiphertext, opts.includeSecrets) : null,
+      qrCodeValue: qr && qr.expiresAt.getTime() > nowMs ? reveal(qr.secretCiphertext, opts.includeSecrets) : null,
       qrExpiresAt: qr ? iso(qr.expiresAt) : null,
-      backupToken: token && token.expiresAt.getTime() > Date.now() ? reveal(token.secretCiphertext, opts.includeSecrets) : null,
+      backupToken: token && token.expiresAt.getTime() > nowMs ? reveal(token.secretCiphertext, opts.includeSecrets) : null,
       backupTokenVisible: r.backupTokenVisible,
       backupTokenExpiresAt: token ? iso(token.expiresAt) : null,
       checkinOpensAt: r.checkinOpensAt.toISOString(),

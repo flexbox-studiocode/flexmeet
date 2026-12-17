@@ -17,6 +17,7 @@ export interface ReportSummary {
   late: number;
   excused: number;
   absent: number;
+  pendingReview: number;
   finishedMeetings: number;
 }
 
@@ -80,13 +81,14 @@ export function computeReportSummary(
   const rows = meetingTotals(selectMeetingsForRange(meetings, range, now), records);
   const result = {
     rate: 0, totalCheckins: 0, present: 0, late: 0, excused: 0, absent: 0,
-    finishedMeetings: rows.length,
+    pendingReview: 0, finishedMeetings: rows.length,
   };
   for (const row of rows) {
     result.present += row.present;
     result.late += row.late;
     result.excused += row.excused;
     result.absent += row.absent;
+    result.pendingReview += row.pendingReview;
   }
   result.rate = attendanceRate(result);
   result.totalCheckins = result.present + result.late;
