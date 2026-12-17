@@ -107,4 +107,39 @@ describe("buildXlsx", () => {
     );
     expect(files.get("xl/workbook.xml")).toContain('name="A B C D"');
   });
+
+  it("writes accurate local header offsets in the ZIP Central Directory", () => {
+    const bytes = buildXlsx(sheets);
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const decoder = new TextDecoder();
+
+    // Locate End of Central Directory record at the end of the archive.
+    const eocdOffset = bytes.length - 22;
+    expect(view.getUint32(eocdOffset, true)).toBe(0x06054b50);
+    const entryCount = view.getUint16(eocdOffset + 10, true);
+    const cdOffset = view.getUint32(eocdOffset + 16, true);
+    expect(entryCount).toBeGreaterThanOrEqual(8);
+
+    let cursor = cdOffset;
+    const seenOffsets = new Set<number>();
+    for (let i = 0; i < entryCount; i++) {
+      expect(view.getUint32(cursor, true)).toBe(0x02014b50);
+      const nameLen = view.getUint16(cursor + 28, true);
+      const localOffset = view.getUint32(cursor + 42, true);
+      const cdName = decoder.decode(bytes.subarray(cursor + 46, cursor + 46 + nameLen));
+
+      // Every Central Directory offset must point to a distinct Local File Header
+      // whose filename matches the Central Directory entry.
+      expect(seenOffsets.has(localOffset)).toBe(false);
+      seenOffsets.add(localOffset);
+      expect(view.getUint32(localOffset, true)).toBe(0x04034b50);
+      const localNameLen = view.getUint16(localOffset + 26, true);
+      const localName = decoder.decode(
+        bytes.subarray(localOffset + 30, localOffset + 30 + localNameLen)
+      );
+      expect(localName).toBe(cdName);
+
+      cursor += 46 + nameLen;
+    }
+  });
 });

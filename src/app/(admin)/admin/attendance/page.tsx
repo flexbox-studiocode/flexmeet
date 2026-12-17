@@ -2,10 +2,11 @@
 
 import React, { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   FileText,
   KeyRound,
+  Presentation,
   RefreshCw,
   ScanLine,
 } from "lucide-react";
@@ -13,6 +14,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { QrCodeBox } from "@/components/ui/QrCodeBox";
+import { useSessionWindow } from "@/components/attendance/useSessionWindow";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useFlexMeet } from "@/context/FlexMeetContext";
 import { apiErrorMessage } from "@/lib/api/client";
@@ -30,6 +32,7 @@ import {
 } from "@/lib/qr/export";
 
 function AdminAttendanceControlContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const meetingIdParam = searchParams.get("meetingId");
 
@@ -49,16 +52,24 @@ function AdminAttendanceControlContent() {
     null
   );
 
+  const sortedMeetings = useMemo(() => {
+    const priority = { ongoing: 0, scheduled: 1, completed: 2, cancelled: 3 };
+    return [...state.meetings].sort(
+      (a, b) =>
+        priority[a.status] - priority[b.status] ||
+        (priority[a.status] < 2 ? 1 : -1) *
+          (Date.parse(a.startsAt) - Date.parse(b.startsAt))
+    );
+  }, [state.meetings]);
+
+  // A live refresh must never retarget a pending confirmation to another session.
+  const [initialId] = useState(activeMeeting?.id ?? state.meetings[0]?.id);
   const meeting = useMemo(() => {
     if (meetingIdParam) {
       return state.meetings.find((m) => m.id === meetingIdParam) || null;
     }
-    return (
-      activeMeeting ||
-      state.meetings.find((m) => m.id === "mtg-dec05") ||
-      state.meetings[0]
-    );
-  }, [meetingIdParam, state.meetings, activeMeeting]);
+    return state.meetings.find((m) => m.id === initialId) || activeMeeting || state.meetings[0] || null;
+  }, [meetingIdParam, state.meetings, initialId, activeMeeting]);
 
   const session = useMemo(() => {
     if (!meeting) return null;
@@ -67,19 +78,12 @@ function AdminAttendanceControlContent() {
     );
   }, [meeting, state.attendanceSessions]);
 
+  const { open: isOpen, closed: isClosed, early, qrValue } = useSessionWindow(meeting, session);
   const stats = useMemo(() => {
-    if (!meeting) {
-      return {
-        total: 24,
-        present: 15,
-        late: 3,
-        excused: 2,
-        remaining: 4,
-        checkedIn: 18,
-      };
-    }
+    if (!meeting) return null;
+    const participants = new Set(meeting.participantIds);
     const recs = state.attendanceRecords.filter(
-      (r) => r.meetingId === meeting.id
+      (r) => r.meetingId === meeting.id && participants.has(r.userId)
     );
     const present = recs.filter((r) => r.status === "present").length;
     const late = recs.filter((r) => r.status === "late").length;
@@ -90,14 +94,14 @@ function AdminAttendanceControlContent() {
     return { total, present, late, excused, remaining, checkedIn };
   }, [meeting, state.attendanceRecords]);
 
-  if (!meeting) {
+  if (!meeting || !stats) {
     return (
-      <Card className="space-y-4 p-6 text-center text-[14px] text-[#4a5d7a]">
+      <Card className="space-y-4 p-6 text-center text-[14px] text-fb-ink-secondary">
         <p>{meetingIdParam ? "Pertemuan tidak ditemukan." : "Belum ada pertemuan yang dipilih."}</p>
         <div>
           <Link
             href="/admin/meetings"
-            className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-[#d8e2f2] px-4 text-[13px] font-bold text-[#162644] transition-colors hover:bg-[#f3f6fc]"
+            className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-fb-border px-4 text-[13px] font-bold text-fb-ink transition-colors hover:bg-fb-bg"
           >
             Kembali ke jadwal
           </Link>
@@ -106,8 +110,6 @@ function AdminAttendanceControlContent() {
     );
   }
 
-  const isOpen = session?.status === "open";
-  const isClosed = session?.status === "closed";
   const isCancelled = meeting.status === "cancelled";
   const isCompleted = meeting.status === "completed";
   const sessionLabel = isCancelled
@@ -115,7 +117,7 @@ function AdminAttendanceControlContent() {
     : isCompleted || isClosed
       ? "Absensi ditutup"
       : isOpen
-        ? "Absensi dibuka"
+        ? early ? "Menunggu waktu check-in" : "Absensi dibuka"
         : "Belum dibuka";
   const pct =
     stats.total > 0 ? Math.min(100, Math.round((stats.checkedIn / stats.total) * 100)) : 0;
@@ -158,7 +160,6 @@ function AdminAttendanceControlContent() {
     }
   };
 
-  const qrValue = session?.qrCodeValue ?? null;
   const safeFileBase = `flexmeet-qr-${meeting.title
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
@@ -224,15 +225,38 @@ function AdminAttendanceControlContent() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
-          Kontrol absensi
-        </h1>
-        <p className="mt-1 text-[14px] text-[#4a5d7a]">
-          {meeting.title} · {formatDayLongDateNoYear(meeting.startsAt)} ·{" "}
-          {formatTimeRangeWib(meeting.startsAt, meeting.endsAt)}
-        </p>
+      {/* Header + Meeting Switcher */}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0">
+          <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-fb-ink">
+            Kontrol absensi
+          </h1>
+          <p className="mt-1 text-[14px] text-fb-ink-secondary">
+            {meeting.title} · {formatDayLongDateNoYear(meeting.startsAt)} ·{" "}
+            {formatTimeRangeWib(meeting.startsAt, meeting.endsAt)}
+          </p>
+        </div>
+
+        {sortedMeetings.length > 1 && (
+          <label className="block w-full lg:w-[320px]">
+            <span className="sr-only">Pilih pertemuan</span>
+            <select
+              aria-label="Ganti pertemuan"
+              value={meeting.id}
+              onChange={(event) => {
+                setConfirmAction(null);
+                router.push(`/admin/attendance?meetingId=${encodeURIComponent(event.target.value)}`);
+              }}
+              className="h-[42px] w-full rounded-[8px] border border-fb-border bg-white px-3 text-[13.5px] font-medium text-fb-ink transition-colors hover:border-fb-border-strong"
+            >
+              {sortedMeetings.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.title} · {formatDayLongDateNoYear(item.startsAt)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
 
       {/* Status Bar + Primary Session Action */}
@@ -241,7 +265,7 @@ function AdminAttendanceControlContent() {
           <StatusBadge tone={isOpen ? "blue" : "neutral"}>
             {sessionLabel}
           </StatusBadge>
-          <p className="text-[13px] text-[#4a5d7a]">
+          <p className="text-[13px] text-fb-ink-secondary">
             Jendela check-in{" "}
             {formatTimeWib(meeting.checkinOpensAt, false)}–
             {formatTimeWib(meeting.checkinClosesAt)} · terlambat mulai{" "}
@@ -261,50 +285,55 @@ function AdminAttendanceControlContent() {
         ) : isClosed || isCompleted ? (
           <Link
             href={`/admin/records?meetingId=${meeting.id}`}
-            className="self-start sm:self-auto"
+            className="inline-flex h-[40px] items-center justify-center rounded-[8px] bg-fb-navy px-4 text-[13px] font-bold text-white transition-colors hover:bg-fb-navy-hover self-start sm:self-auto"
           >
-            <Button size="sm">Lihat rekap</Button>
+            Lihat rekap
           </Link>
         ) : isCancelled ? null : (
           <Link
             href={`/admin/attendance/open?meetingId=${meeting.id}`}
-            className="self-start sm:self-auto"
+            className="inline-flex h-[40px] items-center justify-center gap-2 rounded-[8px] bg-fb-navy px-4 text-[13px] font-bold text-white transition-colors hover:bg-fb-navy-hover self-start sm:self-auto"
           >
-            <Button size="sm" leftIcon={<ScanLine className="h-4 w-4" />}>
-              Buka absensi
-            </Button>
+            <ScanLine className="h-4 w-4" />
+            <span>Buka absensi</span>
           </Link>
         )}
       </div>
 
       {/* Two-Column Operational Cards — Figma 1:1402 / 1:1992 / 1:1909 */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[400px_1fr] lg:items-start">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
         {/* Left Card: QR check-in + Token cadangan */}
-        <Card className="p-6">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[18px] font-bold text-[#162644]">
+        <Card className="min-w-0 p-4 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[18px] font-bold text-fb-ink">
               QR check-in
             </h2>
-            <StatusBadge tone={isOpen ? "blue" : "neutral"}>
-              {isOpen
-                ? `Berlaku ${formatTimeWib(session?.qrExpiresAt || meeting.checkinClosesAt)}`
-                : "Tidak aktif"}
+            <StatusBadge tone={qrValue ? "blue" : "neutral"}>
+              {qrValue
+                ? `Hingga ${formatTimeWib(session?.qrExpiresAt || meeting.checkinClosesAt)}`
+                : isOpen ? "QR tidak tersedia" : "Tidak aktif"}
             </StatusBadge>
           </div>
 
-          {isOpen && session?.qrCodeValue ? (
+          {qrValue ? (
             <>
               <div className="mt-6 flex flex-col items-center">
-                <QrCodeBox value={session.qrCodeValue} size={184} />
-                <p className="mt-3.5 text-[12.5px] text-[#4a5d7a]">
+                <QrCodeBox value={qrValue} size={224} />
+                <p className="mt-3.5 text-[12.5px] text-fb-ink-secondary">
                   {isMockMode
                     ? "QR demo · tampilkan kepada peserta"
                     : "Tampilkan kode QR kepada peserta"}
                 </p>
+                <Link
+                  href={`/admin/meetings/${meeting.id}/presentation`}
+                  className="mt-4 flex h-[46px] w-full items-center justify-center gap-2 rounded-[8px] bg-fb-navy px-4 text-sm font-bold text-white transition-colors hover:bg-fb-navy-hover"
+                >
+                  <Presentation size={17} aria-hidden /> Tampilkan QR besar
+                </Link>
               </div>
 
               <div className="mt-4">
-                <p className="text-[12px] font-bold text-[#4a5d7a]">
+                <p className="text-[12px] font-bold text-fb-ink-secondary">
                   Unduh QR (siap cetak)
                 </p>
                 <div className="mt-2 grid grid-cols-3 gap-2">
@@ -338,6 +367,22 @@ function AdminAttendanceControlContent() {
                 </div>
               </div>
 
+            </>
+          ) : (
+            <div className="mt-6 flex flex-col items-center rounded-xl bg-fb-slate-soft px-4 py-8 text-center text-fb-ink-secondary">
+              <ScanLine className="size-9" aria-hidden />
+              <p className="mt-4 text-sm">
+                {isCancelled
+                  ? "Pertemuan dibatalkan. QR tidak tersedia."
+                  : isClosed || isCompleted
+                    ? "Check-in telah berakhir"
+                    : isOpen
+                      ? "QR kedaluwarsa atau tidak tersedia. Perbarui untuk melanjutkan."
+                      : "Sesi belum dibuka untuk check-in"}
+              </p>
+            </div>
+          )}
+          {isOpen && (
               <div className="mt-5">
                 <Button
                   variant="secondary"
@@ -353,36 +398,22 @@ function AdminAttendanceControlContent() {
                   />
                   <span>Perbarui QR</span>
                 </Button>
-                <p className="mt-2 text-center text-[11.5px] text-[#4a5d7a]">
+                <p className="mt-2 text-center text-[11.5px] text-fb-ink-secondary">
                   Perbarui QR juga mengganti token cadangan.
                 </p>
               </div>
-            </>
-          ) : (
-            <div className="mt-6 flex flex-col items-center">
-              <div className="flex h-[200px] w-[200px] items-center justify-center rounded-[12px] bg-[#e8eff9] text-[#4a5d7a]">
-                <ScanLine className="h-[34px] w-[34px]" strokeWidth={1.8} />
-              </div>
-              <p className="mt-4 text-[13px] text-[#4a5d7a]">
-                {isCancelled
-                  ? "Pertemuan dibatalkan — QR tidak tersedia."
-                  : isClosed || isCompleted
-                    ? "Check-in telah berakhir"
-                    : "Sesi belum dibuka untuk check-in"}
-              </p>
-            </div>
           )}
 
-          <hr className="my-6 border-[#d8e2f2]" />
+          <hr className="my-6 border-fb-border" />
 
           {/* Token cadangan section */}
           <div>
-            <p className="text-[14px] font-bold text-[#162644]">
+            <p className="text-[14px] font-bold text-fb-ink">
               Token cadangan
             </p>
 
             {!isOpen ? (
-              <p className="mt-1.5 text-[12.5px] text-[#4a5d7a]">
+              <p className="mt-1.5 text-[12.5px] text-fb-ink-secondary">
                 {isCancelled
                   ? "Pertemuan dibatalkan; token tidak tersedia."
                   : isClosed || isCompleted
@@ -390,10 +421,10 @@ function AdminAttendanceControlContent() {
                     : "Buka absensi untuk membuat token cadangan."}
               </p>
             ) : session?.backupTokenVisible && session.backupToken ? (
-              <div className="mt-2.5 flex items-center justify-between gap-3">
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3">
                 <p
                   data-testid="admin-backup-token"
-                  className="text-[24px] font-bold tracking-[0.06em] text-[#162644]"
+                  className="text-[24px] font-bold tracking-[0.06em] text-fb-ink"
                 >
                   {formatTokenDisplay(session.backupToken, state.settings.backupTokenLength)}
                 </p>
@@ -407,8 +438,8 @@ function AdminAttendanceControlContent() {
                 </Button>
               </div>
             ) : (
-              <div className="mt-2 flex items-center justify-between gap-3">
-                <p className="text-[12.5px] text-[#4a5d7a]">
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-[12.5px] text-fb-ink-secondary">
                   Kode ditampilkan saat dibuat.
                 </p>
                 <Button
@@ -427,28 +458,35 @@ function AdminAttendanceControlContent() {
 
         {/* Right Card: Check-in masuk / Hasil akhir */}
         <Card className="p-6">
-          <h2 className="text-[18px] font-bold text-[#162644]">
+          <h2 className="text-[18px] font-bold text-fb-ink">
             {isClosed ? "Hasil akhir" : "Check-in masuk"}
           </h2>
 
-          <p className="mt-3 text-[40px] font-bold leading-none tracking-[-0.02em] text-[#162644]">
+          <p className="mt-3 text-[40px] font-bold leading-none tracking-[-0.02em] text-fb-ink">
             {stats.checkedIn} / {stats.total}
           </p>
-          <p className="mt-2 text-[13px] text-[#4a5d7a]">
+          <p className="mt-2 text-[13px] text-fb-ink-secondary">
             peserta sudah check-in
           </p>
 
           {/* Progress bar */}
-          <div className="mt-4 h-[7px] w-full overflow-hidden rounded-full bg-[#e8eff9]">
+          <div
+            role="progressbar"
+            aria-label="Persentase peserta check-in"
+            aria-valuenow={pct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="mt-4 h-[8px] w-full overflow-hidden rounded-full bg-fb-slate-soft"
+          >
             <div
-              className="h-full rounded-full bg-[#2052a0] transition-all duration-300"
+              className="h-full rounded-full bg-fb-blue transition-all duration-300"
               style={{ width: `${pct}%` }}
             />
           </div>
 
-          <div className="mt-5 divide-y divide-[#d8e2f2] border-t border-[#d8e2f2]">
+          <div className="mt-5 divide-y divide-fb-border border-t border-fb-border">
             <div className="flex items-center justify-between py-3.5">
-              <span className="text-[14px] text-[#162644]">
+              <span className="text-[14px] text-fb-ink">
                 Hadir tepat waktu
               </span>
               <StatusBadge tone="blue" minWidth={false} className="min-w-[44px]">
@@ -456,19 +494,19 @@ function AdminAttendanceControlContent() {
               </StatusBadge>
             </div>
             <div className="flex items-center justify-between py-3.5">
-              <span className="text-[14px] text-[#162644]">Terlambat</span>
+              <span className="text-[14px] text-fb-ink">Terlambat</span>
               <StatusBadge tone="mid" minWidth={false} className="min-w-[44px]">
                 {stats.late}
               </StatusBadge>
             </div>
             <div className="flex items-center justify-between py-3.5">
-              <span className="text-[14px] text-[#162644]">Izin disetujui</span>
+              <span className="text-[14px] text-fb-ink">Izin disetujui</span>
               <StatusBadge tone="neutral" minWidth={false} className="min-w-[44px]">
                 {stats.excused}
               </StatusBadge>
             </div>
             <div className="flex items-center justify-between py-3.5">
-              <span className="text-[14px] text-[#162644]">
+              <span className="text-[14px] text-fb-ink">
                 {isClosed ? "Tidak hadir / menunggu izin" : "Belum check-in"}
               </span>
               <StatusBadge tone="muted" minWidth={false} className="min-w-[44px]">
@@ -480,7 +518,7 @@ function AdminAttendanceControlContent() {
           <div className="mt-5">
             <Link
               href={`/admin/records?meetingId=${meeting.id}`}
-              className="relative flex h-[44px] w-full items-center justify-center rounded-[8px] border border-[#d8e2f2] bg-white px-4 text-[13.5px] font-bold text-[#162644] transition-colors hover:bg-[#f7faff]"
+              className="relative flex h-[44px] w-full items-center justify-center rounded-[8px] border border-fb-border bg-white px-4 text-[13.5px] font-bold text-fb-ink transition-colors hover:bg-slate-50"
             >
               <FileText
                 className="absolute left-4 h-[15px] w-[15px]"
@@ -492,7 +530,7 @@ function AdminAttendanceControlContent() {
         </Card>
       </div>
 
-      {confirmAction && (
+      {isOpen && confirmAction && (
         <ConfirmDialog
           open
           action={
@@ -542,7 +580,7 @@ export default function AdminAttendancePage() {
     <Suspense
       fallback={
         <div className="flex min-h-[40vh] items-center justify-center">
-          <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#d8e2f2] border-t-[#183a71]" />
+          <div className="h-7 w-7 animate-spin rounded-full border-2 border-fb-border border-t-fb-navy" />
         </div>
       }
     >

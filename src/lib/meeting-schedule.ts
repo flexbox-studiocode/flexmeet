@@ -69,6 +69,8 @@ export function validateMeetingSchedule(
       close === open
         ? "Check-in harus ditutup setelah dibuka."
         : "Check-in lintas tengah malam belum didukung.";
+  } else if (close > end) {
+    errors.checkinCloseTime = "Batas check-in tidak boleh melewati waktu selesai pertemuan.";
   }
   if (late < open || late > close) {
     errors.lateAfterTime =

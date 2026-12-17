@@ -55,12 +55,12 @@ export default function AdminCorrectAttendancePage() {
 
   if (!record || !meeting || !user) {
     return (
-      <Card className="space-y-4 p-6 text-center text-[14px] text-[#4a5d7a]">
+      <Card className="space-y-4 p-6 text-center text-[14px] text-fb-ink-secondary">
         <p>Catatan kehadiran tidak ditemukan.</p>
         <div>
           <Link
             href="/admin/records"
-            className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-[#d8e2f2] px-4 text-[13px] font-bold text-[#162644] transition-colors hover:bg-[#f3f6fc]"
+            className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-fb-border px-4 text-[13px] font-bold text-fb-ink transition-colors hover:bg-fb-bg"
           >
             Kembali ke rekap
           </Link>
@@ -90,10 +90,10 @@ export default function AdminCorrectAttendancePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
+        <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-fb-ink">
           Koreksi kehadiran
         </h1>
-        <p className="mt-1 text-[14px] text-[#4a5d7a]">
+        <p className="mt-1 text-[14px] text-fb-ink-secondary">
           {meeting.title} · {formatShortDateYear(meeting.startsAt)} ·{" "}
           {user.name}
         </p>
@@ -101,7 +101,7 @@ export default function AdminCorrectAttendancePage() {
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_310px] lg:items-start">
         <Card className="p-6">
-          <h2 className="text-[18px] font-bold text-[#162644]">
+          <h2 className="text-[18px] font-bold text-fb-ink">
             Ubah status kehadiran
           </h2>
 
@@ -109,7 +109,7 @@ export default function AdminCorrectAttendancePage() {
             <StatusBadge tone={attendanceBadgeTone(record.status)} minWidth={false} className="px-4">
               {attendanceStatusLabel(record.status, "admin")}
             </StatusBadge>
-            <span className="text-[13px] text-[#4a5d7a]">
+            <span className="text-[13px] text-fb-ink-secondary">
               Status saat ini ·{" "}
               {record.checkedInAt
                 ? `Check-in ${checkinMethodLabel(record.checkinMethod)}, ${formatTimeWib(record.checkedInAt)}`
@@ -125,7 +125,7 @@ export default function AdminCorrectAttendancePage() {
             {serverError && (
               <div
                 role="alert"
-                className="rounded-[8px] border border-[#d8e2f2] bg-[#eaf0f9] px-4 py-3 text-[13px] text-[#162644]"
+                className="rounded-[8px] border border-fb-border bg-fb-slate-muted px-4 py-3 text-[13px] text-fb-ink"
               >
                 {serverError}
               </div>
@@ -170,10 +170,10 @@ export default function AdminCorrectAttendancePage() {
         </Card>
 
         <Card className="p-6">
-          <h2 className="text-[18px] font-bold text-[#162644]">
+          <h2 className="text-[18px] font-bold text-fb-ink">
             Dampak perubahan
           </h2>
-          <p className="mt-3 text-[13.5px] leading-relaxed text-[#4a5d7a]">
+          <p className="mt-3 text-[13.5px] leading-relaxed text-fb-ink-secondary">
             Koreksi dicatat bersama nama admin dan waktu perubahan. Streak
             dihitung ulang.
           </p>

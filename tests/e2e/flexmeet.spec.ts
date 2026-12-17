@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import QRCode from "qrcode";
+import { createInitialSeed } from "../../src/mocks/seed";
 
 test.describe("FlexMeet — End-to-End Member & Admin Journeys + Responsive Audit", () => {
   test("Member end-to-end journey: login, QR check-in, duplicate guard, token expired, recap, streak, permissions, profil dihapus", async ({
@@ -26,36 +28,48 @@ test.describe("FlexMeet — End-to-End Member & Admin Journeys + Responsive Audi
     await expect(page.getByRole("heading", { name: "Halo, Nara!" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Sync Tim Mingguan" })).toBeVisible();
 
-    // Navigate to Scan QR -> activate camera -> simulate scan -> success
-    await page.getByRole("link", { name: "Scan QR" }).click();
+    // Validate expired tokens against the mock service, then exercise the
+    // actual image decoder with denied camera permissions.
+    await page.goto("/token");
+    await expect(page.getByRole("heading", { name: "Check-in pakai token" })).toBeVisible();
+    await page.getByLabel(/Token cadangan/).fill("6027 1904");
+    await page.getByRole("button", { name: "Konfirmasi check-in" }).click();
+    await expect(page.locator("#token-error")).toContainText("Token ini sudah kedaluwarsa");
+    await page.goto("/dashboard");
+    await page.getByRole("region", { name: "Pertemuan aktif" }).getByRole("link", { name: "Scan QR" }).click();
     await expect(page).toHaveURL(/\/scan/);
     await expect(page.getByRole("heading", { name: "Pindai kode QR" })).toBeVisible();
 
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "mediaDevices", {
+        value: { getUserMedia: () => Promise.reject(new DOMException("", "NotAllowedError")) },
+      });
+    });
     await page.getByRole("button", { name: "Aktifkan kamera" }).click();
-    await expect(page.getByRole("heading", { name: "Posisikan kode QR" })).toBeVisible();
-
-    await page.getByRole("button", { name: "Simulasikan pemindaian" }).click();
+    await expect(page.locator("main").getByRole("alert")).toContainText("Izin kamera ditolak");
+    const photo = page.getByLabel("Foto kode QR");
+    await photo.setInputFiles({
+      name: "other.png", mimeType: "image/png", buffer: await QRCode.toBuffer("https://example.org"),
+    });
+    await expect(page.locator("main").getByRole("alert")).toContainText("bukan QR absensi");
+    const credential = createInitialSeed().attendanceSessions.find((item) => item.status === "open")!.qrCodeValue!;
+    await photo.setInputFiles({
+      name: "meeting.png", mimeType: "image/png", buffer: await QRCode.toBuffer(credential),
+    });
     await expect(page).toHaveURL(/\/checkin\/success/);
     await expect(page.getByRole("heading", { name: "Check-in berhasil" })).toBeVisible();
-    await expect(page.getByText("Streak bertambah menjadi 5")).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("Streak saat ini · 5 pertemuan")).toBeVisible();
 
     // Re-visiting Scan QR must show duplicate prevention ("Sudah check-in")
     await page.goto("/scan");
     await expect(page.getByRole("heading", { name: "Sudah check-in" })).toBeVisible();
 
-    // Verify edge-case scan screens
-    await page.goto("/scan?state=camera-denied");
-    await expect(page.getByRole("heading", { name: "Kamera tidak diizinkan" })).toBeVisible();
-    await page.goto("/scan?state=closed");
+    // Missing meetings and fabricated receipt URLs cannot produce a success.
+    await page.goto("/scan?meetingId=missing");
     await expect(page.getByRole("heading", { name: "Absensi ditutup" })).toBeVisible();
-    await page.goto("/scan?state=restricted");
-    await expect(page.getByRole("heading", { name: "Akses check-in terbatas" })).toBeVisible();
-
-    // Verify Token & Expired Token state
-    await page.goto("/token");
-    await expect(page.getByRole("heading", { name: "Check-in pakai token" })).toBeVisible();
-    await page.getByRole("button", { name: "Lihat kondisi token kedaluwarsa" }).click();
-    await expect(page.getByText("Token ini sudah kedaluwarsa")).toBeVisible();
+    await page.goto("/checkin/success?method=qr&recordId=missing");
+    await expect(page.getByRole("heading", { name: "Bukti kehadiran tidak ditemukan" })).toBeVisible();
 
     // Verify Rekap Absensi & Streak
     await page.goto("/attendance");
@@ -183,6 +197,7 @@ test.describe("FlexMeet — End-to-End Member & Admin Journeys + Responsive Audi
     await page.goto("/admin/members/usr-nara");
     await expect(page.getByRole("heading", { name: "Kelola anggota" })).toBeVisible();
     await page.getByRole("button", { name: "Tangguhkan akun" }).click();
+    await page.getByRole("button", { name: "Ya, tangguhkan" }).click();
     await expect(page.getByRole("heading", { name: "Akun ditangguhkan" })).toBeVisible();
     await page.getByRole("button", { name: "Aktifkan kembali" }).click();
     await expect(page.getByRole("heading", { name: "Kelola anggota" })).toBeVisible();

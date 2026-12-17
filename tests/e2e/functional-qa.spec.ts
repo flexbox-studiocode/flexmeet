@@ -85,7 +85,7 @@ test.describe("FlexMeet — Comprehensive Functional QA & Regression Suite", () 
     await expect(page).toHaveURL(/\/admin\/dashboard$/);
 
     await page.getByRole("link", { name: /Izin menunggu/i }).click();
-    await expect(page).toHaveURL(/\/admin\/permissions$/);
+    await expect(page).toHaveURL(/\/admin\/permissions(?:\?status=pending)?$/);
     await page.getByLabel("Dashboard Admin FlexBox").first().click();
     await expect(page).toHaveURL(/\/admin\/dashboard$/);
 
@@ -266,10 +266,10 @@ test.describe("FlexMeet — Comprehensive Functional QA & Regression Suite", () 
     await page.goto("/attendance");
     await page.reload();
     await expect(
-      page.locator("table").getByText("Sync Tim Mingguan").first()
+      page.getByRole("main").getByText("Sync Tim Mingguan").first()
     ).toBeVisible();
     await expect(
-      page.locator("table").getByText("Token", { exact: true }).first()
+      page.getByRole("main").getByText(/Token\s*·/).first()
     ).toBeVisible();
 
     // Submit permission with real PNG evidence photo, inspect detail, and withdraw
@@ -300,6 +300,7 @@ test.describe("FlexMeet — Comprehensive Functional QA & Regression Suite", () 
       page.getByRole("heading", { name: "Menunggu tinjauan" })
     ).toBeVisible();
     await page.getByRole("button", { name: "Batalkan pengajuan" }).click();
+    await page.getByRole("button", { name: "Ya, batalkan" }).click();
     await expect(page).toHaveURL(/\/permissions$/);
 
     await page.goto(`/permissions/${submittedId}`);
@@ -323,6 +324,8 @@ test.describe("FlexMeet — Comprehensive Functional QA & Regression Suite", () 
     await loginAs(page, "raka@flexbox.id", "admin12345");
     await expect(page).toHaveURL(/\/admin\/dashboard$/);
 
+    // Fixed WIB clock for seeded meetings. Last 28 days start on 20 Nov.
+    await page.clock.setFixedTime(new Date("2026-12-17T10:00:00+07:00"));
     // 1. DEF-001: /admin/reports range cycle updates KPI cards & bar chart dynamically
     await page.goto("/admin/reports");
     await expect(
@@ -331,23 +334,22 @@ test.describe("FlexMeet — Comprehensive Functional QA & Regression Suite", () 
     const bars4w = await page
       .locator("[role='img']")
       .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
-    expect(bars4w).toHaveLength(4);
-    await expect(page.getByText("4", { exact: true }).first()).toBeVisible();
+    expect(bars4w).toHaveLength(5);
+    await expect(page.getByText("5", { exact: true }).first()).toBeVisible();
 
-    await page.getByRole("button", { name: /Ubah rentang laporan/i }).click();
+    await page.getByRole("button", { name: "8 minggu terakhir" }).click();
     await expect(
       page.getByRole("button", { name: /8 minggu terakhir/i })
-    ).toBeVisible();
+    ).toHaveAttribute("aria-pressed", "true");
     const bars8w = await page
       .locator("[role='img']")
       .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
-    expect(bars8w.length).toBeGreaterThan(4);
-    expect(bars8w.length).toBeLessThanOrEqual(8);
+    expect(bars8w).toHaveLength(7);
 
-    await page.getByRole("button", { name: /Ubah rentang laporan/i }).click();
+    await page.getByRole("button", { name: "Semua periode" }).click();
     await expect(
       page.getByRole("button", { name: /Semua periode/i })
-    ).toBeVisible();
+    ).toHaveAttribute("aria-pressed", "true");
     const barsAll = await page
       .locator("[role='img']")
       .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));

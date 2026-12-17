@@ -41,6 +41,6 @@ describe("generateRecurringOccurrences", () => {
     expect(occs).toHaveLength(3);
     expect(occs[0].dateStr).toBe("2027-01-31");
     expect(occs[1].dateStr).toBe("2027-02-28");
-    expect(occs[2].dateStr).toBe("2027-03-28");
+    expect(occs[2].dateStr).toBe("2027-03-31");
   });
 });

@@ -206,6 +206,7 @@ export const meetings = pgTable(
   },
   (table) => [
     index("meetings_starts_status_idx").on(table.startsAt, table.status),
+    index("meetings_status_ends_idx").on(table.status, table.endsAt),
     index("meetings_series_idx").on(table.seriesId, table.startsAt),
     check("meeting_ends_after_starts", sql`${table.endsAt} > ${table.startsAt}`),
     check(
@@ -242,33 +243,42 @@ export const meetingParticipants = pgTable(
 /* Attendance                                                                 */
 /* -------------------------------------------------------------------------- */
 
-export const attendanceSessions = pgTable("attendance_sessions", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  meetingId: uuid("meeting_id")
-    .notNull()
-    .unique()
-    .references(() => meetings.id, { onDelete: "cascade" }),
-  status: sessionStatusEnum("status").default("not_open").notNull(),
-  openedAt: timestamp("opened_at", { withTimezone: true }),
-  closedAt: timestamp("closed_at", { withTimezone: true }),
-  openedBy: text("opened_by").references(() => user.id, {
-    onDelete: "set null",
-  }),
-  closedBy: text("closed_by").references(() => user.id, {
-    onDelete: "set null",
-  }),
-  checkinOpensAt: timestamp("checkin_opens_at", {
-    withTimezone: true,
-  }).notNull(),
-  checkinClosesAt: timestamp("checkin_closes_at", {
-    withTimezone: true,
-  }).notNull(),
-  lateAfter: timestamp("late_after", { withTimezone: true }).notNull(),
-  backupTokenVisible: boolean("backup_token_visible").default(false).notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .defaultNow()
-    .notNull(),
-});
+export const attendanceSessions = pgTable(
+  "attendance_sessions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    meetingId: uuid("meeting_id")
+      .notNull()
+      .unique()
+      .references(() => meetings.id, { onDelete: "cascade" }),
+    status: sessionStatusEnum("status").default("not_open").notNull(),
+    openedAt: timestamp("opened_at", { withTimezone: true }),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    openedBy: text("opened_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    closedBy: text("closed_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    checkinOpensAt: timestamp("checkin_opens_at", {
+      withTimezone: true,
+    }).notNull(),
+    checkinClosesAt: timestamp("checkin_closes_at", {
+      withTimezone: true,
+    }).notNull(),
+    lateAfter: timestamp("late_after", { withTimezone: true }).notNull(),
+    backupTokenVisible: boolean("backup_token_visible").default(false).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("attendance_sessions_status_closes_idx").on(
+      table.status,
+      table.checkinClosesAt
+    ),
+  ]
+);
 
 export const attendanceCodes = pgTable(
   "attendance_codes",
@@ -472,6 +482,7 @@ export const auditLogs = pgTable(
       table.createdAt
     ),
     index("audit_actor_idx").on(table.actorId, table.createdAt),
+    index("audit_logs_action_created_idx").on(table.action, table.createdAt),
   ]
 );
 

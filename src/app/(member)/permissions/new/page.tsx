@@ -166,17 +166,17 @@ export default function NewPermissionPage() {
       <MemberHeader title="Ajukan izin" backHref="/permissions" />
 
       <main className="px-5 pt-6">
-        <h2 className="text-[29px] font-bold leading-tight tracking-[-0.02em] text-[#162644] lg:text-[26px]">
+        <h1 className="text-[29px] font-bold leading-tight tracking-[-0.02em] text-fb-ink lg:text-[28px]">
           Buat pengajuan
-        </h2>
-        <p className="mt-1.5 text-[14px] text-[#4a5d7a]">
+        </h1>
+        <p className="mt-1.5 text-[14px] text-fb-ink-secondary">
           Admin akan meninjau alasan dan bukti kamu.
         </p>
 
         {serverError && (
           <div
             role="alert"
-            className="mt-4 rounded-[8px] border border-[#d8e2f2] bg-[#eaf0f9] px-4 py-3 text-[13px] text-[#162644]"
+            className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] font-medium text-rose-800"
           >
             {serverError}
           </div>
@@ -194,8 +194,8 @@ export default function NewPermissionPage() {
                 <label
                   className={`flex cursor-pointer items-center rounded-[8px] border px-3.5 py-2.5 text-[13px] font-bold transition-colors ${
                     !isPeriod
-                      ? "border-[#183a71] bg-[#183a71] text-white"
-                      : "border-[#d8e2f2] bg-white text-[#162644] hover:bg-[#f7faff]"
+                      ? "border-fb-navy bg-fb-navy text-white"
+                      : "border-fb-border bg-white text-fb-ink hover:bg-slate-50"
                   }`}
                 >
                   <input
@@ -215,8 +215,8 @@ export default function NewPermissionPage() {
                 <label
                   className={`flex cursor-pointer items-center rounded-[8px] border px-3.5 py-2.5 text-[13px] font-bold transition-colors ${
                     isPeriod
-                      ? "border-[#183a71] bg-[#183a71] text-white"
-                      : "border-[#d8e2f2] bg-white text-[#162644] hover:bg-[#f7faff]"
+                      ? "border-fb-navy bg-fb-navy text-white"
+                      : "border-fb-border bg-white text-fb-ink hover:bg-slate-50"
                   }`}
                 >
                   <input
@@ -307,8 +307,8 @@ export default function NewPermissionPage() {
           </div>
 
           {/* Evidence + submit sidebar */}
-          <div className="mt-5 space-y-2 lg:col-span-1 lg:mt-0 lg:rounded-[10px] lg:border lg:border-[#d8e2f2] lg:bg-white lg:p-5">
-            <span className="block text-[13px] font-bold text-[#162644]">
+          <div className="mt-5 space-y-2 lg:col-span-1 lg:mt-0 lg:rounded-[10px] lg:border lg:border-fb-border lg:bg-white lg:p-5">
+            <span className="block text-[13px] font-bold text-fb-ink">
               Foto bukti (opsional)
             </span>
             <input
@@ -320,36 +320,46 @@ export default function NewPermissionPage() {
             />
 
             {evidenceName ? (
-              <div className="flex items-center justify-between rounded-[8px] border border-[#d8e2f2] bg-white px-3.5 py-3">
-                <div className="min-w-0">
-                  <p className="truncate text-[13px] font-bold text-[#162644]">
-                    {evidenceName}
-                  </p>
-                  <p className="text-[11.5px] text-[#4a5d7a]">
-                    Lampiran siap dikirim secara privat
-                  </p>
+              <div className="overflow-hidden rounded-xl border border-fb-border bg-white">
+                {evidencePreviewUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={evidencePreviewUrl}
+                    alt={`Pratinjau ${evidenceName}`}
+                    className="max-h-[180px] w-full bg-fb-slate-soft object-contain"
+                  />
+                )}
+                <div className="flex items-center justify-between gap-2 border-t border-fb-border px-3.5 py-2.5">
+                  <div className="min-w-0">
+                    <p className="truncate text-[13px] font-bold text-fb-ink">
+                      {evidenceName}
+                    </p>
+                    <p className="text-[11.5px] text-fb-ink-secondary">
+                      Lampiran siap dikirim secara privat
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEvidenceName(null);
+                      setEvidencePreviewUrl(null);
+                      if (fileInputRef.current) fileInputRef.current.value = "";
+                    }}
+                    aria-label="Hapus foto bukti"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-fb-slate-soft text-fb-ink hover:bg-slate-200 cursor-pointer"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEvidenceName(null);
-                    setEvidencePreviewUrl(null);
-                    if (fileInputRef.current) fileInputRef.current.value = "";
-                  }}
-                  aria-label="Hapus foto bukti"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-[#e8eff9] text-[#162644] hover:bg-[#dce7f7] cursor-pointer"
-                >
-                  <X className="h-4 w-4" />
-                </button>
               </div>
             ) : (
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="relative flex h-[46px] w-full items-center justify-center rounded-[8px] border border-[#d8e2f2] bg-white px-4 text-[14px] font-bold text-[#162644] transition-colors hover:bg-[#f7faff] cursor-pointer"
+                className="relative flex h-[46px] w-full items-center justify-center rounded-[8px] border border-fb-border bg-white px-4 text-[14px] font-bold text-fb-ink transition-colors hover:bg-slate-50 cursor-pointer"
               >
                 <Upload
-                  className="absolute left-4 h-[15px] w-[15px] text-[#162644]"
+                  className="absolute left-4 h-[15px] w-[15px] text-fb-ink"
                   strokeWidth={2}
                 />
                 <span>Pilih foto</span>
@@ -361,7 +371,7 @@ export default function NewPermissionPage() {
                 {fileError}
               </p>
             )}
-            <p className="text-[12px] text-[#4a5d7a]">
+            <p className="text-[12px] text-fb-ink-secondary">
               Foto hanya dapat diakses oleh kamu dan admin.
             </p>
 
@@ -388,14 +398,14 @@ export default function NewPermissionPage() {
             description="Pengajuan izin kamu sudah diterima dan menunggu peninjauan Admin."
           >
             <div className="space-y-4">
-              <div className="rounded-[10px] border border-[#d8e2f2] bg-[#f8fbff] px-4 py-3.5">
-                <p className="text-[12px] font-bold uppercase tracking-[0.04em] text-[#4a5d7a]">
+              <div className="rounded-[10px] border border-fb-border bg-slate-50 px-4 py-3.5">
+                <p className="text-[12px] font-bold uppercase tracking-[0.04em] text-fb-ink-secondary">
                   Tipe
                 </p>
-                <p className="mt-0.5 text-[14px] font-bold text-[#162644]">
+                <p className="mt-0.5 text-[14px] font-bold text-fb-ink">
                   {submitted.type === "period" ? "Izin periode" : "Izin pertemuan"}
                 </p>
-                <p className="mt-1 text-[13px] text-[#4a5d7a]">{submitted.label}</p>
+                <p className="mt-1 text-[13px] text-fb-ink-secondary">{submitted.label}</p>
                 <div className="mt-2.5">
                   <StatusBadge tone="mid">Menunggu</StatusBadge>
                 </div>

@@ -7,6 +7,7 @@ import { Avatar } from "@/components/ui/Card";
 import { Card } from "@/components/ui/Card";
 import { accountStatusLabel } from "@/lib/format";
 import { ID1_MM } from "@/lib/card/export";
+import { usePrivateImage } from "@/lib/api/private-image";
 import type { UserAccount } from "@/lib/types";
 
 interface MemberIdentityCardProps {
@@ -29,7 +30,7 @@ export function MemberIdentityCard({ memberId }: MemberIdentityCardProps) {
 
   if (!member) {
     return (
-      <Card className="p-6 text-center text-[14px] text-[#4a5d7a]">
+      <Card className="p-6 text-center text-[14px] text-fb-ink-secondary">
         Data anggota tidak ditemukan.
       </Card>
     );
@@ -45,7 +46,7 @@ export function MemberIdentityCard({ memberId }: MemberIdentityCardProps) {
     <div className="space-y-4">
       <FrontCard member={member} />
       <BackCard member={member} issuedDate={issuedDate} />
-      <p className="text-center text-[11px] text-[#4a5d7a]">
+      <p className="text-center text-[11px] text-fb-ink-secondary">
         Ukuran ID-1 landscape · {ID1_MM.width} × {ID1_MM.height} mm
       </p>
     </div>
@@ -53,9 +54,10 @@ export function MemberIdentityCard({ memberId }: MemberIdentityCardProps) {
 }
 
 function FrontCard({ member }: { member: UserAccount }) {
+  const { src: avatarSrc } = usePrivateImage(member.avatarUrl, member.updatedAt);
   return (
     <div
-      className="relative aspect-[85.6/53.98] w-full overflow-hidden rounded-[14px] bg-gradient-to-br from-[#1e4a9e] via-[#183a71] to-[#0d1b33] p-4 text-white shadow-lg"
+      className="relative aspect-[85.6/53.98] w-full overflow-hidden rounded-[14px] bg-gradient-to-br from-[#1e4484] via-[#162c52] to-[#0d1b33] p-4 text-white shadow-lg"
       aria-label="Sisi depan kartu identitas"
     >
       {/* Decorative geometric stripes */}
@@ -63,15 +65,17 @@ function FrontCard({ member }: { member: UserAccount }) {
       <div className="pointer-events-none absolute -bottom-20 -left-10 h-[140px] w-[140px] rounded-full bg-white/5" />
 
       <div className="relative flex items-start justify-between">
-        <BrandLogo size="sm" />
+        <div className="inline-flex items-center rounded-lg bg-white/95 px-2.5 py-1 shadow-xs">
+          <BrandLogo size="sm" />
+        </div>
       </div>
 
       <div className="relative mt-2 flex items-center gap-3">
-        <div className="flex h-[64px] w-[64px] shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white/70 bg-[#2052a0]">
-          {member.avatarUrl ? (
+        <div className="flex h-[64px] w-[64px] shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white/70 bg-fb-blue">
+          {avatarSrc ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={member.avatarUrl}
+              src={avatarSrc}
               alt={`Foto ${member.name}`}
               className="h-full w-full object-cover"
             />
@@ -83,7 +87,7 @@ function FrontCard({ member }: { member: UserAccount }) {
           <p className="truncate text-[16px] font-bold leading-tight text-white">
             {member.name}
           </p>
-          <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#bedaff]">
+          <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-fb-blue-light">
             FlexBox Member
           </p>
         </div>
@@ -98,7 +102,7 @@ function FrontCard({ member }: { member: UserAccount }) {
             {member.memberCode || "—"}
           </p>
         </div>
-        <span className="rounded-full bg-[#bedaff] px-2.5 py-0.5 text-[10px] font-bold text-[#162644]">
+        <span className="rounded-full bg-fb-blue-light px-2.5 py-0.5 text-[10px] font-bold text-fb-ink">
           {accountStatusLabel(member.accountStatus)}
         </span>
       </div>
@@ -115,7 +119,7 @@ function BackCard({
 }) {
   return (
     <div
-      className="relative aspect-[85.6/53.98] w-full overflow-hidden rounded-[14px] bg-gradient-to-br from-[#0d1b33] via-[#183a71] to-[#1e4a9e] p-4 text-white shadow-lg"
+      className="relative aspect-[85.6/53.98] w-full overflow-hidden rounded-[14px] bg-gradient-to-br from-[#0d1b33] via-[#162c52] to-[#1e4484] p-4 text-white shadow-lg"
       aria-label="Sisi belakang kartu identitas"
     >
       <div className="pointer-events-none absolute inset-0 opacity-20 [background-image:repeating-linear-gradient(45deg,transparent,transparent_10px,rgba(255,255,255,0.08)_10px,rgba(255,255,255,0.08)_20px)]" />
@@ -148,7 +152,7 @@ function BackCard({
         </div>
 
         <div className="flex items-center justify-between">
-          <p className="text-[10px] font-semibold text-[#bedaff]">
+          <p className="text-[10px] font-semibold text-fb-blue-light">
             FlexBox Studio · Kartu Anggota
           </p>
           <p className="text-[9px] text-[#9db4d6]">

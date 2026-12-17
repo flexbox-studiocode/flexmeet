@@ -57,6 +57,7 @@ describe("Reports summary and trend computation", () => {
       late: 0,
       excused: 0,
       absent: 0,
+      pendingReview: 0,
       finishedMeetings: 0,
     });
     expect(computeReportTrend([], [], "4weeks")).toEqual([]);
@@ -74,7 +75,7 @@ describe("Reports summary and trend computation", () => {
       makeRecord("r2", "m1", "u2", "absent"),
       makeRecord("r3", "m2", "u1", "present"),
     ];
-    const summary = computeReportSummary(meetings, records, "all");
+    const summary = computeReportSummary(meetings, records, "all", new Date("2026-12-20"));
     expect(summary).toEqual({
       rate: 50,
       totalCheckins: 1,
@@ -82,11 +83,13 @@ describe("Reports summary and trend computation", () => {
       late: 0,
       excused: 0,
       absent: 1,
+      pendingReview: 0,
       finishedMeetings: 1,
     });
   });
 
-  it("slices latest 4 or 8 meetings vs all months accurately", () => {
+  it("uses WIB calendar ranges independently of the number of meetings", () => {
+    const now = new Date("2026-12-20T12:00:00+07:00");
     const meetings = Array.from({ length: 10 }, (_, idx) => {
       const month = idx < 5 ? "11" : "12";
       const day = String((idx % 5) * 4 + 2).padStart(2, "0");
@@ -98,21 +101,21 @@ describe("Reports summary and trend computation", () => {
       makeRecord(`r-${m.id}-2`, m.id, "u2", idx >= 6 ? "late" : "absent"),
     ]);
 
-    expect(selectMeetingsForRange(meetings, "4weeks")).toHaveLength(4);
-    expect(selectMeetingsForRange(meetings, "8weeks")).toHaveLength(8);
-    expect(selectMeetingsForRange(meetings, "all")).toHaveLength(10);
+    expect(selectMeetingsForRange(meetings, "4weeks", now)).toHaveLength(5);
+    expect(selectMeetingsForRange(meetings, "8weeks", now)).toHaveLength(10);
+    expect(selectMeetingsForRange(meetings, "all", now)).toHaveLength(10);
 
-    const summary4w = computeReportSummary(meetings, records, "4weeks");
-    expect(summary4w.finishedMeetings).toBe(4);
-    expect(summary4w.rate).toBe(100);
+    const summary4w = computeReportSummary(meetings, records, "4weeks", now);
+    expect(summary4w.finishedMeetings).toBe(5);
+    expect(summary4w.rate).toBe(90);
     expect(summary4w.late).toBe(4);
 
-    const trend4w = computeReportTrend(meetings, records, "4weeks");
-    expect(trend4w).toHaveLength(4);
-    expect(trend4w.every((b) => b.pct === 100)).toBe(true);
+    const trend4w = computeReportTrend(meetings, records, "4weeks", now);
+    expect(trend4w).toHaveLength(5);
+    expect(trend4w.map(b => b.pct)).toEqual([50, 100, 100, 100, 100]);
     expect(trend4w.at(-1)?.highlight).toBe(true);
 
-    const trendAll = computeReportTrend(meetings, records, "all");
+    const trendAll = computeReportTrend(meetings, records, "all", now);
     expect(trendAll.map((b) => b.label)).toEqual(["Nov", "Des"]);
     expect(trendAll[0]?.pct).toBe(50);
     expect(trendAll[1]?.pct).toBe(90);
@@ -130,4 +133,24 @@ describe("Token display formatters for 6-12 digits", () => {
     expect(formatTokenSpaced("1234567890", 10)).toBe("1 2 3 4 5 6 7 8 9 0");
     expect(formatTokenSpaced("123456789012", 12)).toBe("1 2 3 4 5 6 7 8 9 0 1 2");
   });
+});
+
+it("matches report and chart exclusions at the WIB date boundary", () => {
+  const now = new Date("2026-12-28T10:00:00+07:00");
+  const meetings = [
+    makeMeeting("out", "2026-11-30T16:59:59Z"),
+    makeMeeting("in", "2026-11-30T17:00:00Z"),
+    makeMeeting("live", "2026-12-05T00:00:00Z", "ongoing"),
+    { ...makeMeeting("optional", "2026-12-05T00:00:00Z"), isRequired: false },
+    makeMeeting("future", "2026-12-28T04:00:00Z"),
+  ];
+  const records = [
+    makeRecord("1", "in", "u1", "late"),
+    makeRecord("2", "in", "u2", "excused"),
+    makeRecord("3", "in", "u3", "pending_review"),
+    makeRecord("4", "in", "other", "absent"),
+  ];
+  expect(selectMeetingsForRange(meetings, "4weeks", now).map(m => m.id)).toEqual(["in"]);
+  expect(computeReportSummary(meetings, records, "4weeks", now).rate).toBe(100);
+  expect(computeReportTrend(meetings, records, "4weeks", now)[0].pct).toBe(100);
 });

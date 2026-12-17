@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import { useMemo } from "react";
 import QRCode from "qrcode";
 
 interface QrCodeBoxProps {
@@ -8,49 +8,37 @@ interface QrCodeBoxProps {
   size?: number;
 }
 
-/**
- * Generates a real scannable SVG QR code styled in FlexBox's deep navy (#162644)
- * matching Figma screen "Kontrol absensi · Aktif" (1:1402).
- */
 export function QrCodeBox({ value, size = 196 }: QrCodeBoxProps) {
-  const [svgMarkup, setSvgMarkup] = useState<string>("");
+  // A new credential replaces the old matrix in the same render. Four white
+  // modules around the symbol keep the finder patterns distinct on projectors.
+  const matrix = useMemo(() => {
+    try {
+      const { modules } = QRCode.create(value, { errorCorrectionLevel: "M" });
+      let path = "";
+      for (let row = 0; row < modules.size; row++) {
+        for (let col = 0; col < modules.size; col++) {
+          if (modules.get(row, col)) path += `M${col + 4} ${row + 4}h1v1h-1z`;
+        }
+      }
+      return { path, side: modules.size + 8 };
+    } catch {
+      return null;
+    }
+  }, [value]);
 
-  useEffect(() => {
-    let active = true;
-    QRCode.toString(value, {
-      type: "svg",
-      margin: 1,
-      width: size,
-      color: {
-        dark: "#162644",
-        light: "#ffffff",
-      },
-    })
-      .then((svg) => {
-        if (active) setSvgMarkup(svg);
-      })
-      .catch(() => {
-        // keep empty on error
-      });
-    return () => {
-      active = false;
-    };
-  }, [value, size]);
+  if (!matrix) return <p role="alert">QR gagal dibuat. Perbarui QR atau gunakan token.</p>;
 
   return (
     <div
-      className="mx-auto flex items-center justify-center rounded-[10px] border border-[#d8e2f2] bg-white p-3"
-      style={{ width: size + 24, height: size + 24 }}
+      className="mx-auto aspect-square max-w-full overflow-hidden rounded-xl border border-fb-border bg-white"
+      style={{ width: size + 24 }}
+      role="img"
       aria-label="Kode QR Absensi"
     >
-      {svgMarkup ? (
-        <div
-          className="h-full w-full [&>svg]:h-full [&>svg]:w-full"
-          dangerouslySetInnerHTML={{ __html: svgMarkup }}
-        />
-      ) : (
-        <div className="h-full w-full animate-pulse rounded bg-[#e8eff9]" />
-      )}
+      <svg className="block h-full w-full" viewBox={`0 0 ${matrix.side} ${matrix.side}`} shapeRendering="crispEdges" aria-hidden>
+        <rect width={matrix.side} height={matrix.side} fill="#fff" />
+        <path d={matrix.path} fill="#162c52" />
+      </svg>
     </div>
   );
 }

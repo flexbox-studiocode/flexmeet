@@ -40,6 +40,7 @@ export async function GET(
       headers: {
         "Content-Type": stored.mimeType,
         "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
       },
     });
   } catch (err) {

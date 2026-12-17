@@ -40,9 +40,24 @@ async function signIn(
   password: string
 ) {
   await page.goto("/login");
+  const submit = page.getByRole("button", { name: "Masuk", exact: true });
+  await expect(submit).toBeEnabled();
   await page.getByLabel("Email").fill(email);
   await page.getByRole("textbox", { name: /kata sandi/i }).fill(password);
-  await page.getByRole("button", { name: "Masuk", exact: true }).click();
+  await submit.click();
+}
+
+async function authHeaders(
+  page: import("@playwright/test").Page
+): Promise<Record<string, string>> {
+  const token = await page.evaluate(() =>
+    sessionStorage.getItem("flexmeet_bearer_token_v1")
+  );
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+function futureDateIso(daysAhead = 1): string {
+  return jakartaTodayIso(new Date(Date.now() + daysAhead * 24 * 60 * 60 * 1000));
 }
 
 test.describe("FlexMeet real HTTP runtime (no credentials needed)", () => {
@@ -138,6 +153,7 @@ test.describe("Meeting creation and WIB calendar (real HTTP)", () => {
     page,
   }) => {
     const title = `Rapat Regresi ${Date.now()}`;
+    const tomorrow = futureDateIso(1);
     await page.goto("/admin/meetings/new");
 
     const dateInput = page.locator("#mtg-date");
@@ -145,6 +161,7 @@ test.describe("Meeting creation and WIB calendar (real HTTP)", () => {
     await expect(dateInput).toHaveAttribute("min", jakartaTodayIso());
 
     await page.locator("#mtg-title").fill(title);
+    await dateInput.fill(tomorrow);
     await page.locator("#mtg-start").fill("09:00");
     await page.locator("#mtg-end").fill("10:00");
     await page.locator("#mtg-open").fill("08:55");
@@ -156,13 +173,16 @@ test.describe("Meeting creation and WIB calendar (real HTTP)", () => {
     await expect(page).toHaveURL(/\/admin\/meetings$/);
     await expect(page.getByText(title).first()).toBeVisible();
 
-    const snapshot = await (await page.request.get("/api/bootstrap")).json();
+    const headers = await authHeaders(page);
+    const snapshot = await (
+      await page.request.get("/api/bootstrap", { headers })
+    ).json();
     const created = snapshot.meetings.find(
       (m: { title: string }) => m.title === title
     );
     expect(created).toBeTruthy();
     expect(created.startsAt).toBe(
-      new Date(`${jakartaTodayIso()}T09:00:00+07:00`).toISOString()
+      new Date(`${tomorrow}T09:00:00+07:00`).toISOString()
     );
     expect(created.status).toBe("scheduled");
     expect(snapshot.attendanceSessions.some(
@@ -174,8 +194,18 @@ test.describe("Meeting creation and WIB calendar (real HTTP)", () => {
     page,
   }) => {
     const yesterday = jakartaTodayIso(new Date(Date.now() - 24 * 60 * 60 * 1000));
+    const headers = await authHeaders(page);
+    const snapshot = await (
+      await page.request.get("/api/bootstrap", { headers })
+    ).json();
+    const member = snapshot.users.find(
+      (u: { role: string }) => u.role === "member"
+    );
     const res = await page.request.post("/api/admin/meetings", {
-      data: meetingPayload(`Rapat Lampau ${Date.now()}`, yesterday),
+      headers,
+      data: meetingPayload(`Rapat Lampau ${Date.now()}`, yesterday, {
+        participantIds: member ? [member.id] : [],
+      }),
     });
     expect(res.status()).toBe(422);
     expect((await res.json()).code).toBe("PAST_DATE_NOT_ALLOWED");
@@ -203,13 +233,23 @@ test.describe("Meeting creation and WIB calendar (real HTTP)", () => {
   test("recurring series is created and end-before-start is rejected", async ({
     page,
   }) => {
-    const today = jakartaTodayIso();
+    const headers = await authHeaders(page);
+    const snapshot = await (
+      await page.request.get("/api/bootstrap", { headers })
+    ).json();
+    const member = snapshot.users.find(
+      (u: { role: string }) => u.role === "member"
+    );
+    expect(member).toBeTruthy();
+
+    const tomorrow = futureDateIso(1);
     const bad = await page.request.post("/api/admin/meeting-series", {
+      headers,
       data: {
         title: "Seri Salah",
         frequency: "weekly",
         interval: 1,
-        startDate: today,
+        startDate: tomorrow,
         endDate: jakartaTodayIso(new Date(Date.now() - 24 * 60 * 60 * 1000)),
         startTime: "09:00",
         endTime: "10:00",
@@ -217,7 +257,7 @@ test.describe("Meeting creation and WIB calendar (real HTTP)", () => {
         checkinCloseTime: "09:20",
         lateAfterTime: "09:10",
         countsForStreak: true,
-        participantIds: [],
+        participantIds: [member.id],
       },
     });
     expect(bad.status()).toBe(422);
@@ -225,19 +265,20 @@ test.describe("Meeting creation and WIB calendar (real HTTP)", () => {
 
     const title = `Seri Regresi ${Date.now()}`;
     const ok = await page.request.post("/api/admin/meeting-series", {
+      headers,
       data: {
         title,
         frequency: "weekly",
         interval: 1,
-        startDate: today,
-        endDate: today,
+        startDate: tomorrow,
+        endDate: tomorrow,
         startTime: "09:00",
         endTime: "10:00",
         checkinOpenTime: "08:55",
         checkinCloseTime: "09:20",
         lateAfterTime: "09:10",
         countsForStreak: true,
-        participantIds: [],
+        participantIds: [member.id],
       },
     });
     expect(ok.status()).toBe(201);
@@ -256,7 +297,7 @@ test.describe("Meeting authorization (real HTTP)", () => {
   test("guest gets 401 and member gets 403", async ({ page, browser }) => {
     const guest = await browser.newContext();
     const guestRes = await guest.request.post("/api/admin/meetings", {
-      data: meetingPayload(`Tamu ${Date.now()}`, jakartaTodayIso()),
+      data: meetingPayload(`Tamu ${Date.now()}`, futureDateIso(1)),
     });
     expect(guestRes.status()).toBe(401);
     await guest.close();
@@ -264,7 +305,8 @@ test.describe("Meeting authorization (real HTTP)", () => {
     await signIn(page, memberEmail!, memberPassword!);
     await expect(page).toHaveURL(/\/dashboard/);
     const memberRes = await page.request.post("/api/admin/meetings", {
-      data: meetingPayload(`Anggota ${Date.now()}`, jakartaTodayIso()),
+      headers: await authHeaders(page),
+      data: meetingPayload(`Anggota ${Date.now()}`, futureDateIso(1)),
     });
     expect(memberRes.status()).toBe(403);
     expect((await memberRes.json()).code).toBe("FORBIDDEN");
@@ -285,11 +327,12 @@ test.describe("Session lifecycle regressions (real HTTP)", () => {
     await signIn(page, adminEmail!, adminPassword!);
     await expect(page).toHaveURL(/\/admin\/dashboard/);
 
-    const res = await page.request.post("/api/auth/sign-out");
-    expect(res.status()).toBe(200);
+    const headers = await authHeaders(page);
+    await page.getByRole("button", { name: "Keluar dari akun admin" }).click();
+    await expect(page).toHaveURL(/\/login/);
 
-    // The cookie must be gone: a protected call is unauthenticated again.
-    const bootstrap = await page.request.get("/api/bootstrap");
+    // The revoked bearer token must no longer authenticate protected routes.
+    const bootstrap = await page.request.get("/api/bootstrap", { headers });
     expect(bootstrap.status()).toBe(401);
 
     await page.goto("/admin/dashboard");
@@ -303,7 +346,9 @@ test.describe("Session lifecycle regressions (real HTTP)", () => {
     await signIn(page, memberEmail!, memberPassword!);
     await expect(page).toHaveURL(/\/dashboard/);
 
-    const bootstrapRes = await page.request.get("/api/bootstrap");
+    const bootstrapRes = await page.request.get("/api/bootstrap", {
+      headers: await authHeaders(page),
+    });
     expect(bootstrapRes.status()).toBe(200);
     const snapshot = await bootstrapRes.json();
     expect(snapshot.users).toHaveLength(1);
@@ -326,7 +371,10 @@ test.describe("Session lifecycle regressions (real HTTP)", () => {
     await signIn(page, adminEmail!, adminPassword!);
     await expect(page).toHaveURL(/\/admin\/dashboard/);
 
-    const snapshot = await (await page.request.get("/api/bootstrap")).json();
+    const headers = await authHeaders(page);
+    const snapshot = await (
+      await page.request.get("/api/bootstrap", { headers })
+    ).json();
     const member = snapshot.users.find(
       (u: { role: string }) => u.role === "member"
     );
@@ -334,13 +382,16 @@ test.describe("Session lifecycle regressions (real HTTP)", () => {
 
     const title = `Duplikat Peserta ${Date.now()}`;
     const res = await page.request.post("/api/admin/meetings", {
-      data: meetingPayload(title, jakartaTodayIso(), {
+      headers,
+      data: meetingPayload(title, futureDateIso(1), {
         participantIds: [member.id, member.id, member.id],
       }),
     });
     expect(res.status()).toBe(201);
 
-    const after = await (await page.request.get("/api/bootstrap")).json();
+    const after = await (
+      await page.request.get("/api/bootstrap", { headers })
+    ).json();
     const created = after.meetings.find(
       (m: { title: string }) => m.title === title
     );
@@ -356,30 +407,40 @@ test.describe("Session lifecycle regressions (real HTTP)", () => {
     await signIn(page, adminEmail!, adminPassword!);
     await expect(page).toHaveURL(/\/admin\/dashboard/);
 
-    const snapshot = await (await page.request.get("/api/bootstrap")).json();
+    const adminHeaders = await authHeaders(page);
+    const snapshot = await (
+      await page.request.get("/api/bootstrap", { headers: adminHeaders })
+    ).json();
     const member = snapshot.users.find(
       (u: { email: string }) => u.email === memberEmail
     );
     expect(member).toBeTruthy();
 
+    const today = jakartaTodayIso();
     const title = `Rotasi QR ${Date.now()}`;
     const created = await (
       await page.request.post("/api/admin/meetings", {
-        data: meetingPayload(title, jakartaTodayIso(), {
+        headers: adminHeaders,
+        data: meetingPayload(title, today, {
+          startTime: "00:05",
+          endTime: "23:55",
+          checkinOpenTime: "00:01",
+          lateAfterTime: "23:45",
+          checkinCloseTime: "23:50",
           participantIds: [member.id],
         }),
       })
     ).json();
 
-    const now = Date.now();
     const opened = await page.request.post(
       `/api/admin/meetings/${created.id}/session/open`,
       {
+        headers: adminHeaders,
         data: {
-          checkinOpensAt: new Date(now - 5 * 60_000).toISOString(),
-          checkinClosesAt: new Date(now + 30 * 60_000).toISOString(),
-          lateAfter: new Date(now + 10 * 60_000).toISOString(),
-          qrExpiresAt: new Date(now + 20 * 60_000).toISOString(),
+          checkinOpensAt: `${today}T00:01:00+07:00`,
+          checkinClosesAt: `${today}T23:50:00+07:00`,
+          lateAfter: `${today}T23:45:00+07:00`,
+          qrExpiresAt: `${today}T23:50:00+07:00`,
         },
       }
     );
@@ -388,14 +449,16 @@ test.describe("Session lifecycle regressions (real HTTP)", () => {
 
     const firstToken = await (
       await page.request.post(
-        `/api/admin/meetings/${created.id}/session/token`
+        `/api/admin/meetings/${created.id}/session/token`,
+        { headers: adminHeaders }
       )
     ).json();
     expect(firstToken.backupToken).toMatch(/^\d{6,12}$/);
 
     const rotated = await (
       await page.request.post(
-        `/api/admin/meetings/${created.id}/session/qr/regenerate`
+        `/api/admin/meetings/${created.id}/session/qr/regenerate`,
+        { headers: adminHeaders }
       )
     ).json();
     expect(rotated.qrCodeValue).not.toBe(firstSession.qrCodeValue);
@@ -403,7 +466,8 @@ test.describe("Session lifecycle regressions (real HTTP)", () => {
 
     const secondToken = await (
       await page.request.post(
-        `/api/admin/meetings/${created.id}/session/token`
+        `/api/admin/meetings/${created.id}/session/token`,
+        { headers: adminHeaders }
       )
     ).json();
     expect(secondToken.backupToken).not.toBe(firstToken.backupToken);
@@ -412,19 +476,25 @@ test.describe("Session lifecycle regressions (real HTTP)", () => {
     const memberPage = await memberContext.newPage();
     await signIn(memberPage, memberEmail!, memberPassword!);
     await expect(memberPage).toHaveURL(/\/dashboard/);
+    const memberHeaders = await authHeaders(memberPage);
 
     const oldQr = await memberPage.request.post("/api/attendance/check-in/qr", {
+      headers: memberHeaders,
       data: { qrCredential: firstSession.qrCodeValue, meetingId: created.id },
     });
     expect(oldQr.status()).toBeGreaterThanOrEqual(400);
 
     const oldToken = await memberPage.request.post(
       "/api/attendance/check-in/token",
-      { data: { token: firstToken.backupToken, meetingId: created.id } }
+      {
+        headers: memberHeaders,
+        data: { token: firstToken.backupToken, meetingId: created.id },
+      }
     );
     expect(oldToken.status()).toBeGreaterThanOrEqual(400);
 
     const newQr = await memberPage.request.post("/api/attendance/check-in/qr", {
+      headers: memberHeaders,
       data: { qrCredential: rotated.qrCodeValue, meetingId: created.id },
     });
     expect(newQr.status()).toBe(200);

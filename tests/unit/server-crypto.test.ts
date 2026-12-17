@@ -37,6 +37,13 @@ describe("crypto", () => {
     expect(decryptSecret(ciphertext)).toEqual("FLEXBOX-QR-XYZ");
   });
 
+  it("invalidates the derived encryption key if the secret rotates", () => {
+    const ciphertext = encryptSecret("secret-value");
+    process.env.BETTER_AUTH_SECRET = "new-unit-test-secret-key";
+    expect(() => decryptSecret(ciphertext)).toThrow();
+    expect(decryptSecret(encryptSecret("rotated"))).toEqual("rotated");
+  });
+
   it("rejects a tampered ciphertext", () => {
     const ciphertext = encryptSecret("secret-value");
     const parts = ciphertext.split(":");

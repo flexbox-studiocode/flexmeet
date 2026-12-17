@@ -161,10 +161,10 @@ export function TimePicker24({ value, onChange, className = "", disabled, ...pro
   };
 
   const optionClass = (isSelected: boolean) =>
-    `h-[36px] rounded-[6px] text-[13px] tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2052a0] ${
+    `h-[36px] rounded-[6px] text-[13px] tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-fb-blue ${
       isSelected
-        ? "bg-[#183a71] font-bold text-white"
-        : "bg-[#f3f6fc] text-[#162644] hover:bg-[#e8eff9]"
+        ? "bg-fb-navy font-bold text-white"
+        : "bg-fb-bg text-fb-ink hover:bg-fb-slate-soft"
     }`;
 
   return (
@@ -186,7 +186,7 @@ export function TimePicker24({ value, onChange, className = "", disabled, ...pro
           onKeyDown={handleInputKeyDown}
           onFocus={() => setDraft(null)}
           aria-controls={panelId}
-          className={`h-[44px] w-full rounded-[8px] border border-[#d8e2f2] bg-white pl-3.5 pr-11 text-[14px] tabular-nums text-[#162644] placeholder:text-[#4a5d7a] transition-colors focus:border-[#2052a0] focus:outline-none disabled:bg-[#f3f6fc] disabled:text-[#4a5d7a] ${className}`}
+          className={`h-[44px] w-full rounded-[8px] border border-fb-border bg-white pl-3.5 pr-11 text-[14px] tabular-nums text-fb-ink placeholder:text-fb-ink-secondary transition-colors focus:border-fb-blue focus:outline-none disabled:bg-fb-bg disabled:text-fb-ink-secondary ${className}`}
         />
         <button
           type="button"
@@ -196,7 +196,7 @@ export function TimePicker24({ value, onChange, className = "", disabled, ...pro
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-controls={panelId}
-          className="absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-[6px] text-[#4a5d7a] transition-colors hover:bg-[#e8eff9] hover:text-[#162644] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2052a0] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+          className="absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-[6px] text-fb-ink-secondary transition-colors hover:bg-fb-slate-soft hover:text-fb-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-fb-blue disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
         >
           <Clock className="h-[17px] w-[17px]" strokeWidth={1.9} aria-hidden="true" />
         </button>
@@ -213,16 +213,16 @@ export function TimePicker24({ value, onChange, className = "", disabled, ...pro
           role="dialog"
           aria-modal="false"
           aria-label="Pilih waktu 24 jam"
-          className="fixed inset-x-3 bottom-3 z-50 max-h-[72vh] overflow-y-auto rounded-[12px] border border-[#d8e2f2] bg-white p-4 shadow-xl sm:absolute sm:inset-x-auto sm:bottom-auto sm:top-full sm:mt-1.5 sm:max-h-none sm:w-[300px]"
+          className="fixed inset-x-3 bottom-3 z-50 max-h-[72vh] overflow-y-auto rounded-[12px] border border-fb-border bg-white p-4 shadow-xl sm:absolute sm:inset-x-auto sm:bottom-auto sm:top-full sm:mt-1.5 sm:max-h-none sm:w-[300px]"
         >
           <div className="mb-3 flex items-center justify-between">
-            <p className="text-[13px] font-bold text-[#162644]">Pilih waktu</p>
-            <span className="rounded-[6px] bg-[#e8eff9] px-2 py-1 text-[13px] font-bold tabular-nums text-[#183a71]">
+            <p className="text-[13px] font-bold text-fb-ink">Pilih waktu</p>
+            <span className="rounded-[6px] bg-fb-slate-soft px-2 py-1 text-[13px] font-bold tabular-nums text-fb-navy">
               {shown || "--:--"}
             </span>
           </div>
 
-          <p id={`${panelId}-hour-label`} className="mb-1.5 text-[12px] font-bold text-[#4a5d7a]">
+          <p id={`${panelId}-hour-label`} className="mb-1.5 text-[12px] font-bold text-fb-ink-secondary">
             Jam
           </p>
           <div
@@ -246,7 +246,7 @@ export function TimePicker24({ value, onChange, className = "", disabled, ...pro
             ))}
           </div>
 
-          <p id={`${panelId}-minute-label`} className="mb-1.5 mt-4 text-[12px] font-bold text-[#4a5d7a]">
+          <p id={`${panelId}-minute-label`} className="mb-1.5 mt-4 text-[12px] font-bold text-fb-ink-secondary">
             Menit
           </p>
           <div
@@ -270,7 +270,7 @@ export function TimePicker24({ value, onChange, className = "", disabled, ...pro
             ))}
           </div>
 
-          <p id={`${panelId}-quick-label`} className="mb-1.5 mt-4 text-[12px] font-bold text-[#4a5d7a]">
+          <p id={`${panelId}-quick-label`} className="mb-1.5 mt-4 text-[12px] font-bold text-fb-ink-secondary">
             Cepat · tiap 5 menit
           </p>
           <div role="group" aria-labelledby={`${panelId}-quick-label`} className="flex flex-wrap gap-1">
@@ -280,10 +280,10 @@ export function TimePicker24({ value, onChange, className = "", disabled, ...pro
                 type="button"
                 aria-pressed={minute === selectedMinute}
                 aria-label={`Menit ${minute}`}
-                className={`h-[32px] min-w-[40px] flex-1 rounded-full px-2 text-[12.5px] tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2052a0] ${
+                className={`h-[32px] min-w-[40px] flex-1 rounded-full px-2 text-[12.5px] tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-fb-blue ${
                   minute === selectedMinute
-                    ? "bg-[#183a71] font-bold text-white"
-                    : "border border-[#d8e2f2] bg-white text-[#162644] hover:bg-[#f3f6fc]"
+                    ? "bg-fb-navy font-bold text-white"
+                    : "border border-fb-border bg-white text-fb-ink hover:bg-fb-bg"
                 }`}
                 onClick={() => pickMinute(minute)}
               >

@@ -168,7 +168,8 @@ export async function POST(request: Request): Promise<Response> {
         : "Akun anggota baru dibuat dan tautan aktivasi diterbitkan.",
     });
 
-    const appUrl = process.env.APP_URL || "http://localhost:3000";
+    const appUrl =
+      process.env.APP_URL || process.env.BETTER_AUTH_URL || "http://localhost:3000";
     const result: UserAccount & {
       activationToken?: string;
       activationUrl?: string;
@@ -191,7 +192,10 @@ export async function POST(request: Request): Promise<Response> {
       result.activationUrl = `${appUrl}/activate?email=${encodeURIComponent(email)}&token=${encodeURIComponent(activationToken)}`;
     }
 
-    return NextResponse.json(result, { status: 201 });
+    return NextResponse.json(result, {
+      status: 201,
+      headers: { "Cache-Control": "private, no-store" },
+    });
   } catch (err) {
     return errorResponse(err);
   }

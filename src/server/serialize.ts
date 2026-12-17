@@ -139,7 +139,7 @@ export function buildMeetings(
 function latestCode(codes: CodeRow[], type: "qr" | "backup_token"): CodeRow | null {
   let best: CodeRow | null = null;
   for (const code of codes) {
-    if (code.codeType !== type) continue;
+    if (code.codeType !== type || code.revokedAt) continue;
     if (!best || code.createdAt > best.createdAt) best = code;
   }
   return best;
@@ -157,8 +157,9 @@ function reveal(secretCiphertext: string, includeSecrets: boolean): string | nul
 export function buildSessions(
   rows: SessionRow[],
   codes: CodeRow[],
-  opts: { includeSecrets: boolean }
+  opts: { includeSecrets: boolean; now?: Date }
 ): AttendanceSession[] {
+  const nowMs = (opts.now ?? new Date()).getTime();
   const codesBySession = new Map<string, CodeRow[]>();
   for (const code of codes) {
     const list = codesBySession.get(code.sessionId) ?? [];
@@ -166,7 +167,7 @@ export function buildSessions(
     codesBySession.set(code.sessionId, list);
   }
   return rows.map((r) => {
-    const sessionCodes = codesBySession.get(r.id) ?? [];
+    const sessionCodes = r.status === "open" ? codesBySession.get(r.id) ?? [] : [];
     const qr = latestCode(sessionCodes, "qr");
     const token = latestCode(sessionCodes, "backup_token");
     return {
@@ -177,9 +178,9 @@ export function buildSessions(
       closedAt: iso(r.closedAt),
       openedBy: r.openedBy,
       closedBy: r.closedBy,
-      qrCodeValue: qr ? reveal(qr.secretCiphertext, opts.includeSecrets) : null,
+      qrCodeValue: qr && qr.expiresAt.getTime() > nowMs ? reveal(qr.secretCiphertext, opts.includeSecrets) : null,
       qrExpiresAt: qr ? iso(qr.expiresAt) : null,
-      backupToken: token ? reveal(token.secretCiphertext, opts.includeSecrets) : null,
+      backupToken: token && token.expiresAt.getTime() > nowMs ? reveal(token.secretCiphertext, opts.includeSecrets) : null,
       backupTokenVisible: r.backupTokenVisible,
       backupTokenExpiresAt: token ? iso(token.expiresAt) : null,
       checkinOpensAt: r.checkinOpensAt.toISOString(),

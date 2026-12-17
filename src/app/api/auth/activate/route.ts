@@ -13,8 +13,9 @@ import {
 } from "@/lib/db/schema";
 import { getInitials } from "@/lib/format";
 import { hashSecret } from "@/server/crypto";
-import { cookieHeaderFromSetCookie, forwardAuthHeaders } from "@/server/http";
+import { forwardAuthHeaders } from "@/server/http";
 import { clientIp, rateLimit } from "@/server/rate-limit";
+import { issuedSession } from "../issued-session";
 
 const schema = z.object({
   email: z.string().trim().email("Email tidak valid."),
@@ -70,6 +71,52 @@ export async function POST(request: Request): Promise<Response> {
     );
 
   if (!row?.p) return invalid();
+
+  // One-time activation requires a valid, unused, unexpired token.
+  // Verify token presence/validity before revealing account state.
+  const allowTokenless =
+    process.env.ALLOW_EMAIL_ONLY_ACTIVATION === "true" &&
+    process.env.NODE_ENV !== "production";
+
+  const token = parsed.data.token?.trim();
+  let matchedTokenId: string | null = null;
+  if (token) {
+    const [tok] = await db
+      .select({ id: accountActivationTokens.id })
+      .from(accountActivationTokens)
+      .where(
+        and(
+          eq(accountActivationTokens.userId, row.u.id),
+          eq(accountActivationTokens.tokenHash, hashSecret(token)),
+          isNull(accountActivationTokens.usedAt),
+          gt(accountActivationTokens.expiresAt, new Date())
+        )
+      )
+      .limit(1);
+    if (!tok) return invalid();
+    matchedTokenId = tok.id;
+  } else if (!allowTokenless) {
+    return NextResponse.json(
+      {
+        code: "TOKEN_REQUIRED",
+        message: "Tautan aktivasi tidak lengkap. Minta tautan terbaru ke admin.",
+      },
+      { status: 400 }
+    );
+  }
+
+  if (row.p.accountStatus === "archived" || row.u.banned) {
+    return NextResponse.json(
+      {
+        code: row.p.accountStatus === "archived" ? "ACCOUNT_ARCHIVED" : "SUSPENDED",
+        message:
+          row.p.accountStatus === "archived"
+            ? "Akun anggota ini telah diarsipkan dan tidak dapat diaktifkan kembali."
+            : "SUSPENDED",
+      },
+      { status: 403 }
+    );
+  }
   if (row.p.accountStatus === "suspended") {
     return NextResponse.json(
       { code: "SUSPENDED", message: "SUSPENDED" },
@@ -83,101 +130,108 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  // One-time activation requires a valid, unused, unexpired token.
-  // The dummy flow link from the admin UI carries no token; in non-production
-  // that is allowed so the local demo flow works. Production always requires it.
-  const allowTokenless =
-    process.env.ALLOW_EMAIL_ONLY_ACTIVATION === "true" &&
-    process.env.NODE_ENV !== "production";
-
-  const token = parsed.data.token?.trim();
-  if (token) {
-    const [tok] = await db
-      .select()
-      .from(accountActivationTokens)
-      .where(
-        and(
-          eq(accountActivationTokens.userId, row.u.id),
-          eq(accountActivationTokens.tokenHash, hashSecret(token)),
-          isNull(accountActivationTokens.usedAt),
-          gt(accountActivationTokens.expiresAt, new Date())
-        )
-      )
-      .limit(1);
-    if (!tok) return invalid();
-  } else if (!allowTokenless) {
-    return NextResponse.json(
-      {
-        code: "TOKEN_REQUIRED",
-        message: "Tautan aktivasi tidak lengkap. Minta tautan terbaru ke admin.",
-      },
-      { status: 400 }
-    );
-  }
-
   const now = new Date();
   const passwordHash = await hashPassword(parsed.data.password);
 
-  const [existingAccount] = await db
-    .select()
-    .from(account)
-    .where(and(eq(account.userId, row.u.id), eq(account.providerId, "credential")))
-    .limit(1);
+  const activated = await db.transaction(async (tx) => {
+    if (matchedTokenId) {
+      const [consumed] = await tx
+        .update(accountActivationTokens)
+        .set({ usedAt: now })
+        .where(
+          and(
+            eq(accountActivationTokens.id, matchedTokenId),
+            isNull(accountActivationTokens.usedAt),
+            gt(accountActivationTokens.expiresAt, now)
+          )
+        )
+        .returning({ id: accountActivationTokens.id });
+      if (!consumed) return false;
+    }
 
-  if (existingAccount) {
-    await db
-      .update(account)
-      .set({ password: passwordHash, updatedAt: now })
-      .where(eq(account.id, existingAccount.id));
-  } else {
-    await db.insert(account).values({
-      id: `cred-${row.u.id}`,
-      accountId: row.u.id,
-      providerId: "credential",
-      userId: row.u.id,
-      password: passwordHash,
-      createdAt: now,
-      updatedAt: now,
-    });
-  }
+    const [updatedProfile] = await tx
+      .update(memberProfiles)
+      .set({ accountStatus: "active", updatedAt: now })
+      .where(
+        and(
+          eq(memberProfiles.userId, row.u.id),
+          eq(memberProfiles.accountStatus, "invited")
+        )
+      )
+      .returning({ userId: memberProfiles.userId });
+    if (!updatedProfile) return false;
 
-  await db
-    .update(memberProfiles)
-    .set({ accountStatus: "active", updatedAt: now })
-    .where(eq(memberProfiles.userId, row.u.id));
+    await tx
+      .update(user)
+      .set({ emailVerified: true, updatedAt: now })
+      .where(eq(user.id, row.u.id));
 
-  await db
-    .update(accountActivationTokens)
-    .set({ usedAt: now })
-    .where(eq(accountActivationTokens.userId, row.u.id));
+    const [existingAccount] = await tx
+      .select()
+      .from(account)
+      .where(and(eq(account.userId, row.u.id), eq(account.providerId, "credential")))
+      .limit(1);
+
+    if (existingAccount) {
+      await tx
+        .update(account)
+        .set({ password: passwordHash, updatedAt: now })
+        .where(eq(account.id, existingAccount.id));
+    } else {
+      await tx.insert(account).values({
+        id: `cred-${row.u.id}`,
+        accountId: row.u.id,
+        providerId: "credential",
+        userId: row.u.id,
+        password: passwordHash,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+
+    await tx
+      .update(accountActivationTokens)
+      .set({ usedAt: now })
+      .where(
+        and(
+          eq(accountActivationTokens.userId, row.u.id),
+          isNull(accountActivationTokens.usedAt)
+        )
+      );
+
+    return true;
+  });
+
+  if (!activated) return invalid();
 
   // Establish a session for the freshly activated member.
   const { headers: signInHeaders } = await auth.api.signInEmail({
     body: { email, password: parsed.data.password },
     returnHeaders: true,
   });
-  const session = await auth.api.getSession({
-    headers: cookieHeaderFromSetCookie(signInHeaders),
-  });
+  const session = await issuedSession(signInHeaders);
 
-  const res = NextResponse.json({
-    user: {
-      id: row.u.id,
-      name: row.u.name,
-      email: row.u.email,
-      role: "member" as const,
-      memberCode: row.p.memberCode ?? null,
-      accountStatus: "active" as const,
-      initials: getInitials(row.u.name),
-      avatarUrl: row.p.avatarPath ? `/api/members/${row.u.id}/avatar` : null,
-      createdAt: row.u.createdAt.toISOString(),
-      updatedAt: row.u.updatedAt.toISOString(),
-      archivedAt: null,
+  const res = NextResponse.json(
+    {
+      user: {
+        id: row.u.id,
+        name: row.u.name,
+        email: row.u.email,
+        role: "member" as const,
+        memberCode: row.p.memberCode ?? null,
+        accountStatus: "active" as const,
+        initials: getInitials(row.u.name),
+        avatarUrl: row.p.avatarPath ? `/api/members/${row.u.id}/avatar` : null,
+        createdAt: row.u.createdAt.toISOString(),
+        updatedAt: now.toISOString(),
+        archivedAt: null,
+      },
+      authenticatedAt: session?.session
+        ? new Date(session.session.createdAt).toISOString()
+        : now.toISOString(),
     },
-    authenticatedAt: session?.session
-      ? new Date(session.session.createdAt).toISOString()
-      : now.toISOString(),
-  });
+    { headers: { "Cache-Control": "private, no-store" } }
+  );
 
   forwardAuthHeaders(signInHeaders, res);
   return res;

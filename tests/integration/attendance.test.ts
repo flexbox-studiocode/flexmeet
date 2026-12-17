@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import postgres from "postgres";
+import { closeDueMeetings } from "@/server/closure";
 
 /**
  * Real-PostgreSQL integration for the attendance session lifecycle:
@@ -232,6 +233,7 @@ suite("Attendance session lifecycle (integrasi PostgreSQL)", () => {
     });
     expect(qrRes.status).toBe(200);
     const qrBody = await qrRes.json();
+    expect(qrBody.meeting.participantIds).toEqual([hoisted.memberA]);
     expect(qrBody.record.status).toBe("present");
     expect(qrBody.record.checkinMethod).toBe("qr");
 
@@ -309,6 +311,8 @@ suite("Attendance session lifecycle (integrasi PostgreSQL)", () => {
     expect(closed.status).toBe(200);
     const closedBody = await closed.json();
     expect(closedBody.status).toBe("closed");
+    expect(closedBody.qrCodeValue).toBeNull();
+    expect(closedBody.backupToken).toBeNull();
 
     const [{ count }] = await sql<{ count: number }[]>`
       SELECT count(*)::int AS count FROM attendance_records WHERE meeting_id = ${meetingId}
@@ -335,5 +339,92 @@ suite("Attendance session lifecycle (integrasi PostgreSQL)", () => {
     const res = await open(meetingId);
     expect(res.status).toBe(409);
     expect((await res.json()).code).toBe("MEETING_NOT_OPENABLE");
+  });
+
+  it("rejects outliving QR and post-meeting windows", async () => {
+    const id = await createMeeting();
+    const future = new Date(Date.now() + 60 * 60_000).toISOString();
+    expect((await open(id, { qrExpiresAt: future })).status).toBe(422);
+    expect((await open(id, { checkinClosesAt: future })).status).toBe(422);
+  });
+
+  it("blocks duplicate submissions against a pre-existing leave row", async () => {
+    const id = await createMeeting();
+    const session = await (await open(id)).json();
+    await sql`INSERT INTO attendance_records (meeting_id, user_id, status)
+      VALUES (${id}, ${hoisted.memberB}, 'excused')`;
+    hoisted.actor = { userId: hoisted.memberB, role: "member" };
+    const results = await Promise.all([
+      checkin(CHECKIN_QR, "/api/attendance/check-in/qr", { qrCredential: session.qrCodeValue }),
+      checkin(CHECKIN_TOKEN, "/api/attendance/check-in/token", { token: session.backupToken }),
+    ]);
+    expect(results.map((res) => res.status).sort()).toEqual([200, 409]);
+    const attempts = await sql`SELECT id FROM attendance_code_attempts
+      WHERE session_id = ${session.id} AND succeeded`;
+    expect(attempts).toHaveLength(1);
+  });
+
+  it("enforces a shortened meeting before a worker tick and finalizes exactly once", async () => {
+    const id = await createMeeting();
+    const session = await (await open(id)).json();
+    await closeDueMeetings(id);
+    const [active] = await sql`SELECT status FROM meetings WHERE id = ${id}`;
+    expect(active.status).toBe("ongoing");
+
+    await sql`UPDATE meetings SET ends_at = now() - interval '1 second' WHERE id = ${id}`;
+    hoisted.actor = { userId: hoisted.memberB, role: "member" };
+    const rejected = await checkin(CHECKIN_QR, "/api/attendance/check-in/qr", {
+      qrCredential: session.qrCodeValue,
+    });
+    expect(rejected.status).toBe(409);
+    expect((await rejected.json()).code).toBe("SESSION_CLOSED");
+    expect((await act(id, ["qr", "regenerate"])).status).toBe(409);
+    await Promise.all([closeDueMeetings(id), closeDueMeetings(id)]);
+    const [closed] = await sql`SELECT m.status, s.status AS session,
+      s.closed_by, s.closed_at, m.ends_at FROM meetings m JOIN attendance_sessions s
+      ON s.meeting_id = m.id WHERE m.id = ${id}`;
+    expect(closed).toMatchObject({ status: "completed", session: "closed", closed_by: null });
+    expect(closed.closed_at).toEqual(closed.ends_at);
+    expect(await sql`SELECT id FROM attendance_codes WHERE session_id = ${session.id}
+      AND revoked_at IS NULL`).toHaveLength(0);
+    expect(await sql`SELECT id FROM attendance_records WHERE meeting_id = ${id}
+      AND status = 'absent'`).toHaveLength(2);
+    expect(await sql`SELECT id FROM audit_logs WHERE meeting_id = ${id}
+      AND action = 'session.auto_closed'`).toHaveLength(1);
+  });
+
+  it("closes early attendance independently, respecting period and individual leaves", async () => {
+    const id = await createMeeting();
+    await open(id);
+    await sql`INSERT INTO leave_requests (request_type, user_id, start_date, end_date, reason, status)
+      SELECT 'period', ${hoisted.memberA}, (starts_at AT TIME ZONE 'Asia/Jakarta')::date,
+        (starts_at AT TIME ZONE 'Asia/Jakarta')::date, 'Periode', 'approved'
+      FROM meetings WHERE id = ${id}`;
+    await sql`INSERT INTO leave_requests (meeting_id, user_id, reason)
+      VALUES (${id}, ${hoisted.memberB}, 'Izin')`;
+    await sql`UPDATE attendance_sessions SET checkin_closes_at = now() WHERE meeting_id = ${id}`;
+    await closeDueMeetings(id);
+    const [current] = await sql`SELECT m.status, s.status AS session FROM meetings m
+      JOIN attendance_sessions s ON s.meeting_id = m.id WHERE m.id = ${id}`;
+    expect(current).toMatchObject({ status: "ongoing", session: "closed" });
+    expect((await open(id)).status).toBe(409);
+    const records = await sql`SELECT status FROM attendance_records WHERE meeting_id = ${id}`;
+    expect(records.map((row) => row.status).sort()).toEqual(["excused", "pending_review"]);
+    await sql`UPDATE meetings SET ends_at = now() WHERE id = ${id}`;
+    await closeDueMeetings(id);
+    const [completed] = await sql`SELECT status FROM meetings WHERE id = ${id}`;
+    expect(completed.status).toBe("completed");
+  });
+
+  it("retains never-opened history without inventing absences", async () => {
+    const id = await createMeeting();
+    await sql`UPDATE meetings SET ends_at = now() WHERE id = ${id}`;
+    await sql`INSERT INTO attendance_sessions (meeting_id, checkin_opens_at, checkin_closes_at, late_after)
+      SELECT id, checkin_opens_at, checkin_closes_at, late_after FROM meetings WHERE id = ${id}`;
+    await closeDueMeetings(id);
+    const [closed] = await sql`SELECT m.status, s.status AS session FROM meetings m
+      JOIN attendance_sessions s ON s.meeting_id = m.id WHERE m.id = ${id}`;
+    expect(closed).toMatchObject({ status: "completed", session: "closed" });
+    expect(await sql`SELECT id FROM attendance_records WHERE meeting_id = ${id}`).toHaveLength(0);
   });
 });

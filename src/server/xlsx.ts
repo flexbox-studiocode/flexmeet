@@ -247,6 +247,7 @@ function zip(entries: ZipEntry[]): Uint8Array {
     view.setUint32(pos, value >>> 0, true);
 
   for (const entry of entries) {
+    const entryOffset = offset;
     const nameBytes = encoder.encode(entry.name);
     const crc = crc32(entry.data);
     const size = entry.data.length;
@@ -287,7 +288,7 @@ function zip(entries: ZipEntry[]): Uint8Array {
     writeU16(cv, 34, 0);
     writeU16(cv, 36, 0);
     writeU32(cv, 38, 0);
-    writeU32(cv, 42, 0);
+    writeU32(cv, 42, entryOffset);
     cd.set(nameBytes, 46);
     central.push(cd);
   }

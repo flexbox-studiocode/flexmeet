@@ -1,101 +1,73 @@
 "use client";
 
-import React, { Suspense } from "react";
+import { Suspense } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Check } from "lucide-react";
 import { MemberHeader } from "@/components/layout/MemberShell";
-import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { InfoBanner } from "@/components/ui/InfoBanner";
 import { useFlexMeet } from "@/context/FlexMeetContext";
-import {
-  attendanceStatusLabel,
-  checkinMethodLabel,
-  formatTimeWib,
-} from "@/lib/format";
+import { attendanceStatusLabel, checkinMethodLabel, formatSubmittedAt } from "@/lib/format";
 
-function CheckinSuccessContent() {
-  const { lastCheckinResult, memberStreak, activeMeeting } = useFlexMeet();
-
-  const meetingTitle =
-    lastCheckinResult?.meeting.title || activeMeeting?.title || "Pertemuan";
-  const statusText = lastCheckinResult
-    ? attendanceStatusLabel(lastCheckinResult.record.status, "member")
-    : "—";
-  const timeText = lastCheckinResult?.record.checkedInAt
-    ? formatTimeWib(lastCheckinResult.record.checkedInAt)
-    : "—";
-  const methodText = lastCheckinResult
-    ? checkinMethodLabel(lastCheckinResult.record.checkinMethod)
-    : "—";
-  const streakCount =
-    lastCheckinResult?.newStreak ?? memberStreak?.currentStreak ?? 0;
+function Receipt() {
+  const { state, currentUser, memberStreak } = useFlexMeet();
+  const recordId = useSearchParams().get("recordId");
+  // Resolve against the signed-in user's snapshot, including after a reload.
+  const record = state.attendanceRecords.find((item) =>
+    item.id === recordId && item.userId === currentUser?.id &&
+    (item.status === "present" || item.status === "late") &&
+    (item.checkinMethod === "qr" || item.checkinMethod === "token")
+  );
+  const meeting = state.meetings.find((item) => item.id === record?.meetingId);
 
   return (
-    <div>
-      <MemberHeader title="Check-in berhasil" backHref="/dashboard" />
-
+    <>
+      <MemberHeader title="Bukti kehadiran" backHref="/dashboard" />
       <main className="px-5 pt-6">
-        <Card className="p-6 text-center">
-          <div className="mx-auto flex h-[74px] w-[74px] items-center justify-center rounded-full bg-[#deebff] text-[#2052a0]">
-            <Check className="h-[30px] w-[30px]" strokeWidth={2.5} />
-          </div>
-
-          <h2 className="mt-5 text-[26px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
-            Check-in berhasil
-          </h2>
-          <p className="mt-1.5 text-[14px] text-[#4a5d7a]">{meetingTitle}</p>
-
-          <hr className="my-5 border-[#d8e2f2]" />
-
-          <dl className="space-y-3 text-[13.5px]">
-            <div className="flex items-center justify-between">
-              <dt className="text-[#4a5d7a]">Status</dt>
-              <dd className="font-bold text-[#162644]">{statusText}</dd>
-            </div>
-            <div className="flex items-center justify-between">
-              <dt className="text-[#4a5d7a]">Waktu</dt>
-              <dd className="font-bold text-[#162644]">{timeText}</dd>
-            </div>
-            <div className="flex items-center justify-between">
-              <dt className="text-[#4a5d7a]">Metode</dt>
-              <dd className="font-bold text-[#162644]">{methodText}</dd>
-            </div>
-          </dl>
-        </Card>
-
-        <InfoBanner
-          tone="blue"
-          className="mt-4"
-          title={`Streak bertambah menjadi ${streakCount}`}
-          description="Check-in tercatat di rekap absensi."
-        />
-
-        <div className="mt-5 space-y-3">
-          <Link href="/attendance" className="block">
-            <Button fullWidth>Lihat rekap absensi</Button>
+        <div className="mx-auto max-w-lg">
+          <Card className="p-6 text-center">
+            {record && meeting ? (
+              <>
+                <span className="mx-auto flex size-16 items-center justify-center rounded-full bg-teal-50 text-teal-800">
+                  <Check size={32} strokeWidth={2.5} aria-hidden />
+                </span>
+                <h1 className="mt-5 text-2xl font-bold">Check-in berhasil</h1>
+                <p className="mt-1 break-words text-fb-ink-secondary">{meeting.title}</p>
+                <dl className="mt-6 space-y-4 border-t border-fb-border pt-5 text-sm">
+                  {[
+                    ["Status", attendanceStatusLabel(record.status, "member")],
+                    ["Waktu", record.checkedInAt ? formatSubmittedAt(record.checkedInAt) : "—"],
+                    ["Metode", checkinMethodLabel(record.checkinMethod)],
+                  ].map(([label, value]) => (
+                    <div key={label} className="flex items-center justify-between gap-2">
+                      <dt className="text-fb-ink-secondary">{label}</dt>
+                      <dd className="text-right font-bold">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="mt-6 rounded-xl bg-fb-blue-soft px-3 py-3.5 text-sm font-semibold text-fb-blue">
+                  Streak saat ini · {memberStreak?.currentStreak ?? 0} pertemuan
+                </p>
+              </>
+            ) : (
+              <>
+                <h1 className="text-xl font-bold">Bukti kehadiran tidak ditemukan</h1>
+                <p className="mt-2 text-sm text-fb-ink-secondary">Periksa status terbarumu di rekap absensi.</p>
+              </>
+            )}
+          </Card>
+          <Link href="/attendance" className="mt-5 flex min-h-12 items-center justify-center rounded-xl bg-fb-navy text-sm font-bold text-white">
+            Lihat rekap absensi
           </Link>
-          <Link href="/dashboard" className="block">
-            <Button variant="secondary" fullWidth>
-              Kembali ke beranda
-            </Button>
+          <Link href="/dashboard" className="mt-2 flex min-h-12 items-center justify-center text-sm font-bold text-fb-blue">
+            Kembali ke beranda
           </Link>
         </div>
       </main>
-    </div>
+    </>
   );
 }
 
 export default function CheckinSuccessPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-[60vh] items-center justify-center">
-          <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#d8e2f2] border-t-[#183a71]" />
-        </div>
-      }
-    >
-      <CheckinSuccessContent />
-    </Suspense>
-  );
+  return <Suspense fallback={<p role="status">Memuat kehadiran…</p>}><Receipt /></Suspense>;
 }

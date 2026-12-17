@@ -189,8 +189,12 @@ export interface AuditLog {
     | "permission.rejected"
     | "permission.withdrawn"
     | "attendance.corrected"
+    | "meeting.cancelled"
+    | "meeting.deleted"
+    | "meeting.auto_completed"
     | "session.opened"
     | "session.closed"
+    | "session.auto_closed"
     | "qr.regenerated"
     | "token.generated";
   entityType: "member" | "meeting" | "attendance" | "permission" | "session";

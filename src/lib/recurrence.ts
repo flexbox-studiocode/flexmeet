@@ -90,8 +90,8 @@ export function generateRecurringOccurrences(
 
     current =
       input.frequency === "weekly"
-        ? addDays(current, 7 * interval)
-        : addMonths(current, interval);
+        ? addDays(input.startDate, 7 * interval * (i + 1))
+        : addMonths(input.startDate, interval * (i + 1));
   }
 
   return results;

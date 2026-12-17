@@ -5,8 +5,9 @@ import { auth } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { user } from "@/lib/db/schema";
 import { getInitials } from "@/lib/format";
-import { cookieHeaderFromSetCookie, forwardAuthHeaders } from "@/server/http";
+import { forwardAuthHeaders } from "@/server/http";
 import type { AuthSession } from "@/lib/types";
+import { issuedSession } from "../../issued-session";
 
 export async function POST(): Promise<Response> {
   if (process.env.ALLOW_DEMO_LOGIN !== "true" || process.env.NODE_ENV === "production") {
@@ -38,7 +39,7 @@ export async function POST(): Promise<Response> {
       body: { email: admin.email, password },
       returnHeaders: true,
     });
-    const session = await auth.api.getSession({ headers: cookieHeaderFromSetCookie(headers) });
+    const session = await issuedSession(headers);
 
     const payload: AuthSession = {
       user: {
@@ -59,7 +60,7 @@ export async function POST(): Promise<Response> {
         : new Date().toISOString(),
     };
 
-    const res = NextResponse.json(payload);
+    const res = NextResponse.json(payload, { headers: { "Cache-Control": "private, no-store" } });
     forwardAuthHeaders(headers, res);
     return res;
   } catch (err) {

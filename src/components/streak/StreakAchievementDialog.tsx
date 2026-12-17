@@ -86,12 +86,12 @@ export function StreakAchievementDialog({
   return (
     <Modal open={open} onClose={onClose} title="Kartu pencapaian streak">
       <div className="space-y-4">
-        <label className="block text-sm font-semibold text-[#162644]">
+        <label className="block text-sm font-semibold text-fb-ink">
           Ukuran kartu
           <select
             value={size}
             onChange={(event) => setSize(event.target.value as StreakCardSize)}
-            className="mt-1 block h-11 w-full rounded-lg border border-[#d8e2f2] bg-white px-3"
+            className="mt-1 block h-11 w-full rounded-lg border border-fb-border bg-white px-3"
           >
             <option value="portrait">Portrait · 1080 × 1350</option>
             <option value="landscape">Landscape · 1920 × 1080</option>
@@ -99,7 +99,7 @@ export function StreakAchievementDialog({
           </select>
         </label>
         <StreakAchievementCard member={member} streak={streak} size={size} />
-        <p className="text-xs text-[#4a5d7a]">
+        <p className="text-xs text-fb-ink-secondary">
           {STREAK_CARD_SIZES[size].width} × {STREAK_CARD_SIZES[size].height} px
         </p>
         <div className="flex flex-wrap items-center justify-between gap-2">

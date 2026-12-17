@@ -1,21 +1,19 @@
 import "server-only";
 import { NextResponse } from "next/server";
-import { and, eq, gte, inArray, lte, ne } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import {
   attendanceRecords,
-  attendanceSessions,
   auditLogs,
   leaveRequests,
-  meetingParticipants,
-  meetings,
   user,
 } from "@/lib/db/schema";
 import type { AttendanceStatus } from "@/lib/types";
 import { requireAdmin, errorResponse, readJson, Errors } from "@/server/http";
 import { buildLeaves } from "@/server/serialize";
-import { recomputeStreak } from "@/server/streak";
+import { lockLeaveMeetings, resolvePending } from "@/server/leave-meetings";
+import { recomputeStreaks } from "@/server/streak";
 
 const schema = z
   .object({
@@ -41,14 +39,6 @@ const schema = z
       });
     }
   });
-
-/** Inclusive WIB range for a `YYYY-MM-DD` period. */
-function periodBounds(startDate: string, endDate: string) {
-  return {
-    from: new Date(`${startDate}T00:00:00+07:00`),
-    to: new Date(`${endDate}T23:59:59.999+07:00`),
-  };
-}
 
 interface CorrectionChange {
   meetingId: string;
@@ -76,263 +66,71 @@ export async function POST(
       throw Errors.conflict("NOT_PENDING", "Pengajuan ini sudah ditinjau.");
     }
 
-    const now = new Date();
-    let auditMeetingId: string | null = leave.meetingId;
-    let auditMetadata: Record<string, unknown> | null = null;
-    const changes: CorrectionChange[] = [];
+    const updated = await db.transaction(async tx => {
+      const events = await lockLeaveMeetings(tx, leave);
+      const now = new Date();
+      const [decision] = await tx.update(leaveRequests).set({
+        status: dto.decision, reviewedBy: actor.userId, reviewedAt: now,
+        reviewNote: dto.reviewNote ?? null, updatedAt: now,
+      }).where(and(eq(leaveRequests.id, id), eq(leaveRequests.status, "pending"),
+        sql`date_trunc('milliseconds', ${leaveRequests.updatedAt}) = ${leave.updatedAt.toISOString()}::timestamptz`)).returning();
+      if (!decision) throw Errors.conflict("NOT_PENDING", "Pengajuan berubah. Muat ulang sebelum meninjau.");
+      const meetingIds = events.map(m => m.id);
+      const records = await tx.select().from(attendanceRecords).where(and(
+        eq(attendanceRecords.userId, leave.userId), inArray(attendanceRecords.meetingId, meetingIds)
+      ));
+      const byMeeting = new Map(records.map(r => [r.meetingId, r]));
+      const changes: CorrectionChange[] = [];
+      const [target] = await tx.select({ name: user.name }).from(user).where(eq(user.id, leave.userId));
 
-    const correctRecord = async (
-      tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
-      record: typeof attendanceRecords.$inferSelect,
-      to: AttendanceStatus
-    ) => {
-      const isTimed = to === "present" || to === "late";
-      await tx
-        .update(attendanceRecords)
-        .set({
-          status: to,
-          // Leaving a timed status means the check-in data no longer applies.
-          ...(isTimed
-            ? {}
-            : { checkedInAt: null, checkinMethod: null }),
-          recordedBy: actor.userId,
-          adminNote: dto.correctionReason ?? dto.reviewNote ?? null,
-          updatedAt: now,
-        })
-        .where(eq(attendanceRecords.id, record.id));
-      changes.push({ meetingId: record.meetingId, from: record.status, to });
-    };
-
-    // Decision, attendance records and audit must all land together. If any step
-    // fails the whole review is rolled back, so a leave can never be "approved"
-    // while its attendance records still say something else.
-    await db.transaction(async (tx) => {
-      await tx
-        .update(leaveRequests)
-        .set({
-          status: dto.decision,
-          reviewedBy: actor.userId,
-          reviewedAt: now,
-          reviewNote: dto.reviewNote ?? null,
-          updatedAt: now,
-        })
-        .where(eq(leaveRequests.id, id));
-
-      if (leave.requestType === "period" && leave.startDate && leave.endDate) {
-        const { from, to } = periodBounds(leave.startDate, leave.endDate);
-        const required = await tx
-          .select({ meetingId: meetings.id })
-          .from(meetings)
-          .innerJoin(
-            meetingParticipants,
-            and(
-              eq(meetingParticipants.meetingId, meetings.id),
-              eq(meetingParticipants.userId, leave.userId)
-            )
-          )
-          .where(
-            and(
-              gte(meetings.startsAt, from),
-              lte(meetings.startsAt, to),
-              ne(meetings.status, "cancelled")
-            )
-          );
-        const meetingIds = required.map((row) => row.meetingId);
-        auditMeetingId = null;
-        auditMetadata = {
-          requestType: "period",
-          startDate: leave.startDate,
-          endDate: leave.endDate,
-          meetingIds,
-        };
-
-        const records =
-          meetingIds.length > 0
-            ? await tx
-                .select()
-                .from(attendanceRecords)
-                .where(
-                  and(
-                    eq(attendanceRecords.userId, leave.userId),
-                    inArray(attendanceRecords.meetingId, meetingIds)
-                  )
-                )
-            : [];
-        const recordByMeeting = new Map(
-          records.map((record) => [record.meetingId, record])
-        );
-
-        if (dto.attendanceAction) {
-          // Explicit correction: apply the chosen status to every affected
-          // meeting, including ones the member already attended.
-          for (const meetingId of meetingIds) {
-            const existing = recordByMeeting.get(meetingId);
-            if (existing) {
-              await correctRecord(tx, existing, dto.attendanceAction);
-            } else {
-              const [created] = await tx
-                .insert(attendanceRecords)
-                .values({
-                  meetingId,
-                  userId: leave.userId,
-                  status: dto.attendanceAction,
-                  recordedBy: actor.userId,
-                  adminNote: dto.correctionReason ?? null,
-                })
-                .onConflictDoNothing()
-                .returning();
-              changes.push({
-                meetingId,
-                from: null,
-                to: dto.attendanceAction,
-              });
-              void created;
-            }
-          }
-        } else if (dto.decision === "approved") {
-          for (const meetingId of meetingIds) {
-            const existing = recordByMeeting.get(meetingId);
-            // Present/late is authoritative: a late approval never erases it.
-            if (existing?.status === "present" || existing?.status === "late") {
-              continue;
-            }
-            if (existing) {
-              await tx
-                .update(attendanceRecords)
-                .set({ status: "excused", updatedAt: now })
-                .where(eq(attendanceRecords.id, existing.id));
-            } else {
-              await tx
-                .insert(attendanceRecords)
-                .values({
-                  meetingId,
-                  userId: leave.userId,
-                  status: "excused",
-                  recordedBy: actor.userId,
-                  adminNote: dto.reviewNote || "Izin periode disetujui",
-                })
-                .onConflictDoNothing();
-            }
+      for (const meeting of events) {
+        const previous = byMeeting.get(meeting.id);
+        // A decision alone never overwrites an actual check-in.
+        if (!dto.attendanceAction) {
+          if (previous?.status === "present" || previous?.status === "late") continue;
+          if (dto.decision === "rejected") {
+            if (previous?.status === "pending_review") await resolvePending(tx, leave.userId, meeting);
+            continue;
           }
         }
-      } else {
-        const meetingId = leave.meetingId!;
-        const [existingRecord] = await tx
-          .select()
-          .from(attendanceRecords)
-          .where(
-            and(
-              eq(attendanceRecords.meetingId, meetingId),
-              eq(attendanceRecords.userId, leave.userId)
-            )
-          )
-          .limit(1);
-
-        const [session] = await tx
-          .select()
-          .from(attendanceSessions)
-          .where(eq(attendanceSessions.meetingId, meetingId))
-          .limit(1);
-
+        const status = dto.attendanceAction ?? "excused";
+        const timed = status === "present" || status === "late";
+        const values = {
+          status, recordedBy: actor.userId, updatedAt: now,
+          adminNote: dto.correctionReason ?? dto.reviewNote ?? "Izin disetujui",
+          checkedInAt: timed ? previous?.checkedInAt ?? now : null,
+          checkinMethod: timed ? previous?.checkinMethod ?? ("manual" as const) : null,
+        };
+        const [row] = await tx.insert(attendanceRecords).values({
+          ...values, userId: leave.userId, meetingId: meeting.id,
+        }).onConflictDoUpdate({
+          target: [attendanceRecords.meetingId, attendanceRecords.userId], set: values,
+        }).returning();
         if (dto.attendanceAction) {
-          if (existingRecord) {
-            await correctRecord(tx, existingRecord, dto.attendanceAction);
-          } else {
-            await tx
-              .insert(attendanceRecords)
-              .values({
-                meetingId,
-                userId: leave.userId,
-                status: dto.attendanceAction,
-                recordedBy: actor.userId,
-                adminNote: dto.correctionReason ?? null,
-              })
-              .onConflictDoNothing();
-            changes.push({ meetingId, from: null, to: dto.attendanceAction });
-          }
-        } else if (dto.decision === "approved") {
-          // Never overwrite an actual check-in.
-          if (
-            existingRecord &&
-            existingRecord.status !== "present" &&
-            existingRecord.status !== "late"
-          ) {
-            await tx
-              .update(attendanceRecords)
-              .set({ status: "excused", updatedAt: now })
-              .where(eq(attendanceRecords.id, existingRecord.id));
-          } else if (!existingRecord) {
-            await tx
-              .insert(attendanceRecords)
-              .values({
-                meetingId,
-                userId: leave.userId,
-                status: "excused",
-                recordedBy: actor.userId,
-                adminNote: dto.reviewNote || "Izin disetujui",
-              })
-              .onConflictDoNothing();
-          }
-        } else if (dto.decision === "rejected" && session?.status === "closed") {
-          // Rejection only finalizes a still-open placeholder; a recorded
-          // present/late is never rewritten.
-          if (
-            existingRecord &&
-            existingRecord.status !== "present" &&
-            existingRecord.status !== "late"
-          ) {
-            await tx
-              .update(attendanceRecords)
-              .set({ status: "absent", updatedAt: now })
-              .where(eq(attendanceRecords.id, existingRecord.id));
-          } else if (existingRecord) {
-            throw Errors.conflict("ALREADY_CHECKED_IN", "Tidak dapat menolak izin karena peserta sudah check-in.");
-          }
+          changes.push({ meetingId: meeting.id, from: previous?.status ?? null, to: status });
+          await tx.insert(auditLogs).values({
+            actorId: actor.userId, action: "attendance.corrected", entityType: "attendance",
+            entityId: row.id, meetingId: meeting.id, targetUserName: target?.name,
+            previousStatus: previous?.status, newStatus: status,
+            reason: dto.correctionReason, methodLabel: "Koreksi saat meninjau izin",
+          });
         }
       }
-
-      // Store the before/after values on the leave row itself for auditing.
-      const primary = changes[0] ?? null;
-      await tx
-        .update(leaveRequests)
-        .set({
-          attendanceAction: dto.attendanceAction ?? null,
-          previousAttendanceStatus: primary?.from ?? null,
-          newAttendanceStatus: primary?.to ?? null,
-          updatedAt: now,
-        })
-        .where(eq(leaveRequests.id, id));
-
-      const [target] = await tx
-        .select({ name: user.name })
-        .from(user)
-        .where(eq(user.id, leave.userId))
-        .limit(1);
-
+      const [result] = await tx.update(leaveRequests).set({
+        attendanceAction: dto.attendanceAction ?? null,
+        previousAttendanceStatus: changes[0]?.from ?? null,
+        newAttendanceStatus: changes[0]?.to ?? null,
+      }).where(eq(leaveRequests.id, id)).returning();
       await tx.insert(auditLogs).values({
-        actorId: actor.userId,
-        action: dto.decision === "approved" ? "permission.approved" : "permission.rejected",
-        entityType: "permission",
-        entityId: id,
-        meetingId: auditMeetingId,
-        targetUserName: target?.name ?? null,
-        reason:
-          dto.correctionReason ||
-          dto.reviewNote ||
-          (dto.decision === "approved"
-            ? "Pengajuan izin disetujui."
-            : "Pengajuan izin ditolak."),
-        metadata: {
-          ...(auditMetadata ?? {}),
-          changes,
-          attendanceAction: dto.attendanceAction ?? null,
-        },
+        actorId: actor.userId, action: dto.decision === "approved" ? "permission.approved" : "permission.rejected",
+        entityType: "permission", entityId: id, meetingId: leave.meetingId, targetUserName: target?.name,
+        reason: dto.correctionReason || dto.reviewNote || (dto.decision === "approved" ? "Pengajuan izin disetujui." : "Pengajuan izin ditolak."),
+        metadata: { requestType: leave.requestType, startDate: leave.startDate, endDate: leave.endDate,
+          meetingIds, changes, attendanceAction: dto.attendanceAction ?? null },
       });
+      await recomputeStreaks([leave.userId], tx);
+      return result;
     });
-
-    await recomputeStreak(leave.userId);
-
-    const [updated] = await db.select().from(leaveRequests).where(eq(leaveRequests.id, id));
     const names = new Map<string, string>();
     names.set(actor.userId, actor.name);
     return NextResponse.json(buildLeaves([updated], names)[0]);

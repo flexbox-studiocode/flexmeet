@@ -1,6 +1,7 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { requireAdmin, errorResponse } from "@/server/http";
+import { closeDueMeetings } from "@/server/closure";
 import { getSessionDto } from "@/server/sessions";
 
 /**
@@ -18,7 +19,10 @@ export async function GET(
   try {
     await requireAdmin(request);
     const { id } = await ctx.params;
-    return NextResponse.json(await getSessionDto(id));
+    await closeDueMeetings(id);
+    return NextResponse.json(await getSessionDto(id), {
+      headers: { "Cache-Control": "private, no-store" },
+    });
   } catch (err) {
     return errorResponse(err);
   }

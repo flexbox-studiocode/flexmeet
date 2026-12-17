@@ -1,3 +1,4 @@
+import { attendanceRate, countStatus, isQualifyingMeeting, wibDate } from "./attendance-report";
 import { formatShortDate } from "./format";
 import type { AttendanceRecord, Meeting } from "./types";
 
@@ -16,6 +17,7 @@ export interface ReportSummary {
   late: number;
   excused: number;
   absent: number;
+  pendingReview: number;
   finishedMeetings: number;
 }
 
@@ -40,138 +42,93 @@ const MONTHS_SHORT = [
   "Des",
 ];
 
-function jakartaYearMonth(iso: string): { key: string; year: number; month: number } {
-  const wibMs = new Date(iso).getTime() + 7 * 60 * 60 * 1000;
-  const wib = new Date(wibMs);
-  const year = wib.getUTCFullYear();
-  const month = wib.getUTCMonth();
-  return {
-    key: `${year}-${String(month + 1).padStart(2, "0")}`,
-    year,
-    month,
-  };
+/** A rolling range includes today and the previous 27 or 55 WIB dates. */
+export function rangeStart(range: ReportRange, now: Date) {
+  if (range === "all") return "";
+  const days = range === "4weeks" ? 28 : 56;
+  return wibDate(new Date(now.getTime() - (days - 1) * 86_400_000).toISOString());
 }
 
-/**
- * Selects non-cancelled meetings with completed or ongoing status sorted ascending
- * by `startsAt`, then slices by the chosen reporting range.
- */
 export function selectMeetingsForRange(
   meetings: Meeting[],
-  range: ReportRange
+  range: ReportRange,
+  now = new Date()
 ): Meeting[] {
-  const eligible = meetings
-    .filter((m) => m.status === "completed" || m.status === "ongoing")
-    .sort(
-      (a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime()
-    );
-
-  if (range === "4weeks") return eligible.slice(-4);
-  if (range === "8weeks") return eligible.slice(-8);
-  return eligible;
+  const start = rangeStart(range, now);
+  return meetings
+    .filter(m => isQualifyingMeeting(m, now) && (!start || wibDate(m.startsAt) >= start))
+    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt) || a.id.localeCompare(b.id));
 }
 
-/**
- * Computes summary KPI metrics strictly from meetings within the chosen range
- * and their associated attendance records. Returns 0% (never fabricated) when empty.
- */
+function meetingTotals(meetings: Meeting[], records: AttendanceRecord[]) {
+  const byKey = new Map(records.map(r => [`${r.meetingId}:${r.userId}`, r.status]));
+  return meetings.map(meeting => {
+    const counts = { present: 0, late: 0, absent: 0, excused: 0, pendingReview: 0 };
+    for (const id of new Set(meeting.participantIds)) {
+      const status = byKey.get(`${meeting.id}:${id}`);
+      if (status) countStatus(counts, status);
+    }
+    return { ...counts, startsAt: meeting.startsAt };
+  });
+}
+
 export function computeReportSummary(
   meetings: Meeting[],
   records: AttendanceRecord[],
-  range: ReportRange
+  range: ReportRange,
+  now = new Date()
 ): ReportSummary {
-  const rangedMeetings = selectMeetingsForRange(meetings, range);
-  const meetingIds = new Set(rangedMeetings.map((m) => m.id));
-  const validRecords = records.filter((r) => meetingIds.has(r.meetingId));
-
-  const present = validRecords.filter((r) => r.status === "present").length;
-  const late = validRecords.filter((r) => r.status === "late").length;
-  const excused = validRecords.filter((r) => r.status === "excused").length;
-  // Approved leave (excused) and an unresolved review never penalize the
-  // attendance percentage. Only an explicit absent record is denominator.
-  const absent = validRecords.filter((r) => r.status === "absent").length;
-
-  const totalCheckins = present + late;
-  const denominator = totalCheckins + absent;
-  const rate = denominator > 0 ? Math.round((totalCheckins / denominator) * 100) : 0;
-
-  return {
-    rate,
-    totalCheckins,
-    present,
-    late,
-    excused,
-    absent,
-    finishedMeetings: rangedMeetings.length,
+  const rows = meetingTotals(selectMeetingsForRange(meetings, range, now), records);
+  const result = {
+    rate: 0, totalCheckins: 0, present: 0, late: 0, excused: 0, absent: 0,
+    pendingReview: 0, finishedMeetings: rows.length,
   };
+  for (const row of rows) {
+    result.present += row.present;
+    result.late += row.late;
+    result.excused += row.excused;
+    result.absent += row.absent;
+    result.pendingReview += row.pendingReview;
+  }
+  result.rate = attendanceRate(result);
+  result.totalCheckins = result.present + result.late;
+  return result;
 }
 
-/**
- * Computes bar chart trend data dynamically from real meetings and records.
- * - For `4weeks` / `8weeks`: one bar per meeting in chronological order.
- * - For `all`: aggregates meetings by Jakarta calendar month (`YYYY-MM`).
- */
 export function computeReportTrend(
   meetings: Meeting[],
   records: AttendanceRecord[],
-  range: ReportRange
+  range: ReportRange,
+  now = new Date()
 ): ReportTrendBar[] {
-  const rangedMeetings = selectMeetingsForRange(meetings, range);
-  if (rangedMeetings.length === 0) return [];
-
+  const rows = meetingTotals(selectMeetingsForRange(meetings, range, now), records);
   if (range === "all") {
-    const groups = new Map<
-      string,
-      { year: number; month: number; checkedIn: number; total: number }
-    >();
-    const years = new Set<number>();
-
-    for (const meeting of rangedMeetings) {
-      const ym = jakartaYearMonth(meeting.startsAt);
-      years.add(ym.year);
-      const bucket = groups.get(ym.key) ?? {
-        year: ym.year,
-        month: ym.month,
-        checkedIn: 0,
-        total: 0,
-      };
-      const meetingRecs = records.filter((r) => r.meetingId === meeting.id);
-      const checkedIn = meetingRecs.filter(
-        (r) => r.status === "present" || r.status === "late"
-      ).length;
-      bucket.checkedIn += checkedIn;
-      bucket.total += meetingRecs.length;
-      groups.set(ym.key, bucket);
+    const months = new Map<string, { present: number; late: number; absent: number }>();
+    for (const row of rows) {
+      const month = wibDate(row.startsAt).slice(0, 7);
+      const totals = months.get(month) ?? { present: 0, late: 0, absent: 0 };
+      totals.present += row.present;
+      totals.late += row.late;
+      totals.absent += row.absent;
+      months.set(month, totals);
     }
-
-    const entries = [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
-    const multiYear = years.size > 1;
-    return entries.map(([, b], idx) => ({
-      label: multiYear
-        ? `${MONTHS_SHORT[b.month]} '${String(b.year).slice(-2)}`
-        : MONTHS_SHORT[b.month],
-      pct: b.total > 0 ? Math.round((b.checkedIn / b.total) * 100) : 0,
-      highlight: idx === entries.length - 1,
+    const multiYear = new Set([...months.keys()].map(key => key.slice(0, 4))).size > 1;
+    return [...months].map(([key, totals], idx) => ({
+      label: MONTHS_SHORT[Number(key.slice(5)) - 1] + (multiYear ? ` '${key.slice(2, 4)}` : ""),
+      pct: attendanceRate(totals),
+      highlight: idx === months.size - 1,
     }));
   }
 
   const labelCounts = new Map<string, number>();
-  const rawBars = rangedMeetings.map((meeting) => {
-    const baseLabel = formatShortDate(meeting.startsAt);
-    const seen = (labelCounts.get(baseLabel) ?? 0) + 1;
-    labelCounts.set(baseLabel, seen);
-    const meetingRecs = records.filter((r) => r.meetingId === meeting.id);
-    const checkedIn = meetingRecs.filter(
-      (r) => r.status === "present" || r.status === "late"
-    ).length;
-    const denominator = meetingRecs.length;
-    const pct = denominator > 0 ? Math.round((checkedIn / denominator) * 100) : 0;
-    return { baseLabel, seen, pct };
+  return rows.map((row, idx) => {
+    const label = formatShortDate(row.startsAt);
+    const seen = (labelCounts.get(label) ?? 0) + 1;
+    labelCounts.set(label, seen);
+    return {
+      label: seen === 1 ? label : `${label} (${seen})`,
+      pct: attendanceRate(row),
+      highlight: idx === rows.length - 1,
+    };
   });
-
-  return rawBars.map((item, idx) => ({
-    label: item.seen > 1 ? `${item.baseLabel} (${item.seen})` : item.baseLabel,
-    pct: item.pct,
-    highlight: idx === rawBars.length - 1,
-  }));
 }

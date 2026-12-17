@@ -1,6 +1,7 @@
 import React from "react";
 
 export type BadgeTone =
+  | "success"
   | "blue"
   | "blueLight"
   | "mid"
@@ -15,16 +16,26 @@ interface StatusBadgeProps {
 }
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
-  // Hadir, Aktif, Dibuka, Disetujui, Disertakan, Berlaku
-  blue: "bg-[#deebff] text-[#2052a0]",
-  // Absensi dibuka pill on dark navy hero card
-  blueLight: "bg-[#bedaff] text-[#162644]",
+  // Hadir, Aktif, Disetujui
+  success: "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/15",
+  // Absensi dibuka, Dibuka, Berlaku
+  blue: "bg-fb-blue-soft text-fb-blue ring-1 ring-inset ring-fb-blue/20",
+  // Pill on dark navy hero card
+  blueLight: "bg-white/15 text-white ring-1 ring-inset ring-white/25 backdrop-blur-sm",
   // Terlambat, Menunggu, Menunggu aktivasi, Menunggu tinjauan
-  mid: "bg-[#e5edfc] text-[#183a71]",
-  // Terjadwal, Izin, Selesai, Ditutup, Ditolak, Dikecualikan, Belum aktif
-  neutral: "bg-[#e8eff9] text-[#4a5d7a]",
-  // Tidak hadir, Ditangguhkan, Tidak aktif
-  muted: "bg-[#eaf0f9] text-[#162644]",
+  mid: "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-600/20",
+  // Terjadwal, Izin, Selesai, Ditutup, Belum aktif
+  neutral: "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-500/15",
+  // Tidak hadir, Ditangguhkan, Ditolak, Dibatalkan, Tidak aktif
+  muted: "bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/15",
+};
+
+const DOT_CLASSES: Partial<Record<BadgeTone, string>> = {
+  success: "bg-emerald-500",
+  blue: "bg-fb-blue",
+  blueLight: "bg-sky-300",
+  mid: "bg-amber-500",
+  muted: "bg-rose-500",
 };
 
 export function StatusBadge({
@@ -33,13 +44,15 @@ export function StatusBadge({
   minWidth = true,
   className = "",
 }: StatusBadgeProps) {
+  const dot = DOT_CLASSES[tone];
   return (
     <span
-      className={`inline-flex h-[25px] items-center justify-center rounded-[5px] px-3 text-[11px] font-bold leading-none whitespace-nowrap ${
-        minWidth ? "min-w-[103px]" : ""
+      className={`inline-flex min-h-7 items-center justify-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold leading-snug text-center ${
+        minWidth ? "min-w-[82px]" : ""
       } ${TONE_CLASSES[tone]} ${className}`}
     >
-      {children}
+      {dot && <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} aria-hidden />}
+      <span>{children}</span>
     </span>
   );
 }
@@ -47,12 +60,13 @@ export function StatusBadge({
 export function attendanceBadgeTone(status: string): BadgeTone {
   switch (status) {
     case "present":
-      return "blue";
+      return "success";
     case "late":
       return "mid";
     case "excused":
-    case "pending_review":
       return "neutral";
+    case "pending_review":
+      return "mid";
     default:
       return "muted";
   }
@@ -61,9 +75,11 @@ export function attendanceBadgeTone(status: string): BadgeTone {
 export function leaveBadgeTone(status: string): BadgeTone {
   switch (status) {
     case "approved":
-      return "blue";
+      return "success";
     case "pending":
       return "mid";
+    case "withdrawn":
+      return "neutral";
     default:
       return "muted";
   }
@@ -72,9 +88,11 @@ export function leaveBadgeTone(status: string): BadgeTone {
 export function accountBadgeTone(status: string): BadgeTone {
   switch (status) {
     case "active":
-      return "blue";
+      return "success";
     case "invited":
       return "mid";
+    case "archived":
+      return "neutral";
     default:
       return "muted";
   }

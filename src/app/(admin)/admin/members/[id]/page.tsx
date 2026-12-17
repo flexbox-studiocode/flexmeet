@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { FormField, PasswordInput, TextInput } from "@/components/ui/FormControls";
 import { Modal } from "@/components/ui/Modal";
 import { StatusBadge, accountBadgeTone } from "@/components/ui/StatusBadge";
@@ -44,6 +45,7 @@ export default function AdminManageMemberPage() {
   const member = state.users.find((u) => u.id === params.id);
 
   const [justSuspended, setJustSuspended] = useState(false);
+  const [confirmSuspend, setConfirmSuspend] = useState(false);
   const [statusBusy, setStatusBusy] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -70,7 +72,7 @@ export default function AdminManageMemberPage() {
         memberCode: member.memberCode || undefined,
       });
     }
-  }, [member, reset]);
+  }, [member?.id, member?.name, member?.email, member?.memberCode, reset]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const {
     register: registerReset,
@@ -89,12 +91,12 @@ export default function AdminManageMemberPage() {
 
   if (!member) {
     return (
-      <Card className="space-y-4 p-6 text-center text-[14px] text-[#4a5d7a]">
+      <Card className="space-y-4 p-6 text-center text-[14px] text-fb-ink-secondary">
         <p>Anggota tidak ditemukan.</p>
         <div>
           <Link
             href="/admin/members"
-            className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-[#d8e2f2] px-4 text-[13px] font-bold text-[#162644] transition-colors hover:bg-[#f3f6fc]"
+            className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-fb-border px-4 text-[13px] font-bold text-fb-ink transition-colors hover:bg-fb-bg"
           >
             Kembali ke daftar anggota
           </Link>
@@ -164,8 +166,8 @@ export default function AdminManageMemberPage() {
 
   const resetPasswordCard = (
     <Card className="p-6">
-      <h2 className="text-[18px] font-bold text-[#162644]">Reset kata sandi</h2>
-      <p className="mt-1 text-[13px] text-[#4a5d7a]">
+      <h2 className="text-[18px] font-bold text-fb-ink">Reset kata sandi</h2>
+      <p className="mt-1 text-[13px] text-fb-ink-secondary">
         Anggota akan keluar dari semua perangkat dan harus login dengan kata sandi baru.
       </p>
       <form
@@ -231,29 +233,30 @@ export default function AdminManageMemberPage() {
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
+          <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-fb-ink">
             Akun ditangguhkan
           </h1>
-          <p className="mt-1 text-[14px] text-[#4a5d7a]">
+          <p className="mt-1 text-[14px] text-fb-ink-secondary">
             Akses {member.name} sudah ditangguhkan.
           </p>
         </div>
 
         <Card className="max-w-[540px] p-6">
           <StatusBadge tone="muted">Ditangguhkan</StatusBadge>
-          <h2 className="mt-4 text-[22px] font-bold text-[#162644]">
+          <h2 className="mt-4 text-[22px] font-bold text-fb-ink">
             {member.name}
             {member.memberCode ? ` · ${member.memberCode}` : ""}
           </h2>
-          <p className="mt-2 text-[13.5px] text-[#4a5d7a]">
+          <p className="mt-2 text-[13.5px] text-fb-ink-secondary">
             Akun dapat digunakan kembali setelah diaktifkan oleh admin.
           </p>
 
           <div className="mt-6 flex flex-wrap items-center gap-3">
-            <Link href="/admin/members">
-              <Button variant="secondary" size="sm">
-                Kembali
-              </Button>
+            <Link
+              href="/admin/members"
+              className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-fb-border bg-white px-4 text-[13px] font-bold text-fb-ink transition-colors hover:bg-fb-slate-muted"
+            >
+              Kembali
             </Link>
             <Button
               size="sm"
@@ -262,6 +265,8 @@ export default function AdminManageMemberPage() {
             >
               {statusBusy ? "Mengaktifkan..." : "Aktifkan kembali"}
             </Button>
+          </div>
+          <div className="mt-4 border-t border-fb-border pt-4">
             <MemberIdentityCardDialog memberId={member.id} />
           </div>
         </Card>
@@ -273,22 +278,22 @@ export default function AdminManageMemberPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
+        <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-fb-ink">
           Kelola anggota
         </h1>
-        <p className="mt-1 text-[14px] text-[#4a5d7a]">
+        <p className="mt-1 text-[14px] text-fb-ink-secondary">
           Kelola data akun dan akses {member.name}.
         </p>
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_310px] lg:items-start">
         <Card className="p-6">
-          <h2 className="text-[18px] font-bold text-[#162644]">Data anggota</h2>
+          <h2 className="text-[18px] font-bold text-fb-ink">Data anggota</h2>
 
           {serverError && (
             <div
               role="alert"
-              className="mt-4 rounded-[8px] border border-[#d8e2f2] bg-[#eaf0f9] px-4 py-3 text-[13px] text-[#162644]"
+              className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] font-medium text-rose-800"
             >
               {serverError}
             </div>
@@ -331,10 +336,11 @@ export default function AdminManageMemberPage() {
             </FormField>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-3">
-              <Link href="/admin/members">
-                <Button variant="secondary" size="sm">
-                  Batal
-                </Button>
+              <Link
+                href="/admin/members"
+                className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-fb-border bg-white px-4 text-[13px] font-bold text-fb-ink transition-colors hover:bg-fb-slate-muted"
+              >
+                Batal
               </Link>
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting ? "Menyimpan..." : "Simpan perubahan"}
@@ -345,8 +351,8 @@ export default function AdminManageMemberPage() {
 
         <div className="space-y-5">
           <Card className="p-6">
-            <h2 className="text-[18px] font-bold text-[#162644]">Foto avatar</h2>
-            <p className="mt-1 mb-4 text-[13px] text-[#4a5d7a]">
+            <h2 className="text-[18px] font-bold text-fb-ink">Foto avatar</h2>
+            <p className="mt-1 mb-4 text-[13px] text-fb-ink-secondary">
               Format JPEG, PNG, atau WebP dengan ukuran maksimal 5 MB.
             </p>
             <MemberAvatarUpload
@@ -360,7 +366,7 @@ export default function AdminManageMemberPage() {
           {resetPasswordCard}
 
           <Card className="p-6">
-            <h2 className="text-[18px] font-bold text-[#162644]">Status akun</h2>
+            <h2 className="text-[18px] font-bold text-fb-ink">Status akun</h2>
             <div className="mt-3">
               <StatusBadge
                 tone={accountBadgeTone(member.accountStatus)}
@@ -370,7 +376,7 @@ export default function AdminManageMemberPage() {
                 {accountStatusLabel(member.accountStatus)}
               </StatusBadge>
             </div>
-            <p className="mt-3 text-[13px] text-[#4a5d7a]">
+            <p className="mt-3 text-[13px] text-fb-ink-secondary">
               {member.accountStatus === "active"
                 ? "Akun dapat masuk dan melakukan check-in."
                 : "Anggota belum menyelesaikan aktivasi akun."}
@@ -392,16 +398,44 @@ export default function AdminManageMemberPage() {
                 fullWidth
                 size="sm"
                 disabled={statusBusy}
-                onClick={handleSuspend}
+                onClick={() => setConfirmSuspend(true)}
               >
                 Tangguhkan akun
               </Button>
             </div>
           </Card>
+
+          <Card className="p-6">
+            <h2 className="text-[18px] font-bold text-fb-ink">Kartu identitas</h2>
+            <p className="mt-1 mb-4 text-[13px] text-fb-ink-secondary">
+              Lihat dan unduh kartu anggota dalam format siap cetak.
+            </p>
+            <MemberIdentityCardDialog memberId={member.id} />
+          </Card>
         </div>
       </div>
       {resetPasswordDialog}
-      <MemberIdentityCardDialog memberId={member.id} />
+      <ConfirmDialog
+        open={confirmSuspend}
+        action="cancel"
+        title="Tangguhkan akun anggota?"
+        description="Akses masuk dan seluruh sesi aktif anggota ini akan langsung dihentikan."
+        detail={
+          <>
+            <strong>{member.name}</strong>
+            <br />
+            {member.email}
+          </>
+        }
+        consequence="Akun tetap dapat diaktifkan kembali kapan saja oleh admin. Riwayat kehadiran tetap terjaga."
+        confirmLabel="Ya, tangguhkan"
+        loading={statusBusy}
+        onClose={() => !statusBusy && setConfirmSuspend(false)}
+        onConfirm={async () => {
+          await handleSuspend();
+          setConfirmSuspend(false);
+        }}
+      />
     </div>
   );
 }

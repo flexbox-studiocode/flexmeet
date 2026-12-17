@@ -4,8 +4,9 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { hashPassword } from "better-auth/crypto";
 import { getDb } from "@/lib/db";
-import { account, session, user } from "@/lib/db/schema";
+import { account, session } from "@/lib/db/schema";
 import { requireAdmin, errorResponse, readJson, Errors } from "@/server/http";
+import { loadManageableMember } from "@/server/members";
 import { logAudit } from "@/server/audit";
 
 // Body hanya memuat kata sandi baru (tanpa kata sandi lama: admin yang
@@ -30,12 +31,7 @@ export async function POST(
     const dto = await readJson(request, schema);
     const db = getDb();
 
-    const [target] = await db
-      .select({ id: user.id, name: user.name })
-      .from(user)
-      .where(eq(user.id, id))
-      .limit(1);
-    if (!target) throw Errors.notFound("Anggota tidak ditemukan.");
+    const target = await loadManageableMember(db, id);
 
     const [credential] = await db
       .select({ id: account.id })

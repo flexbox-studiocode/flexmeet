@@ -15,13 +15,13 @@ export type ConfirmDialogAction =
   | "important";
 
 const CONFIG: Record<ConfirmDialogAction, { icon: React.ElementType; tone: string; confirm: string }> = {
-  delete: { icon: Trash2, tone: "bg-red-50 text-red-700", confirm: "Hapus permanen" },
+  delete: { icon: Trash2, tone: "bg-rose-50 text-rose-700", confirm: "Hapus permanen" },
   cancel: { icon: Ban, tone: "bg-amber-50 text-amber-700", confirm: "Batalkan pertemuan" },
   "close-attendance": { icon: Clock, tone: "bg-amber-50 text-amber-700", confirm: "Tutup absensi" },
-  "regenerate-qr": { icon: RefreshCw, tone: "bg-blue-50 text-[#2052a0]", confirm: "Perbarui QR" },
-  "regenerate-token": { icon: KeyRound, tone: "bg-blue-50 text-[#2052a0]", confirm: "Buat token baru" },
-  approve: { icon: Check, tone: "bg-blue-50 text-[#2052a0]", confirm: "Setujui izin" },
-  reject: { icon: Ban, tone: "bg-red-50 text-red-700", confirm: "Tolak izin" },
+  "regenerate-qr": { icon: RefreshCw, tone: "bg-fb-blue-soft text-fb-blue", confirm: "Perbarui QR" },
+  "regenerate-token": { icon: KeyRound, tone: "bg-fb-blue-soft text-fb-blue", confirm: "Buat token baru" },
+  approve: { icon: Check, tone: "bg-emerald-50 text-emerald-700", confirm: "Setujui izin" },
+  reject: { icon: Ban, tone: "bg-rose-50 text-rose-700", confirm: "Tolak izin" },
   important: { icon: AlertTriangle, tone: "bg-amber-50 text-amber-700", confirm: "Lanjutkan" },
 };
 
@@ -92,13 +92,13 @@ export function ConfirmDialog({
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#162644]/55 p-4 backdrop-blur-sm motion-safe:animate-[confirm-fade-in_160ms_ease-out]" role="presentation">
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={descriptionId} className="w-full max-w-[480px] rounded-2xl border border-[#d8e2f2] bg-white p-6 shadow-2xl motion-safe:animate-[confirm-dialog-in_180ms_ease-out]">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-fb-ink/55 p-4 backdrop-blur-sm motion-safe:animate-[confirm-fade-in_160ms_ease-out]" role="presentation">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={descriptionId} className="w-full max-w-[480px] rounded-2xl border border-fb-border bg-white p-6 shadow-2xl motion-safe:animate-[confirm-dialog-in_180ms_ease-out]">
         <div className={`inline-flex h-11 w-11 items-center justify-center rounded-xl ${config.tone}`}><Icon className="h-5 w-5" /></div>
-        <h2 id={titleId} className="mt-4 text-xl font-bold text-[#162644]">{title}</h2>
-        <p id={descriptionId} className="mt-2 text-sm leading-6 text-[#4a5d7a]">{description}</p>
-        {detail && <div className="mt-4 rounded-xl border border-[#d8e2f2] bg-[#f8fbff] px-4 py-3 text-sm text-[#162644]">{detail}</div>}
-        {consequence && <p className="mt-3 text-xs leading-5 text-[#4a5d7a]">{consequence}</p>}
+        <h2 id={titleId} className="mt-4 text-xl font-bold text-fb-ink">{title}</h2>
+        <p id={descriptionId} className="mt-2 text-sm leading-6 text-fb-ink-secondary">{description}</p>
+        {detail && <div className="mt-4 rounded-xl border border-fb-border bg-slate-50 px-4 py-3 text-sm text-fb-ink">{detail}</div>}
+        {consequence && <p className="mt-3 text-xs leading-5 text-fb-ink-secondary">{consequence}</p>}
         <div className="mt-6 grid grid-cols-2 gap-3">
           <Button variant="secondary" fullWidth onClick={onClose} disabled={loading}>Batal</Button>
           <Button fullWidth disabled={loading} onClick={() => void onConfirm()} className={action === "delete" || action === "reject" ? "bg-red-700 hover:bg-red-800 active:bg-red-900" : ""}>{loading ? "Memproses..." : (confirmLabel ?? config.confirm)}</Button>

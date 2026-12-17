@@ -79,10 +79,10 @@ export default function AdminCreateMemberPage() {
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
+          <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-fb-ink">
             {isDirectCreated ? "Akun anggota aktif" : "Aktivasi dikirim"}
           </h1>
-          <p className="mt-1 text-[14px] text-[#4a5d7a]">
+          <p className="mt-1 text-[14px] text-fb-ink-secondary">
             Akun anggota berhasil dibuat.
           </p>
         </div>
@@ -91,10 +91,10 @@ export default function AdminCreateMemberPage() {
           <StatusBadge tone={accountBadgeTone(createdMember.accountStatus)}>
             {accountStatusLabel(createdMember.accountStatus)}
           </StatusBadge>
-          <h2 className="mt-4 text-[22px] font-bold text-[#162644]">
+          <h2 className="mt-4 text-[22px] font-bold text-fb-ink">
             Selamat datang {createdMember.name}
           </h2>
-          <p className="mt-2 text-[13.5px] text-[#4a5d7a]">
+          <p className="mt-2 text-[13.5px] text-fb-ink-secondary">
             {isDirectCreated
               ? "Akun anggota sudah aktif. Bisa login langsung."
               : "Tautan aktivasi berlaku 7 hari dan hanya bisa dipakai satu kali."}
@@ -121,22 +121,22 @@ export default function AdminCreateMemberPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
+        <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-fb-ink">
           Buat akun anggota
         </h1>
-        <p className="mt-1 text-[14px] text-[#4a5d7a]">
+        <p className="mt-1 text-[14px] text-fb-ink-secondary">
           Siapkan akun yang kemudian diaktifkan oleh anggota.
         </p>
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_310px] lg:items-start">
         <Card className="p-6">
-          <h2 className="text-[18px] font-bold text-[#162644]">Data anggota</h2>
+          <h2 className="text-[18px] font-bold text-fb-ink">Data anggota</h2>
 
           {serverError && (
             <div
               role="alert"
-              className="mt-4 rounded-[8px] border border-[#d8e2f2] bg-[#eaf0f9] px-4 py-3 text-[13px] text-[#162644]"
+              className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] font-medium text-rose-800"
             >
               {serverError}
             </div>
@@ -182,33 +182,33 @@ export default function AdminCreateMemberPage() {
                 placeholder="FB-025"
                 {...register("memberCode", { setValueAs: emptyToUndefined })}
               />
-              <p className="text-[11px] text-[#6b7280]">Opsional</p>
+              <p className="text-[11.5px] text-fb-ink-secondary">Opsional</p>
             </FormField>
 
             <fieldset className="pt-3">
-              <legend className="mb-2 text-[13px] font-semibold text-[#162644]">
+              <legend className="mb-2 text-[13px] font-semibold text-fb-ink">
                 Cara membuat akun
               </legend>
               <div className="flex flex-col gap-2">
-                <label className="flex cursor-pointer items-center gap-2 text-[13.5px] text-[#162644]">
+                <label className="flex cursor-pointer items-center gap-2 text-[13.5px] text-fb-ink">
                   <input
                     type="radio"
                     name="provision-mode"
                     value="invite"
                     checked={provisionMode === "invite"}
                     onChange={() => pilihMode("invite")}
-                    className="h-4 w-4 accent-[#183a71]"
+                    className="h-4 w-4 accent-fb-navy"
                   />
                   Undang via tautan
                 </label>
-                <label className="flex cursor-pointer items-center gap-2 text-[13.5px] text-[#162644]">
+                <label className="flex cursor-pointer items-center gap-2 text-[13.5px] text-fb-ink">
                   <input
                     type="radio"
                     name="provision-mode"
                     value="direct"
                     checked={provisionMode === "direct"}
                     onChange={() => pilihMode("direct")}
-                    className="h-4 w-4 accent-[#183a71]"
+                    className="h-4 w-4 accent-fb-navy"
                   />
                   Aktifkan langsung
                 </label>
@@ -228,17 +228,18 @@ export default function AdminCreateMemberPage() {
                     setValueAs: (val: string) => (val ? val : undefined),
                   })}
                 />
-                <p className="text-[11px] text-[#6b7280]">
+                <p className="text-[11.5px] text-fb-ink-secondary">
                   Minimal 8 karakter.
                 </p>
               </FormField>
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-3">
-              <Link href="/admin/members">
-                <Button variant="secondary" size="sm">
-                  Batal
-                </Button>
+              <Link
+                href="/admin/members"
+                className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-fb-border bg-white px-4 text-[13px] font-bold text-fb-ink transition-colors hover:bg-fb-slate-muted"
+              >
+                Batal
               </Link>
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting ? "Mengirim..." : "Simpan anggota"}
@@ -249,13 +250,13 @@ export default function AdminCreateMemberPage() {
 
         {provisionMode === "invite" && (
           <Card className="p-6">
-            <h2 className="text-[18px] font-bold text-[#162644]">
+            <h2 className="text-[18px] font-bold text-fb-ink">
               Cara aktivasi
             </h2>
-            <p className="mt-3 text-[13.5px] leading-relaxed text-[#4a5d7a]">
+            <p className="mt-3 text-[13.5px] leading-relaxed text-fb-ink-secondary">
               Tautan untuk membuat kata sandi akan dikirim ke email anggota.
             </p>
-            <p className="mt-3 text-[12.5px] text-[#4a5d7a]">
+            <p className="mt-3 text-[12.5px] text-fb-ink-secondary">
               Tautan aktivasi hanya bisa dipakai sekali.
             </p>
           </Card>
@@ -263,13 +264,13 @@ export default function AdminCreateMemberPage() {
 
         {provisionMode === "direct" && (
           <Card className="p-6">
-            <h2 className="text-[18px] font-bold text-[#162644]">Kata sandi awal</h2>
-            <p className="mt-3 text-[13.5px] leading-relaxed text-[#4a5d7a]">
+            <h2 className="text-[18px] font-bold text-fb-ink">Kata sandi awal</h2>
+            <p className="mt-3 text-[13.5px] leading-relaxed text-fb-ink-secondary">
               Kata sandi ini digunakan untuk login langsung. Anggota tidak perlu
               mengaktifkan akun melalui tautan.
             </p>
-            <p className="mt-3 text-[12.5px] text-[#4a5d7a]">
-              Minimal 8 karakter, sesuai aturan validation.
+            <p className="mt-3 text-[12.5px] text-fb-ink-secondary">
+              Kata sandi minimal 8 karakter sesuai ketentuan keamanan akun.
             </p>
           </Card>
         )}

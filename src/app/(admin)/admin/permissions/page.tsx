@@ -1,15 +1,18 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Card } from "@/components/ui/Card";
 import { StatusBadge, leaveBadgeTone } from "@/components/ui/StatusBadge";
 import { useFlexMeet } from "@/context/FlexMeetContext";
 import { formatCompactTimestamp, leaveStatusLabel } from "@/lib/format";
 
-export default function AdminPermissionsPage() {
+function AdminPermissionsContent() {
+  const searchParams = useSearchParams();
+  const initialFilter = searchParams.get("status") === "pending" ? "pending" : "all";
   const { state } = useFlexMeet();
-  const [filter, setFilter] = useState<"pending" | "all">("all");
+  const [filter, setFilter] = useState<"pending" | "all">(initialFilter);
 
   const pendingCount = useMemo(
     () => state.leaveRequests.filter((lr) => lr.status === "pending").length,
@@ -48,23 +51,24 @@ export default function AdminPermissionsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
+        <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-fb-ink">
           Pengajuan izin
         </h1>
-        <p className="mt-1 text-[14px] text-[#4a5d7a]">
+        <p className="mt-1 text-[14px] text-fb-ink-secondary">
           Periksa alasan, bukti, dan keputusan izin anggota.
         </p>
       </div>
 
-      {/* Filter Tabs — Figma 1:2856 */}
+      {/* Filter Tabs */}
       <div className="flex flex-wrap items-center gap-2.5">
         <button
           type="button"
+          aria-pressed={filter === "pending"}
           onClick={() => setFilter("pending")}
           className={`inline-flex h-[40px] items-center justify-center rounded-[8px] px-4 text-[13px] font-bold transition-colors cursor-pointer ${
             filter === "pending"
-              ? "bg-[#183a71] text-white"
-              : "border border-[#d8e2f2] bg-white text-[#162644] hover:bg-[#f7faff]"
+              ? "bg-fb-navy text-white"
+              : "border border-fb-border bg-white text-fb-ink hover:bg-fb-slate-muted"
           }`}
         >
           Menunggu · {pendingCount}
@@ -72,11 +76,12 @@ export default function AdminPermissionsPage() {
 
         <button
           type="button"
+          aria-pressed={filter === "all"}
           onClick={() => setFilter("all")}
           className={`inline-flex h-[40px] items-center justify-center rounded-[8px] px-4 text-[13px] font-bold transition-colors cursor-pointer ${
             filter === "all"
-              ? "bg-[#183a71] text-white"
-              : "border border-[#d8e2f2] bg-white text-[#162644] hover:bg-[#f7faff]"
+              ? "bg-fb-navy text-white"
+              : "border border-fb-border bg-white text-fb-ink hover:bg-fb-slate-muted"
           }`}
         >
           Semua pengajuan
@@ -86,7 +91,7 @@ export default function AdminPermissionsPage() {
       {/* Permissions Queue Table */}
       <Card className="overflow-hidden">
         <div className="px-6 py-4">
-          <h2 className="text-[18px] font-bold text-[#162644]">
+          <h2 className="text-[18px] font-bold text-fb-ink">
             Pengajuan terbaru
           </h2>
         </div>
@@ -94,7 +99,7 @@ export default function AdminPermissionsPage() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[660px] border-collapse text-left">
             <thead>
-              <tr className="h-[41px] bg-[#e8eff9] text-[12px] font-bold text-[#4a5d7a]">
+              <tr className="h-[41px] bg-fb-slate-soft text-[12px] font-bold text-fb-ink-secondary">
                 <th className="px-6 font-bold">Anggota</th>
                 <th className="px-4 font-bold">Pertemuan</th>
                 <th className="px-4 font-bold">Diajukan</th>
@@ -103,12 +108,12 @@ export default function AdminPermissionsPage() {
                 <th className="px-6 font-bold">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#d8e2f2] text-[13.5px]">
+            <tbody className="divide-y divide-fb-border text-[13.5px]">
               {rows.length === 0 ? (
                 <tr>
                   <td
                     colSpan={6}
-                    className="px-6 py-8 text-center text-[#4a5d7a]"
+                    className="px-6 py-8 text-center text-fb-ink-secondary"
                   >
                     Tidak ada pengajuan izin pada filter ini.
                   </td>
@@ -125,15 +130,15 @@ export default function AdminPermissionsPage() {
                   return (
                     <tr
                       key={request.id}
-                      className="h-[62px] bg-white transition-colors hover:bg-[#f8fbff]"
+                      className="h-[62px] bg-white transition-colors hover:bg-slate-50"
                     >
-                      <td className="px-6 font-bold text-[#162644]">
+                      <td className="px-6 font-bold text-fb-ink">
                         {user.name}
                       </td>
-                      <td className="px-4 text-[#162644]">
+                      <td className="px-4 text-fb-ink">
                         {isPeriod ? (
                           <span>
-                            <span className="mr-1.5 inline-flex items-center rounded-[4px] bg-[#e8eff9] px-1.5 py-0.5 text-[11px] font-bold text-[#2052a0]">
+                            <span className="mr-1.5 inline-flex items-center rounded-[4px] bg-fb-slate-soft px-1.5 py-0.5 text-[11px] font-bold text-fb-blue">
                               Periode
                             </span>
                             {periodLabel}
@@ -142,10 +147,10 @@ export default function AdminPermissionsPage() {
                           meeting?.title || "Pertemuan FlexBox"
                         )}
                       </td>
-                      <td className="px-4 text-[#4a5d7a]">
+                      <td className="px-4 text-fb-ink-secondary">
                         {formatCompactTimestamp(request.createdAt)}
                       </td>
-                      <td className="px-4 text-[#4a5d7a]">
+                      <td className="px-4 text-fb-ink-secondary">
                         {request.evidenceName ? "1 foto" : "Tanpa foto"}
                       </td>
                       <td className="px-4">
@@ -156,7 +161,7 @@ export default function AdminPermissionsPage() {
                       <td className="px-6">
                         <Link
                           href={`/admin/permissions/${request.id}`}
-                          className="font-bold text-[#2052a0] hover:underline"
+                          className="font-bold text-fb-blue hover:underline"
                         >
                           {request.status === "pending" ? "Tinjau →" : "Detail →"}
                         </Link>
@@ -170,5 +175,19 @@ export default function AdminPermissionsPage() {
         </div>
       </Card>
     </div>
+  );
+}
+
+export default function AdminPermissionsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-[40vh] items-center justify-center">
+          <div className="h-7 w-7 animate-spin rounded-full border-2 border-fb-border border-t-fb-navy" />
+        </div>
+      }
+    >
+      <AdminPermissionsContent />
+    </Suspense>
   );
 }

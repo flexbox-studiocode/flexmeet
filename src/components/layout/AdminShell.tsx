@@ -33,8 +33,19 @@ const ADMIN_NAV = [
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { currentUser, logout, hydrated, bootstrapError, retryBootstrap } =
-    useFlexMeet();
+  const {
+    state,
+    activeSession,
+    currentUser,
+    logout,
+    hydrated,
+    bootstrapError,
+    retryBootstrap,
+  } = useFlexMeet();
+  const pendingLeaveCount = state.leaveRequests.filter(
+    (lr) => lr.status === "pending"
+  ).length;
+  const hasOpenSession = activeSession?.status === "open";
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [todayLabel, setTodayLabel] = useState("");
   const [retrying, setRetrying] = useState(false);
@@ -91,8 +102,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   if (!hydrated) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f3f6fc]">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#d8e2f2] border-t-[#183a71]" />
+      <div className="flex min-h-screen items-center justify-center bg-fb-bg">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-fb-border border-t-fb-navy" />
       </div>
     );
   }
@@ -107,24 +118,24 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       }
     };
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f3f6fc] px-4">
-        <div className="w-full max-w-[440px] rounded-[12px] border border-[#d8e2f2] bg-white p-6 text-center">
-          <h1 className="text-[20px] font-bold leading-snug text-[#162644]">
+      <div className="flex min-h-screen items-center justify-center bg-fb-bg px-4">
+        <div className="w-full max-w-[440px] rounded-[12px] border border-fb-border bg-white p-6 text-center">
+          <h1 className="text-[20px] font-bold leading-snug text-fb-ink">
             Data admin gagal dimuat
           </h1>
-          <p className="mt-2 text-[13px] text-[#4a5d7a]">{bootstrapError}</p>
+          <p className="mt-2 text-[13px] text-fb-ink-secondary">{bootstrapError}</p>
           <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-center">
             <button
               type="button"
               onClick={handleRetry}
               disabled={retrying}
-              className="inline-flex h-[44px] items-center justify-center rounded-[8px] bg-[#183a71] px-5 text-[14px] font-bold text-white transition-colors hover:bg-[#122d59] disabled:opacity-60 cursor-pointer"
+              className="inline-flex h-[44px] items-center justify-center rounded-[8px] bg-fb-navy px-5 text-[14px] font-bold text-white transition-colors hover:bg-fb-navy-hover disabled:opacity-60 cursor-pointer"
             >
               {retrying ? "Mencoba lagi…" : "Coba lagi"}
             </button>
             <Link
               href="/login"
-              className="inline-flex h-[44px] items-center justify-center rounded-[8px] border border-[#d8e2f2] px-5 text-[14px] font-bold text-[#162644] transition-colors hover:bg-[#f3f6fc]"
+              className="inline-flex h-[44px] items-center justify-center rounded-[8px] border border-fb-border px-5 text-[14px] font-bold text-fb-ink transition-colors hover:bg-fb-bg"
             >
               Masuk ulang
             </Link>
@@ -136,12 +147,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   if (!currentUser) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f3f6fc] px-4">
+      <div className="flex min-h-screen items-center justify-center bg-fb-bg px-4">
         <div className="text-center">
-          <p className="text-[13px] text-[#4a5d7a]">Mengalihkan ke halaman masuk…</p>
+          <p className="text-[13px] text-fb-ink-secondary">Mengalihkan ke halaman masuk…</p>
           <Link
             href="/login"
-            className="mt-2 inline-block text-[12px] font-bold text-[#2052a0] hover:underline"
+            className="mt-2 inline-block text-[12px] font-bold text-fb-blue hover:underline"
           >
             Masuk sekarang
           </Link>
@@ -152,23 +163,29 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   if (!adminUser) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f3f6fc] px-4">
-        <div className="w-full max-w-[440px] rounded-[12px] border border-[#d8e2f2] bg-white p-6 text-center">
-          <h1 className="text-[20px] font-bold leading-snug text-[#162644]">
+      <div className="flex min-h-screen items-center justify-center bg-fb-bg px-4">
+        <div className="w-full max-w-[440px] rounded-[12px] border border-fb-border bg-white p-6 text-center">
+          <h1 className="text-[20px] font-bold leading-snug text-fb-ink">
             Akses ditolak
           </h1>
-          <p className="mt-2 text-[13px] text-[#4a5d7a]">
+          <p className="mt-2 text-[13px] text-fb-ink-secondary">
             Halaman ini hanya dapat diakses oleh admin FlexBox.
           </p>
           <Link
             href="/dashboard"
-            className="mt-5 inline-flex h-[44px] items-center justify-center rounded-[8px] bg-[#183a71] px-5 text-[14px] font-bold text-white transition-colors hover:bg-[#122d59]"
+            className="mt-5 inline-flex h-[44px] items-center justify-center rounded-[8px] bg-fb-navy px-5 text-[14px] font-bold text-white transition-colors hover:bg-fb-navy-hover"
           >
             Kembali ke beranda
           </Link>
         </div>
       </div>
     );
+  }
+
+  // Presentation mode renders full-bleed for projectors without sidebar chrome,
+  // while still inheriting AdminShell's authentication and admin RBAC guards.
+  if (/^\/admin\/meetings\/[^/]+\/presentation\/?$/.test(pathname)) {
+    return <>{children}</>;
   }
 
   const sidebarContent = (
@@ -185,14 +202,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           type="button"
           onClick={() => setDrawerOpen(false)}
           aria-label="Tutup menu"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#4a5d7a] hover:bg-[#f3f6fc] md:hidden"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-fb-ink-secondary hover:bg-fb-bg md:hidden"
         >
           <X className="h-5 w-5" />
         </button>
       </div>
 
       <div className="mt-4 px-5">
-        <p className="text-[11px] font-bold tracking-[0.04em] text-[#4a5d7a]">
+        <p className="text-[11px] font-bold tracking-[0.04em] text-fb-ink-secondary">
           RUANG ADMIN
         </p>
       </div>
@@ -210,31 +227,47 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               aria-current={active ? "page" : undefined}
               className={`flex h-[43px] items-center gap-3 rounded-[8px] px-3 text-[14px] transition-colors ${
                 active
-                  ? "bg-[#deebff] font-bold text-[#2052a0]"
-                  : "font-normal text-[#162644] hover:bg-[#f3f6fc]"
+                  ? "bg-fb-blue-soft font-bold text-fb-blue"
+                  : "font-normal text-fb-ink hover:bg-fb-bg"
               }`}
             >
               <Icon
                 className={`h-[16px] w-[16px] shrink-0 ${
-                  active ? "text-[#2052a0]" : "text-[#4a5d7a]"
+                  active ? "text-fb-blue" : "text-fb-ink-secondary"
                 }`}
                 strokeWidth={1.9}
               />
-              <span className="truncate">{item.label}</span>
+              <span className="truncate flex-1">{item.label}</span>
+              {item.href === "/admin/permissions" && pendingLeaveCount > 0 && (
+                <span
+                  aria-hidden="true"
+                  title={`${pendingLeaveCount} pengajuan menunggu`}
+                  className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-100 px-1.5 text-[11px] font-bold text-amber-800 tabular-nums"
+                >
+                  {pendingLeaveCount}
+                </span>
+              )}
+              {item.href === "/admin/attendance" && hasOpenSession && (
+                <span
+                  aria-hidden="true"
+                  title="Ada sesi absensi aktif"
+                  className="h-2 w-2 shrink-0 rounded-full bg-emerald-500 ring-2 ring-emerald-200"
+                />
+              )}
             </Link>
           );
         })}
       </nav>
 
-      <div className="border-t border-[#d8e2f2] p-4">
+      <div className="border-t border-fb-border p-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5">
             <Avatar initials={adminUser.initials} size="sm" />
             <div className="min-w-0">
-              <p className="truncate text-[13px] font-bold text-[#162644]">
+              <p className="truncate text-[13px] font-bold text-fb-ink">
                 {adminUser.name}
               </p>
-              <p className="truncate text-[11px] text-[#4a5d7a]">
+              <p className="truncate text-[11px] text-fb-ink-secondary">
                 Admin FlexBox
               </p>
             </div>
@@ -244,7 +277,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             onClick={handleLogout}
             title="Keluar"
             aria-label="Keluar dari akun admin"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-[#4a5d7a] transition-colors hover:bg-[#e8eff9] hover:text-[#162644] cursor-pointer"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-fb-ink-secondary transition-colors hover:bg-fb-slate-soft hover:text-fb-ink cursor-pointer"
           >
             <LogOut className="h-4 w-4" strokeWidth={1.9} />
           </button>
@@ -254,9 +287,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="flex min-h-screen w-full bg-[#f3f6fc]">
+    <div className="flex min-h-screen w-full bg-fb-bg">
       {/* Desktop & Tablet Sidebar */}
-      <aside className="hidden md:sticky md:top-0 md:block md:h-screen md:w-[208px] lg:w-[228px] shrink-0 border-r border-[#d8e2f2] bg-white">
+      <aside className="hidden md:sticky md:top-0 md:block md:h-screen md:w-[208px] lg:w-[228px] shrink-0 border-r border-fb-border bg-white">
         {sidebarContent}
       </aside>
 
@@ -269,10 +302,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           className="fixed inset-0 z-50 flex md:hidden"
         >
           <div
-            className="fixed inset-0 bg-[#162644]/40"
+            className="fixed inset-0 bg-fb-ink/40"
             onClick={() => setDrawerOpen(false)}
           />
-          <aside className="relative z-10 h-full w-[256px] border-r border-[#d8e2f2] bg-white shadow-xl">
+          <aside className="relative z-10 h-full w-[256px] border-r border-fb-border bg-white shadow-xl">
             {sidebarContent}
           </aside>
         </div>
@@ -280,22 +313,22 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-[68px] items-center justify-between border-b border-[#d8e2f2] bg-white px-4 md:px-7">
+        <header className="sticky top-0 z-20 flex h-[68px] items-center justify-between border-b border-fb-border bg-white px-4 md:px-7">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="Buka menu navigasi"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-[8px] bg-[#e8eff9] text-[#162644] md:hidden cursor-pointer"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-[8px] bg-fb-slate-soft text-fb-ink md:hidden cursor-pointer"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <p className="truncate text-[13px] text-[#4a5d7a]">
+            <p className="truncate text-[13px] text-fb-ink-secondary">
               FlexBox / {currentNav.crumb}
             </p>
           </div>
-          <div className="flex shrink-0 items-center gap-2 text-[13px] text-[#4a5d7a]">
-            <Calendar className="h-[15px] w-[15px] text-[#4a5d7a]" strokeWidth={1.8} />
+          <div className="flex shrink-0 items-center gap-2 text-[13px] text-fb-ink-secondary">
+            <Calendar className="h-[15px] w-[15px] text-fb-ink-secondary" strokeWidth={1.8} />
             <span className="hidden lg:inline">{todayLabel} · WIB</span>
             <span className="lg:hidden">{todayLabel}</span>
           </div>

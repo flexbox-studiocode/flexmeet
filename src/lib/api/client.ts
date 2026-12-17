@@ -100,10 +100,11 @@ function getAuthTokenFromStorage(): string | null {
   }
 }
 
-export async function apiRequest<T>(
+/** Authenticated requests, including protected binary downloads. */
+export async function apiResponse(
   path: string,
   init: RequestInit = {}
-): Promise<T> {
+): Promise<Response> {
   const token = getAuthTokenFromStorage();
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
@@ -149,6 +150,15 @@ export async function apiRequest<T>(
     // 200 with no JSON body is NOT an error — handled below
     throw new ApiError(message, res.status, code);
   }
+
+  return res;
+}
+
+export async function apiRequest<T>(
+  path: string,
+  init: RequestInit = {}
+): Promise<T> {
+  const res = await apiResponse(path, init);
 
   // HTTP 204 No Content — considered successful, return undefined
   if (res.status === 204) {

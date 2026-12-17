@@ -4,11 +4,14 @@
  * the canvas never becomes tainted and `toBlob`/`toDataURL` always succeed.
  */
 
+import { fetchPrivateImage, isProtectedImagePath } from "@/lib/api/private-image";
 import { loadImage } from "./canvas";
 import { drawScene, sceneToSvg, type CardScene } from "./scene";
 
 /**
  * Loads every remote image referenced by the scene into a map keyed by href.
+ * Protected API image paths (member avatars) are fetched with the tab's Bearer
+ * credential before decoding into an HTMLImageElement.
  * Failed images are skipped so the scene still renders (the drawing helper
  * falls back to placeholders for missing images).
  */
@@ -23,6 +26,17 @@ export async function loadSceneImages(
   await Promise.all(
     Array.from(urls).map(async (href) => {
       try {
+        if (isProtectedImagePath(href)) {
+          const blob = await fetchPrivateImage(href);
+          const objectUrl = URL.createObjectURL(blob);
+          try {
+            const img = await loadImage(objectUrl);
+            map.set(href, img);
+          } finally {
+            URL.revokeObjectURL(objectUrl);
+          }
+          return;
+        }
         const img = await loadImage(href, { crossOrigin: "anonymous" });
         map.set(href, img);
       } catch {

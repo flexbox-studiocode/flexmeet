@@ -39,27 +39,36 @@ export async function PATCH(
     const now = new Date();
     const suspended = status === "suspended";
 
-    await db
-      .update(memberProfiles)
-      .set({ accountStatus: status, updatedAt: now })
-      .where(eq(memberProfiles.userId, id));
+    const profile = await db.transaction(async (tx) => {
+      await tx
+        .update(memberProfiles)
+        .set({ accountStatus: status, updatedAt: now })
+        .where(eq(memberProfiles.userId, id));
 
-    await db
-      .update(user)
-      .set({
-        banned: suspended,
-        banReason: suspended ? "Ditangguhkan oleh admin." : null,
-        banExpires: null,
-        // Reactivating a membership verifies the account so it can sign in.
-        ...(suspended ? {} : { emailVerified: true }),
-        updatedAt: now,
-      })
-      .where(eq(user.id, id));
+      await tx
+        .update(user)
+        .set({
+          banned: suspended,
+          banReason: suspended ? "Ditangguhkan oleh admin." : null,
+          banExpires: null,
+          // Reactivating a membership verifies the account so it can sign in.
+          ...(suspended ? {} : { emailVerified: true }),
+          updatedAt: now,
+        })
+        .where(eq(user.id, id));
 
-    if (suspended) {
-      // Force the member out of any active session.
-      await db.delete(session).where(eq(session.userId, id));
-    }
+      if (suspended) {
+        // Force the member out of any active session.
+        await tx.delete(session).where(eq(session.userId, id));
+      }
+
+      const [updatedProfile] = await tx
+        .select()
+        .from(memberProfiles)
+        .where(eq(memberProfiles.userId, id))
+        .limit(1);
+      return updatedProfile;
+    });
 
     await logAudit({
       actorId: actor.userId,
@@ -72,12 +81,6 @@ export async function PATCH(
         : "Akun diaktifkan kembali oleh admin.",
     });
 
-    const [profile] = await db
-      .select()
-      .from(memberProfiles)
-      .where(eq(memberProfiles.userId, id))
-      .limit(1);
-
     const account: UserAccount = {
       id: target.id,
       name: target.name,
@@ -88,7 +91,7 @@ export async function PATCH(
       initials: getInitials(target.name),
       avatarUrl: profile?.avatarPath ? `/api/members/${target.id}/avatar` : null,
       createdAt: target.createdAt.toISOString(),
-      updatedAt: target.updatedAt.toISOString(),
+      updatedAt: now.toISOString(),
       archivedAt: profile?.archivedAt ? profile.archivedAt.toISOString() : null,
     };
 

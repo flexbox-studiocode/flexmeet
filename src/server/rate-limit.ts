@@ -9,9 +9,17 @@ import "server-only";
 type Bucket = { count: number; reset: number };
 
 const buckets = new Map<string, Bucket>();
+const MAX_BUCKETS = 5_000;
+
+function pruneExpired(now: number) {
+  for (const [k, v] of buckets) {
+    if (v.reset <= now) buckets.delete(k);
+  }
+}
 
 export function rateLimit(key: string, limit: number, windowMs: number): boolean {
   const now = Date.now();
+  if (buckets.size >= MAX_BUCKETS) pruneExpired(now);
   const bucket = buckets.get(key);
   if (!bucket || bucket.reset <= now) {
     buckets.set(key, { count: 1, reset: now + windowMs });

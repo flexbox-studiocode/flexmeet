@@ -34,24 +34,24 @@ export default function HomePage() {
     };
 
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f3f6fc] px-4">
-        <div className="w-full max-w-[440px] rounded-[12px] border border-[#d8e2f2] bg-white p-6 text-center">
-          <h1 className="text-[20px] font-bold leading-snug text-[#162644]">
+      <div className="flex min-h-screen items-center justify-center bg-fb-bg px-4">
+        <div className="w-full max-w-[440px] rounded-[12px] border border-fb-border bg-white p-6 text-center">
+          <h1 className="text-[20px] font-bold leading-snug text-fb-ink">
             Data gagal dimuat
           </h1>
-          <p className="mt-2 text-[13px] text-[#4a5d7a]">{bootstrapError}</p>
+          <p className="mt-2 text-[13px] text-fb-ink-secondary">{bootstrapError}</p>
           <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-center">
             <button
               type="button"
               onClick={handleRetry}
               disabled={retrying}
-              className="inline-flex h-[44px] items-center justify-center rounded-[8px] bg-[#183a71] px-5 text-[14px] font-bold text-white transition-colors hover:bg-[#122d59] disabled:opacity-60 cursor-pointer"
+              className="inline-flex h-[44px] items-center justify-center rounded-[8px] bg-fb-navy px-5 text-[14px] font-bold text-white transition-colors hover:bg-fb-navy-hover disabled:opacity-60 cursor-pointer"
             >
               {retrying ? "Mencoba lagi…" : "Coba lagi"}
             </button>
             <Link
               href="/login"
-              className="inline-flex h-[44px] items-center justify-center rounded-[8px] border border-[#d8e2f2] px-5 text-[14px] font-bold text-[#162644] transition-colors hover:bg-[#f3f6fc]"
+              className="inline-flex h-[44px] items-center justify-center rounded-[8px] border border-fb-border px-5 text-[14px] font-bold text-fb-ink transition-colors hover:bg-fb-bg"
             >
               Masuk ulang
             </Link>
@@ -62,8 +62,8 @@ export default function HomePage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#f3f6fc]">
-      <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#d8e2f2] border-t-[#183a71]" />
+    <div className="flex min-h-screen items-center justify-center bg-fb-bg">
+      <div className="h-8 w-8 animate-spin rounded-full border-2 border-fb-border border-t-fb-navy" />
     </div>
   );
 }

@@ -6,7 +6,7 @@ import { getDb } from "@/lib/db";
 import { user, memberProfiles } from "@/lib/db/schema";
 import { getInitials } from "@/lib/format";
 import type { UserAccount } from "@/lib/types";
-import { requireAdmin, errorResponse, readJson, Errors } from "@/server/http";
+import { requireAdmin, errorResponse, readJson } from "@/server/http";
 import { logAudit } from "@/server/audit";
 import { assertMemberCodeAvailable, loadManageableMember } from "@/server/members";
 
@@ -42,20 +42,38 @@ export async function PATCH(
       );
     }
 
-    const trimmedCode = dto.memberCode?.trim() || null;
+    const hasMemberCode = dto.memberCode !== undefined;
+    const trimmedCode = hasMemberCode ? dto.memberCode?.trim() || null : undefined;
 
-    await db.transaction(async (tx) => {
-      // Same advisory lock as creation: serialize member-code edits.
-      await assertMemberCodeAvailable(tx, trimmedCode, id);
-      await tx
-        .update(user)
-        .set({ name: dto.name, email, updatedAt: new Date() })
-        .where(eq(user.id, id));
-      await tx
-        .update(memberProfiles)
-        .set({ memberCode: trimmedCode, updatedAt: new Date() })
-        .where(eq(memberProfiles.userId, id));
-    });
+    try {
+      await db.transaction(async (tx) => {
+        if (hasMemberCode) {
+          // Same advisory lock as creation: serialize member-code edits.
+          await assertMemberCodeAvailable(tx, trimmedCode ?? null, id);
+        }
+        await tx
+          .update(user)
+          .set({ name: dto.name, email, updatedAt: new Date() })
+          .where(eq(user.id, id));
+        if (hasMemberCode) {
+          await tx
+            .update(memberProfiles)
+            .set({ memberCode: trimmedCode ?? null, updatedAt: new Date() })
+            .where(eq(memberProfiles.userId, id));
+        }
+      });
+    } catch (err) {
+      const code =
+        (err as { code?: string; cause?: { code?: string } })?.code ??
+        (err as { cause?: { code?: string } })?.cause?.code;
+      if (code === "23505") {
+        return NextResponse.json(
+          { code: "EMAIL_TAKEN", message: "Email atau kode anggota tersebut sudah terdaftar pada akun lain." },
+          { status: 409 }
+        );
+      }
+      throw err;
+    }
 
     await logAudit({
       actorId: actor.userId,

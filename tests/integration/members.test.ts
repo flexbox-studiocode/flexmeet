@@ -499,6 +499,11 @@ suite("Reset password & suspend-self (integrasi)", () => {
     await sql.end({ timeout: 5 });
   });
 
+  it("tidak mereset akun admin lewat alat anggota", async () => {
+    const res = await postPassword(hoisted.adminId, { password: "RahasiaBaru123" });
+    expect(res.status).toBe(403);
+  });
+
   it("reset password menimpa hash lama dan menghapus sesi target", async () => {
     const id = await createMember("reset");
     const before = await passwordOf(id);

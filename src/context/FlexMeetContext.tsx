@@ -34,6 +34,7 @@ export interface ToastMessage {
 interface FlexMeetContextValue {
   state: FlexMeetStateSnapshot;
   hydrated: boolean;
+  clockOffsetMs: number;
   bootstrapError: string | null;
   retryBootstrap: () => Promise<void>;
   currentUser: UserAccount | null;
@@ -166,6 +167,7 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<FlexMeetStateSnapshot>(() =>
     isMockMode ? createInitialSeed() : EMPTY_SNAPSHOT
   );
+  const [clockOffsetMs, setClockOffsetMs] = useState(0);
   const [hydrated, setHydrated] = useState(false);
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
   const [lastCheckinResult, setLastCheckinResult] =
@@ -182,6 +184,7 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
     try {
       const snap = await flexMeetService.getSnapshot();
       if (seq === refreshSeq.current) {
+        setClockOffsetMs(snap.serverNow ? Date.parse(snap.serverNow) - Date.now() : 0);
         setState(snap);
         setBootstrapError(null);
       }
@@ -191,10 +194,10 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
       // mode: clear the snapshot instead of leaking mock/demo data.
       if (isMockMode) throw err;
       if (seq === refreshSeq.current) {
-        setState(EMPTY_SNAPSHOT);
         // Only a genuine server failure gets surfaced as an error state;
         // 401/403 is the normal "guest" outcome and must not look like a crash.
         const kind = classifyBootstrapError(err);
+        if (kind === "guest" || !hasSessionRef.current) setState(EMPTY_SNAPSHOT);
         setBootstrapError(
           kind === "server" ? "Terjadi gangguan server saat memuat data." : null
         );
@@ -247,8 +250,53 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
   const currentUser = state.session?.user ?? null;
 
   const activeSession = useMemo(() => {
-    return state.attendanceSessions.find((s) => s.status === "open") || null;
-  }, [state.attendanceSessions]);
+    const now = state.serverNow && Date.parse(state.serverNow);
+    const open = state.attendanceSessions.filter(s => s.status === "open");
+    const joined = new Set(state.attendanceRecords.filter(r =>
+      r.userId === currentUser?.id && (r.status === "present" || r.status === "late")
+    ).map(r => r.meetingId));
+    const ready = open.filter(s => !now || (Date.parse(s.checkinOpensAt) <= now && now < Date.parse(s.checkinClosesAt)));
+    return ready.find(s => !joined.has(s.meetingId)) ?? ready[0] ?? open[0] ?? null;
+  }, [state.attendanceSessions, state.attendanceRecords, state.serverNow, currentUser?.id]);
+
+  // One refresh loop per authenticated tab. Polling never determines the deadline.
+  useEffect(() => {
+    if (isMockMode || !currentUser) return;
+    let timer: number;
+    let stopped = false;
+    let loading = false;
+    const schedule = () => {
+      const now = Date.now() + clockOffsetMs;
+      let delay = activeSession ? 10_000 : 30_000;
+      for (const meeting of state.meetings) {
+        if (meeting.status !== "scheduled" && meeting.status !== "ongoing") continue;
+        for (const time of [meeting.checkinOpensAt, meeting.checkinClosesAt, meeting.endsAt]) {
+          const remaining = Date.parse(time) - now;
+          if (remaining > 0) delay = Math.min(delay, remaining + 100);
+        }
+      }
+      timer = window.setTimeout(sync, delay);
+    };
+    const sync = async () => {
+      if (loading || stopped) return;
+      window.clearTimeout(timer);
+      if (document.hidden) return;
+      loading = true;
+      try { await refresh(); } finally {
+        loading = false;
+        if (!stopped) schedule();
+      }
+    };
+    schedule();
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("online", sync);
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("online", sync);
+    };
+  }, [currentUser, clockOffsetMs, activeSession, refresh, state.meetings]);
 
   const activeMeeting = useMemo(() => {
     if (activeSession) {
@@ -284,6 +332,7 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
     () => ({
       state,
       hydrated,
+      clockOffsetMs,
       bootstrapError,
       retryBootstrap,
       currentUser,
@@ -498,6 +547,7 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
     [
       state,
       hydrated,
+      clockOffsetMs,
       bootstrapError,
       retryBootstrap,
       currentUser,
@@ -515,33 +565,63 @@ export function FlexMeetProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <FlexMeetContext.Provider value={value}>
-      {children}
-      {toast && (
+      {currentUser && bootstrapError && (
         <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-24 right-4 z-50 max-w-sm rounded-[12px] border border-[#d8e2f2] bg-[#183a71] px-4 py-3 text-white shadow-lg md:bottom-6 md:right-6"
+          role="alert"
+          className="fixed left-1/2 top-3 z-50 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-medium text-amber-950 shadow-md"
         >
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[13px] font-bold leading-snug">{toast.title}</p>
-              {toast.description && (
-                <p className="mt-0.5 text-[12px] text-[#bedaff]">
-                  {toast.description}
-                </p>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={dismissToast}
-              aria-label="Tutup notifikasi"
-              className="text-xs font-bold text-[#bedaff] hover:text-white"
-            >
-              ×
-            </button>
-          </div>
+          <span>Data belum diperbarui.</span>
+          <button
+            type="button"
+            className="font-bold underline cursor-pointer"
+            onClick={retryBootstrap}
+          >
+            Coba lagi
+          </button>
         </div>
       )}
+      {children}
+      {toast && (() => {
+        const isError = /gagal|tidak|ditolak|kesalahan/i.test(toast.title);
+        return (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`fixed bottom-24 right-4 z-50 max-w-sm rounded-xl border px-4 py-3 shadow-lg lg:bottom-6 lg:right-6 ${
+              isError
+                ? "border-rose-200 bg-rose-50 text-rose-950"
+                : "border-white/10 bg-fb-navy text-white"
+            }`}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 py-0.5">
+                <p className="text-[13px] font-bold leading-snug">{toast.title}</p>
+                {toast.description && (
+                  <p
+                    className={`mt-0.5 text-[12px] ${
+                      isError ? "text-rose-800" : "text-fb-blue-light"
+                    }`}
+                  >
+                    {toast.description}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={dismissToast}
+                aria-label="Tutup notifikasi"
+                className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-base font-bold transition-colors cursor-pointer ${
+                  isError
+                    ? "text-rose-700 hover:bg-rose-100"
+                    : "text-fb-blue-light hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                ×
+              </button>
+            </div>
+          </div>
+        );
+      })()}
     </FlexMeetContext.Provider>
   );
 }

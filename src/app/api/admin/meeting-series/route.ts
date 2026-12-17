@@ -26,7 +26,7 @@ const schema = z.object({
   frequency: z.enum(["weekly", "monthly"]),
   interval: z.number().int().min(1).max(12),
   startDate: z.string().regex(ymd, "Pilih tanggal mulai."),
-  endDate: z.string().regex(ymd).optional(),
+  endDate: z.string().date("Tanggal akhir tidak valid.").optional(),
   startTime: z.string().regex(hhmm, "Format waktu HH:MM."),
   endTime: z.string().regex(hhmm, "Format waktu HH:MM."),
   checkinOpenTime: z.string().regex(hhmm, "Format waktu HH:MM."),
@@ -85,53 +85,81 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     const db = getDb();
+    const startMs = jakartaDateTime(dto.startDate, dto.startTime).getTime();
     const durationMinutes = Math.max(
       1,
       Math.round(
-        (jakartaDateTime(dto.startDate, dto.endTime).getTime() -
-          jakartaDateTime(dto.startDate, dto.startTime).getTime()) /
+        (jakartaDateTime(dto.startDate, dto.endTime).getTime() - startMs) /
           60_000
       )
     );
-    const [seriesRow] = await db
-      .insert(meetingSeries)
-      .values({
-        title: dto.title,
-        description: dto.description ?? null,
-        location: dto.location ?? null,
-        timezone: DEFAULT_TIMEZONE,
-        recurrenceRule: {
-          frequency: dto.frequency,
-          interval: dto.interval,
-          startDate: dto.startDate,
-          endDate: dto.endDate,
-        },
-        defaultStartTime: dto.startTime,
-        durationMinutes,
-        countsForStreak: dto.countsForStreak,
-        status: "active",
-        createdBy: actor.userId,
-      })
-      .returning();
+    const defaultCheckinLeadMinutes = Math.max(
+      0,
+      Math.round(
+        (startMs - jakartaDateTime(dto.startDate, dto.checkinOpenTime).getTime()) /
+          60_000
+      )
+    );
+    const defaultCheckinCloseMinutes = Math.max(
+      0,
+      Math.round(
+        (jakartaDateTime(dto.startDate, dto.checkinCloseTime).getTime() - startMs) /
+          60_000
+      )
+    );
+    const defaultLateAfterMinutes = Math.max(
+      0,
+      Math.round(
+        (jakartaDateTime(dto.startDate, dto.lateAfterTime).getTime() - startMs) /
+          60_000
+      )
+    );
+    // A series and all its dated meetings, rosters and sessions commit together.
+    const { seriesRow, meetingIds } = await db.transaction(async (tx) => {
+      const [seriesRow] = await tx
+        .insert(meetingSeries)
+        .values({
+          title: dto.title,
+          description: dto.description ?? null,
+          location: dto.location ?? null,
+          timezone: DEFAULT_TIMEZONE,
+          recurrenceRule: {
+            frequency: dto.frequency,
+            interval: dto.interval,
+            startDate: dto.startDate,
+            endDate: dto.endDate,
+          },
+          defaultStartTime: dto.startTime,
+          durationMinutes,
+          defaultCheckinLeadMinutes,
+          defaultCheckinCloseMinutes,
+          defaultLateAfterMinutes,
+          countsForStreak: dto.countsForStreak,
+          status: "active",
+          createdBy: actor.userId,
+        })
+        .returning();
 
-    const meetingIds: string[] = [];
-    for (const occ of occurrences) {
-      const id = await createMeetingRecord({
-        seriesId: seriesRow.id,
-        title: dto.title,
-        description: dto.description ?? null,
-        location: dto.location ?? null,
-        startsAt: new Date(occ.startsAtIso),
-        endsAt: new Date(occ.endsAtIso),
-        checkinOpensAt: new Date(occ.checkinOpensAtIso),
-        checkinClosesAt: new Date(occ.checkinClosesAtIso),
-        lateAfter: new Date(occ.lateAfterIso),
-        countsForStreak: dto.countsForStreak,
-        participantIds: dto.participantIds,
-        createdBy: actor.userId,
-      });
-      meetingIds.push(id);
-    }
+      const meetingIds: string[] = [];
+      for (const occ of occurrences) {
+        const id = await createMeetingRecord({
+          seriesId: seriesRow.id,
+          title: dto.title,
+          description: dto.description ?? null,
+          location: dto.location ?? null,
+          startsAt: new Date(occ.startsAtIso),
+          endsAt: new Date(occ.endsAtIso),
+          checkinOpensAt: new Date(occ.checkinOpensAtIso),
+          checkinClosesAt: new Date(occ.checkinClosesAtIso),
+          lateAfter: new Date(occ.lateAfterIso),
+          countsForStreak: dto.countsForStreak,
+          participantIds: dto.participantIds,
+          createdBy: actor.userId,
+        }, tx);
+        meetingIds.push(id);
+      }
+      return { seriesRow, meetingIds };
+    });
 
     const createdMeetings = await Promise.all(meetingIds.map(getMeetingDto));
 

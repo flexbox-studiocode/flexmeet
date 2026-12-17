@@ -178,3 +178,17 @@ describe("computeDashboardMetrics", () => {
     expect(m.invitedMembersCount).toBe(1);
   });
 });
+it("keeps monthly attendance aligned with the required meeting report", () => {
+  const state = emptyState();
+  state.meetings = [
+    meeting("due", "completed", ["u1", "u2", "u3"]),
+    { ...meeting("optional", "completed", ["u1"]), isRequired: false },
+  ];
+  state.attendanceRecords = [
+    record("1", "due", "u1", "late"),
+    record("2", "due", "u2", "excused"),
+    record("3", "due", "u3", "pending_review"),
+    record("4", "optional", "u1", "absent"),
+  ];
+  expect(computeDashboardMetrics(state, null).monthlyRate).toBe(100);
+});

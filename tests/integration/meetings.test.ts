@@ -46,12 +46,13 @@ suite("Meeting scheduling API (integrasi PostgreSQL)", () => {
   let DELETE_MEETING: IdHandler;
   const createdMeetingIds: string[] = [];
 
-  const today = () => jakartaTodayIso();
+  // The closure worker may run alongside the test server. Keep fixtures in the future.
+  const tomorrow = () => jakartaTodayIso(new Date(Date.now() + 86_400_000));
   const title = (label: string) => `Integrasi ${label} ${run}`;
   const payload = (overrides: Record<string, unknown> = {}) => ({
     title: title("Rapat"),
     description: "Uji integrasi",
-    date: today(),
+    date: tomorrow(),
     startTime: "09:00",
     endTime: "10:00",
     checkinOpenTime: "08:55",
@@ -143,7 +144,7 @@ suite("Meeting scheduling API (integrasi PostgreSQL)", () => {
     expect(res.status).toBe(201);
     const meeting = await res.json();
     createdMeetingIds.push(meeting.id);
-    const wib = (time: string) => new Date(`${today()}T${time}:00+07:00`).toISOString();
+    const wib = (time: string) => new Date(`${tomorrow()}T${time}:00+07:00`).toISOString();
     expect(meeting.startsAt).toBe(wib("09:00"));
     expect(meeting.endsAt).toBe(wib("10:00"));
     expect(meeting.checkinOpensAt).toBe(wib("08:55"));
@@ -191,7 +192,7 @@ suite("Meeting scheduling API (integrasi PostgreSQL)", () => {
       ...payload({ title: title("Seri Salah") }),
       frequency: "weekly",
       interval: 1,
-      startDate: today(),
+      startDate: tomorrow(),
       endDate: "2020-01-01",
       participantIds: [hoisted.memberId],
     });
@@ -201,8 +202,8 @@ suite("Meeting scheduling API (integrasi PostgreSQL)", () => {
       ...payload({ title: title("Seri Baik"), participantIds: [hoisted.memberId] }),
       frequency: "weekly",
       interval: 1,
-      startDate: today(),
-      endDate: today(),
+      startDate: tomorrow(),
+      endDate: tomorrow(),
     });
     expect(ok.status).toBe(201);
     const body = await ok.json();
@@ -252,6 +253,29 @@ suite("Meeting scheduling API (integrasi PostgreSQL)", () => {
     expect(body.message).toBe(
       "Tutup sesi absensi terlebih dahulu sebelum menghapus pertemuan."
     );
+  });
+
+  it("mempertahankan riwayat izin saat belum ada catatan absensi", async () => {
+    const meeting = await (await postOne(payload({ title: title("Riwayat izin") }))).json();
+    createdMeetingIds.push(meeting.id);
+    await sql`INSERT INTO leave_requests (meeting_id, user_id, reason)
+      VALUES (${meeting.id}, ${hoisted.memberId}, 'Uji riwayat')`;
+    expect((await remove(meeting.id)).status).toBe(409);
+    expect(await sql`SELECT id FROM leave_requests WHERE meeting_id = ${meeting.id}`).toHaveLength(1);
+  });
+
+  it("menolak admin sebagai peserta dan mengunci daftar setelah sesi berakhir", async () => {
+    expect((await postOne(payload({ participantIds: [hoisted.adminId] }))).status).toBe(422);
+    const meeting = await (await postOne(payload({ title: title("Kunci peserta") }))).json();
+    createdMeetingIds.push(meeting.id);
+    const { PUT } = await import("@/app/api/admin/meetings/[id]/participants/route");
+    const update = () => PUT(new Request("http://localhost:3000/", {
+      method: "PUT",
+      body: JSON.stringify({ participantIds: [hoisted.memberId] }),
+    }), { params: Promise.resolve({ id: meeting.id }) });
+    expect((await update()).status).toBe(200);
+    await sql`UPDATE attendance_sessions SET status = 'closed' WHERE meeting_id = ${meeting.id}`;
+    expect((await update()).status).toBe(409);
   });
 
   it("meeting tanpa riwayat dapat dihapus permanen", async () => {
