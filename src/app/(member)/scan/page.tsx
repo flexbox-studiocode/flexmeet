@@ -330,15 +330,15 @@ function Scanner({ meetingId }: { meetingId: string }) {
             }}
           />
         ) : (
-          <div className="px-4 text-center">
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-sky-200">
-              <ScanLine className="h-6 w-6" aria-hidden />
+          <div className="relative z-10 max-w-[176px] px-3 text-center">
+            <div className="mx-auto mb-2.5 flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10 text-sky-200">
+              <ScanLine className="h-5 w-5" aria-hidden />
             </div>
-            <p role="status" className="text-sm font-medium text-slate-100">
+            <p role="status" className="text-[13px] font-semibold text-slate-100">
               {busy ? "Memverifikasi kode QR…" : "Kamera belum aktif"}
             </p>
             {!busy && (
-              <p className="mt-1 text-xs text-slate-300">
+              <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
                 Ketuk tombol di bawah untuk mulai memindai
               </p>
             )}
