@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, apiErrorMessage, apiRequest } from "@/lib/api/client";
+import { ApiError, apiErrorMessage, apiRequest, apiResponse } from "@/lib/api/client";
 
 describe("apiErrorMessage", () => {
   it("maps 401 to a session message", () => {
@@ -74,6 +74,18 @@ describe("apiRequest body handling", () => {
   function stubFetch(response: Response) {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
   }
+
+  it("sends the tab credential and leaves a binary export readable", async () => {
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("sessionStorage", { getItem: () => "tab-token" });
+    const data = new Uint8Array([80, 75, 3, 4, 255]);
+    stubFetch(new Response(data));
+    const response = await apiResponse("/admin/reports/attendance/export");
+    expect(fetch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
+      headers: expect.objectContaining({ Authorization: "Bearer tab-token" }),
+    }));
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(data);
+  });
 
   it("returns parsed JSON on 200 with a body", async () => {
     stubFetch(

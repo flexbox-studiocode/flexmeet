@@ -1,31 +1,13 @@
 import "server-only";
 import { NextResponse } from "next/server";
-import { z } from "zod";
-import { requireAdmin, errorResponse } from "@/server/http";
-import { buildAttendanceReport } from "@/server/attendance-report";
-
-const querySchema = z.object({
-  start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  end: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  memberId: z.string().optional(),
-  meetingId: z.string().optional(),
-  status: z
-    .enum(["present", "late", "excused", "absent", "pending_review", "all"])
-    .optional(),
-  accountStatus: z
-    .enum(["active", "invited", "suspended", "archived", "all"])
-    .optional(),
-  q: z.string().optional(),
-  mode: z.enum(["members", "meetings"]).default("members"),
-  page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(200).default(25),
-});
+import { requireAdmin, errorResponse, parseWith } from "@/server/http";
+import { buildAttendanceReport, reportQuery } from "@/server/attendance-report";
 
 export async function GET(request: Request): Promise<Response> {
   try {
     await requireAdmin(request);
     const { searchParams } = new URL(request.url);
-    const query = querySchema.parse(Object.fromEntries(searchParams.entries()));
+    const query = parseWith(reportQuery, Object.fromEntries(searchParams.entries()));
 
     const status =
       query.status && query.status !== "all" ? query.status : undefined;
@@ -61,7 +43,7 @@ export async function GET(request: Request): Promise<Response> {
       pageSize: query.pageSize,
       total,
       rows: pageRows,
-    });
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (err) {
     return errorResponse(err);
   }

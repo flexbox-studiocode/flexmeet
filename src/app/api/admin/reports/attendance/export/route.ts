@@ -1,24 +1,9 @@
 import "server-only";
 import { NextResponse } from "next/server";
-import { z } from "zod";
-import { requireAdmin } from "@/server/http";
-import { buildAttendanceReport } from "@/server/attendance-report";
+import { requireAdmin, errorResponse, parseWith } from "@/server/http";
+import { buildAttendanceReport, reportQuery, wibDate } from "@/server/attendance-report";
 import { buildXlsx, type SheetSpec } from "@/server/xlsx";
-import { attendanceStatusLabel } from "@/lib/format";
-
-const querySchema = z.object({
-  start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  end: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  memberId: z.string().optional(),
-  meetingId: z.string().optional(),
-  status: z
-    .enum(["present", "late", "excused", "absent", "pending_review", "all"])
-    .optional(),
-  accountStatus: z
-    .enum(["active", "invited", "suspended", "archived", "all"])
-    .optional(),
-  q: z.string().optional(),
-});
+import { attendanceStatusLabel, checkinMethodLabel } from "@/lib/format";
 
 /**
  * Excel has no timezone concept, so store the WIB wall-clock in the UTC fields:
@@ -47,7 +32,7 @@ export async function GET(request: Request): Promise<Response> {
   try {
     await requireAdmin(request);
     const { searchParams } = new URL(request.url);
-    const query = querySchema.parse(Object.fromEntries(searchParams.entries()));
+    const query = parseWith(reportQuery, Object.fromEntries(searchParams.entries()));
 
     const report = await buildAttendanceReport({
       start: query.start,
@@ -83,7 +68,8 @@ export async function GET(request: Request): Promise<Response> {
         { header: "Terlambat", width: 11 },
         { header: "Izin", width: 8 },
         { header: "Tidak Hadir", width: 12 },
-        { header: "Tinjauan", width: 18 },
+        { header: "Tinjauan", width: 14 },
+        { header: "Belum Difinalisasi", width: 21 },
         { header: "Persentase", width: 12 },
       ],
       rows: report.members.map((row) => [
@@ -96,11 +82,12 @@ export async function GET(request: Request): Promise<Response> {
         row.excused,
         row.absent,
         row.pendingReview,
+        row.openMeetings,
         row.attendanceRate / 100,
       ]),
       freezeHeader: true,
       autoFilter: true,
-      percentColumns: [9],
+      percentColumns: [10],
     };
 
     const detailSheet: SheetSpec = {
@@ -110,8 +97,8 @@ export async function GET(request: Request): Promise<Response> {
         { header: "Nama", width: 26 },
         { header: "Kode Anggota", width: 16 },
         { header: "Pertemuan", width: 32 },
-        { header: "Tanggal", width: 14 },
-        { header: "Waktu Check-in", width: 16 },
+        { header: "Jadwal (WIB)", width: 21 },
+        { header: "Check-in (WIB)", width: 21 },
         { header: "Metode", width: 12 },
         { header: "Status", width: 20 },
         { header: "Catatan Koreksi", width: 30 },
@@ -122,7 +109,7 @@ export async function GET(request: Request): Promise<Response> {
         row.meetingTitle,
         wibDateTime(row.meetingStartsAt),
         row.checkedInAt ? wibDateTime(row.checkedInAt) : "—",
-        row.checkinMethod ?? "—",
+        checkinMethodLabel(row.checkinMethod),
         row.status
           ? attendanceStatusLabel(row.status, "admin")
           : "Belum difinalisasi",
@@ -138,13 +125,14 @@ export async function GET(request: Request): Promise<Response> {
       title,
       columns: [
         { header: "Pertemuan", width: 32 },
-        { header: "Tanggal", width: 14 },
+        { header: "Jadwal (WIB)", width: 21 },
         { header: "Peserta", width: 10 },
         { header: "Hadir", width: 8 },
         { header: "Terlambat", width: 11 },
         { header: "Izin", width: 8 },
         { header: "Tidak Hadir", width: 12 },
-        { header: "Belum Difinalisasi", width: 18 },
+        { header: "Tinjauan", width: 14 },
+        { header: "Belum Difinalisasi", width: 21 },
         { header: "Persentase", width: 12 },
       ],
       rows: report.meetingStats.map((row) => [
@@ -156,16 +144,17 @@ export async function GET(request: Request): Promise<Response> {
         row.excused,
         row.absent,
         row.pendingReview,
+        row.unfinalized,
         row.attendanceRate / 100,
       ]),
       freezeHeader: true,
       autoFilter: true,
       dateColumns: [1],
-      percentColumns: [8],
+      percentColumns: [9],
     };
 
     const workbook = buildXlsx([memberSheet, detailSheet, statsSheet]);
-    const stamp = report.generatedAt.slice(0, 10);
+    const stamp = wibDate(report.generatedAt);
     return new NextResponse(new Uint8Array(workbook), {
       headers: {
         "Content-Type":
@@ -175,9 +164,6 @@ export async function GET(request: Request): Promise<Response> {
       },
     });
   } catch (err) {
-    return NextResponse.json(
-      { message: err instanceof Error ? err.message : "Gagal membuat laporan." },
-      { status: 500 }
-    );
+    return errorResponse(err);
   }
 }
