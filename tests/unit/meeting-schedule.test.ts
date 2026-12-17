@@ -72,6 +72,11 @@ describe("validateMeetingSchedule", () => {
     expect(validateMeetingSchedule({ ...base, checkinCloseTime: "08:50" }, NOW).checkinCloseTime).toBeTruthy();
   });
 
+  it("permits closing at, but never after, the meeting end", () => {
+    expect(validateMeetingSchedule({ ...base, checkinCloseTime: "10:00" }, NOW)).toEqual({});
+    expect(validateMeetingSchedule({ ...base, checkinCloseTime: "10:01" }, NOW).checkinCloseTime).toBeTruthy();
+  });
+
   it("rejects past and impossible dates", () => {
     expect(validateMeetingSchedule({ ...base, date: "2026-12-13" }, NOW).date).toBeTruthy();
     expect(validateMeetingSchedule({ ...base, date: "2026-02-30" }, NOW).date).toBeTruthy();
