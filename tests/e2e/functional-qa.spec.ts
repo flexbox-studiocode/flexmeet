@@ -323,6 +323,8 @@ test.describe("FlexMeet — Comprehensive Functional QA & Regression Suite", () 
     await loginAs(page, "raka@flexbox.id", "admin12345");
     await expect(page).toHaveURL(/\/admin\/dashboard$/);
 
+    // Fixed WIB clock for seeded meetings. Last 28 days start on 20 Nov.
+    await page.clock.setFixedTime(new Date("2026-12-17T10:00:00+07:00"));
     // 1. DEF-001: /admin/reports range cycle updates KPI cards & bar chart dynamically
     await page.goto("/admin/reports");
     await expect(
@@ -341,8 +343,7 @@ test.describe("FlexMeet — Comprehensive Functional QA & Regression Suite", () 
     const bars8w = await page
       .locator("[role='img']")
       .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
-    expect(bars8w.length).toBeGreaterThan(4);
-    expect(bars8w.length).toBeLessThanOrEqual(8);
+    expect(bars8w).toHaveLength(6);
 
     await page.getByRole("button", { name: /Ubah rentang laporan/i }).click();
     await expect(

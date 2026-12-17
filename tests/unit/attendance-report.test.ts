@@ -165,3 +165,38 @@ describe("buildAttendanceReport", () => {
     expect(filteredStatus.attendance).toHaveLength(1);
   });
 });
+
+describe("filtered attendance details", () => {
+  const input: AttendanceReportInput = {
+    ...baseInput,
+    meetings: [
+      ...baseInput.meetings,
+      { ...baseInput.meetings[0], id: "m6", title: "Sprint", startsAt: "2026-12-11T00:00:00Z", participantIds: ["u1", "u1"] },
+    ],
+    records: [...baseInput.records, { ...baseInput.records[0], meetingId: "m6", status: "absent" }],
+  };
+
+  it("searches meeting titles, deduplicates participants and hides unrelated members", () => {
+    const result = buildAttendanceReport(input, { q: "sPrINt" }, NOW);
+    expect(result.attendance.map(row => row.meetingId)).toEqual(["m6"]);
+    expect(result.summary.totalMembers).toBe(1);
+    expect(result.summary.qualifyingMeetings).toBe(1);
+    expect(result.members[0].requiredMeetings).toBe(1);
+  });
+
+  it("keeps hidden statuses distinct from missing records", () => {
+    const result = buildAttendanceReport(input, { status: "present" }, NOW);
+    expect(result.summary.totalMembers).toBe(1);
+    expect(result.summary.qualifyingMeetings).toBe(1);
+    expect(result.members[0].requiredMeetings).toBe(2);
+    expect(result.members[0].openMeetings).toBe(0);
+    expect(result.meetingStats[0].meetingId).toBe("m1");
+  });
+
+  it("orders details newest first and counts unfinalized rows separately", () => {
+    const result = buildAttendanceReport(input, {}, NOW);
+    expect(result.attendance.map(row => row.meetingId)).toEqual(["m6", "m1", "m1", "m1"]);
+    expect(result.meetingStats[1].pendingReview).toBe(1);
+    expect(result.meetingStats[1].unfinalized).toBe(1);
+  });
+});
