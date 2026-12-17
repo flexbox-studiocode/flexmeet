@@ -240,6 +240,7 @@ export class MockFlexMeetService implements FlexMeetService {
       throw new Error("NOT_PARTICIPANT");
     }
 
+    if (method === "qr" && session.qrCodeValue !== token) throw new Error("QR_INVALID");
     if (method === "token") {
       const cleanToken = (token || "").replace(/\D/g, "");
       if (cleanToken === "60271904") {
@@ -258,18 +259,6 @@ export class MockFlexMeetService implements FlexMeetService {
     );
     if (existing) {
       throw new Error("ALREADY_CHECKED_IN");
-    }
-
-    // Withdraw any pending permission request if checking in before decision (PRD §9 / USER_FLOWS)
-    const pendingLeave = state.leaveRequests.find(
-      (lr) =>
-        lr.meetingId === meeting.id &&
-        lr.userId === activeUser.id &&
-        lr.status === "pending"
-    );
-    if (pendingLeave) {
-      pendingLeave.status = "withdrawn";
-      pendingLeave.updatedAt = new Date().toISOString();
     }
 
     const status = method === "qr" ? "present" : "late";
@@ -320,7 +309,7 @@ export class MockFlexMeetService implements FlexMeetService {
     if (!dto.qrCredential) {
       throw new Error("QR tidak terbaca.");
     }
-    return this.performCheckin("qr", dto.meetingId);
+    return this.performCheckin("qr", dto.meetingId, dto.qrCredential);
   }
 
   async checkinWithToken(dto: CheckinTokenDto): Promise<CheckinResult> {
