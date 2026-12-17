@@ -1,6 +1,6 @@
 import "server-only";
 import { NextResponse } from "next/server";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import {
@@ -8,9 +8,12 @@ import {
   attendanceRecords,
   attendanceSessions,
   meetings,
+  leaveRequests,
 } from "@/lib/db/schema";
 import { requireAdmin, errorResponse, readJson } from "@/server/http";
 import { Errors } from "@/server/errors";
+import { databaseTime, lockMeeting } from "@/server/meeting-lock";
+import { recomputeStreaks } from "@/server/streak";
 import { logAudit } from "@/server/audit";
 
 const cancelSchema = z.object({ status: z.literal("cancelled") });
@@ -31,31 +34,20 @@ export async function PATCH(
     await readJson(request, cancelSchema);
     const db = getDb();
 
-    const [meeting] = await db
-      .select()
-      .from(meetings)
-      .where(eq(meetings.id, meetingId))
-      .limit(1);
-    if (!meeting) throw Errors.notFound("Pertemuan tidak ditemukan.");
-    if (meeting.status === "completed") {
-      throw Errors.conflict(
-        "MEETING_COMPLETED",
-        "Pertemuan yang sudah selesai tidak dapat dibatalkan."
-      );
-    }
+    const meeting = await db.transaction(async (tx) => {
+      const current = await lockMeeting(tx, meetingId);
+      if (!current) throw Errors.notFound("Pertemuan tidak ditemukan.");
+      if (current.status === "completed" || current.status === "cancelled") {
+        throw Errors.conflict("MEETING_COMPLETED", "Pertemuan sudah selesai atau dibatalkan.");
+      }
+      const [session] = await tx.select().from(attendanceSessions)
+        .where(eq(attendanceSessions.meetingId, meetingId));
 
-    const [session] = await db
-      .select()
-      .from(attendanceSessions)
-      .where(eq(attendanceSessions.meetingId, meetingId))
-      .limit(1);
-
-    const now = new Date();
-    await db.transaction(async (tx) => {
-      if (session && session.status === "open") {
+      const now = await databaseTime(tx);
+      if (session && session.status !== "closed") {
         await tx
           .update(attendanceSessions)
-          .set({ status: "closed", closedAt: now, closedBy: actor.userId })
+          .set({ status: "closed", closedAt: now, closedBy: actor.userId, backupTokenVisible: false })
           .where(eq(attendanceSessions.id, session.id));
       }
       if (session) {
@@ -73,6 +65,10 @@ export async function PATCH(
         .update(meetings)
         .set({ status: "cancelled", updatedAt: now })
         .where(eq(meetings.id, meetingId));
+      const affected = await tx.select({ userId: attendanceRecords.userId })
+        .from(attendanceRecords).where(eq(attendanceRecords.meetingId, meetingId));
+      if (affected.length) await recomputeStreaks(affected.map((r) => r.userId), tx);
+      return current;
     });
 
     await logAudit({
@@ -101,8 +97,7 @@ export async function PATCH(
  *  - A meeting with an OPEN session, recorded attendance, or finalized
  *    attendance must NOT be hard-deleted: history has to survive. Those cases
  *    return 409 and the caller should cancel/close instead.
- *  - Deletion revokes any outstanding QR/token credentials atomically and
- *    cascades the participant rows + not-open session via FK constraints.
+ *  - Only an unused session and participant list may be cascade-deleted.
  */
 export async function DELETE(
   request: Request,
@@ -113,58 +108,31 @@ export async function DELETE(
     const { id: meetingId } = await params;
     const db = getDb();
 
-    const [meeting] = await db
-      .select()
-      .from(meetings)
-      .where(eq(meetings.id, meetingId))
-      .limit(1);
-    if (!meeting) throw Errors.notFound("Pertemuan tidak ditemukan.");
-
-    const [session] = await db
-      .select()
-      .from(attendanceSessions)
-      .where(eq(attendanceSessions.meetingId, meetingId))
-      .limit(1);
-
-    if (session && session.status === "open") {
-      throw Errors.conflict(
-        "SESSION_OPEN",
-        "Tutup sesi absensi terlebih dahulu sebelum menghapus pertemuan."
-      );
-    }
-
-    const [recordCount] = await db
-      .select({ count: sql<number>`cast(count(*) as int)` })
-      .from(attendanceRecords)
-      .where(eq(attendanceRecords.meetingId, meetingId));
-
-    if ((recordCount?.count ?? 0) > 0) {
-      throw Errors.conflict(
-        "ATTENDANCE_RECORDS_EXIST",
-        "Pertemuan memiliki riwayat kehadiran dan tidak dapat dihapus. Batalkan atau tutup sesi sebagai gantinya."
-      );
-    }
-
-    const now = new Date();
-    await db.transaction(async (tx) => {
-      if (session) {
-        // Revoke every outstanding credential for this session, then remove
-        // the (still not-open) session row so no orphan remains.
-        await tx
-          .update(attendanceCodes)
-          .set({ revokedAt: now })
-          .where(
-            and(
-              eq(attendanceCodes.sessionId, session.id),
-              isNull(attendanceCodes.revokedAt)
-            )
-          );
-        await tx
-          .delete(attendanceSessions)
-          .where(eq(attendanceSessions.id, session.id));
+    const meeting = await db.transaction(async (tx) => {
+      const current = await lockMeeting(tx, meetingId);
+      if (!current) throw Errors.notFound("Pertemuan tidak ditemukan.");
+      const [session] = await tx.select().from(attendanceSessions)
+        .where(eq(attendanceSessions.meetingId, meetingId));
+      if (session?.status === "open") {
+        throw Errors.conflict(
+          "SESSION_OPEN",
+          "Tutup sesi absensi terlebih dahulu sebelum menghapus pertemuan."
+        );
       }
-      // Delete the meeting; participants cascade via ON DELETE CASCADE.
+
+      const [record] = await tx.select({ id: attendanceRecords.id })
+        .from(attendanceRecords).where(eq(attendanceRecords.meetingId, meetingId)).limit(1);
+      const [leave] = await tx.select({ id: leaveRequests.id })
+        .from(leaveRequests).where(eq(leaveRequests.meetingId, meetingId)).limit(1);
+      if (record || leave || current.status === "completed" || session?.openedAt) {
+        throw Errors.conflict(
+          "ATTENDANCE_RECORDS_EXIST",
+          "Riwayat absensi atau izin harus disimpan. Pertemuan ini tidak dapat dihapus."
+        );
+      }
+      // FK cascades remove the unused session and its credentials together.
       await tx.delete(meetings).where(eq(meetings.id, meetingId));
+      return current;
     });
 
     await logAudit({

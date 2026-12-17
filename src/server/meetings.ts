@@ -1,5 +1,5 @@
 import "server-only";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import {
   attendanceSessions,
@@ -10,6 +10,7 @@ import {
 } from "@/lib/db/schema";
 import type { Meeting } from "@/lib/types";
 import { buildMeetings } from "@/server/serialize";
+import type { Transaction } from "@/server/meeting-lock";
 import { Errors } from "@/server/errors";
 
 export interface NewMeetingInput {
@@ -34,56 +35,57 @@ export async function assertParticipantsExist(ids: string[]): Promise<void> {
   const rows = await db
     .select({ id: user.id })
     .from(user)
-    .where(inArray(user.id, ids));
+    .where(and(inArray(user.id, ids), ne(user.role, "admin")));
   if (rows.length !== new Set(ids).size) {
-    throw Errors.validation("Salah satu peserta tidak ditemukan.");
+    throw Errors.validation("Salah satu peserta tidak ditemukan atau bukan anggota.");
   }
 }
 
 /** Insert a meeting with its participants and a not-open attendance session. */
-export async function createMeetingRecord(input: NewMeetingInput): Promise<string> {
-  const db = getDb();
-  return db.transaction(async (tx) => {
-    const [meeting] = await tx
-      .insert(meetings)
-      .values({
-        seriesId: input.seriesId ?? null,
-        title: input.title,
-        description: input.description ?? null,
-        location: input.location ?? null,
-        startsAt: input.startsAt,
-        endsAt: input.endsAt,
-        checkinOpensAt: input.checkinOpensAt,
-        checkinClosesAt: input.checkinClosesAt,
-        lateAfter: input.lateAfter,
-        countsForStreak: input.countsForStreak,
-        status: "scheduled",
-        createdBy: input.createdBy,
-      })
-      .returning({ id: meetings.id });
+export function createMeetingRecord(input: NewMeetingInput, tx?: Transaction): Promise<string> {
+  return tx ? insertMeeting(tx, input) : getDb().transaction((transaction) => insertMeeting(transaction, input));
+}
 
-    if (input.participantIds.length > 0) {
-      // De-duplicate so a repeated id cannot violate the unique index.
-      const uniqueIds = [...new Set(input.participantIds)];
-      await tx.insert(meetingParticipants).values(
-        uniqueIds.map((userId) => ({
-          meetingId: meeting.id,
-          userId,
-          addedBy: input.createdBy,
-        }))
-      );
-    }
-
-    await tx.insert(attendanceSessions).values({
-      meetingId: meeting.id,
-      status: "not_open",
+async function insertMeeting(tx: Transaction, input: NewMeetingInput): Promise<string> {
+  const [meeting] = await tx
+    .insert(meetings)
+    .values({
+      seriesId: input.seriesId ?? null,
+      title: input.title,
+      description: input.description ?? null,
+      location: input.location ?? null,
+      startsAt: input.startsAt,
+      endsAt: input.endsAt,
       checkinOpensAt: input.checkinOpensAt,
       checkinClosesAt: input.checkinClosesAt,
       lateAfter: input.lateAfter,
-    });
+      countsForStreak: input.countsForStreak,
+      status: "scheduled",
+      createdBy: input.createdBy,
+    })
+    .returning({ id: meetings.id });
 
-    return meeting.id;
+  if (input.participantIds.length > 0) {
+    // De-duplicate so a repeated id cannot violate the unique index.
+    const uniqueIds = [...new Set(input.participantIds)];
+    await tx.insert(meetingParticipants).values(
+      uniqueIds.map((userId) => ({
+        meetingId: meeting.id,
+        userId,
+        addedBy: input.createdBy,
+      }))
+    );
+  }
+
+  await tx.insert(attendanceSessions).values({
+    meetingId: meeting.id,
+    status: "not_open",
+    checkinOpensAt: input.checkinOpensAt,
+    checkinClosesAt: input.checkinClosesAt,
+    lateAfter: input.lateAfter,
   });
+
+  return meeting.id;
 }
 
 export async function getMeetingDto(meetingId: string): Promise<Meeting> {
