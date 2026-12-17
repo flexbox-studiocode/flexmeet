@@ -9,7 +9,7 @@ import { useFlexMeet } from "@/context/FlexMeetContext";
 import {
   attendanceStatusLabel,
   formatLongDate,
-  formatShortDate,
+  formatShortDateYear,
   formatTimeWib,
 } from "@/lib/format";
 
@@ -24,10 +24,10 @@ function AdminCorrectionLogsContent() {
 
   const logs = useMemo(() => {
     const correctionLogs = state.auditLogs.filter(
-      (l) => l.action === "attendance.corrected"
+      (l) => l.action === "attendance.corrected" && (!meetingId || l.meetingId === meetingId)
     );
     return correctionLogs;
-  }, [state.auditLogs]);
+  }, [state.auditLogs, meetingId]);
 
   const [selectedId, setSelectedId] = useState<string>(logs[0]?.id || "");
   useEffect(() => {
@@ -114,7 +114,7 @@ function AdminCorrectionLogsContent() {
                       }`}
                     >
                       <td className="px-6 font-bold text-[#162644]">
-                        {formatShortDate(log.createdAt)} ·{" "}
+                        {formatShortDateYear(log.createdAt)} ·{" "}
                         {formatTimeWib(log.createdAt)}
                       </td>
                       <td className="px-4 text-[#162644]">

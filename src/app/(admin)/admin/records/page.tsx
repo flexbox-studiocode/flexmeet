@@ -3,447 +3,290 @@
 import React, { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Calendar, Clock, Download, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock, Download, Search } from "lucide-react";
 import { Card } from "@/components/ui/Card";
+import { Button } from "@/components/ui/Button";
 import { StatusBadge, attendanceBadgeTone } from "@/components/ui/StatusBadge";
 import { useFlexMeet } from "@/context/FlexMeetContext";
-import { buildAttendanceReport } from "@/lib/attendance-report";
+import { apiErrorMessage, apiResponse, ApiError } from "@/lib/api/client";
+import { isMockMode } from "@/lib/api/service";
+import { buildAttendanceReport, isQualifyingMeeting, wibDate } from "@/lib/attendance-report";
 import {
-  attendanceStatusLabel,
-  checkinMethodLabel,
-  formatShortDate,
-  formatTimeWib,
+  attendanceStatusLabel, checkinMethodLabel, formatShortDateYear, formatTimeWib,
 } from "@/lib/format";
 import type { AccountStatus, AttendanceStatus } from "@/lib/types";
 
-type Mode = "members" | "meetings";
-type AccountFilter = "all" | AccountStatus;
+const modes = { meetings: "Per pertemuan", members: "Per anggota", summary: "Ringkasan" };
+type Mode = keyof typeof modes;
+const statuses: AttendanceStatus[] = ["present", "late", "excused", "absent", "pending_review"];
+const inputStyle = "min-w-0 w-full h-11 rounded-lg border border-fb-border bg-white px-3 text-sm text-fb-ink";
+const pageSize = 25;
 
-function AdminRecordsContent() {
+function AdminRecordsContent({ initialMeeting }: { initialMeeting: string }) {
   const { state } = useFlexMeet();
-  const searchParams = useSearchParams();
   const [mode, setMode] = useState<Mode>("meetings");
   const [query, setQuery] = useState("");
-  const [meetingFilter, setMeetingFilter] = useState(
-    searchParams.get("meetingId") ?? ""
-  );
+  const [meetingFilter, setMeetingFilter] = useState(initialMeeting);
   const [statusFilter, setStatusFilter] = useState<"all" | AttendanceStatus>("all");
-  const [accountFilter, setAccountFilter] = useState<AccountFilter>("all");
+  const [accountFilter, setAccountFilter] = useState<"all" | AccountStatus>("all");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [page, setPage] = useState(1);
-  // Frozen per mount so the report window cannot flicker between renders.
-  const [now] = useState(() => new Date());
-  const pageSize = 25;
+  const [exporting, setExporting] = useState(false);
+  const [error, setError] = useState("");
+  const now = useMemo(() => state.serverNow ? new Date(state.serverNow) : new Date(), [state.serverNow]);
+  const meetings = useMemo(() => state.meetings
+    .filter(meeting => isQualifyingMeeting(meeting, now))
+    .sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt)), [state.meetings, now]);
 
-  const meetings = useMemo(
-    () => state.meetings.filter((meeting) => meeting.status !== "cancelled"),
-    [state.meetings]
-  );
+  const recordIds = useMemo(() => new Map(state.attendanceRecords.map(record => [
+    `${record.meetingId}:${record.userId}`, record.id,
+  ])), [state.attendanceRecords]);
 
-  // Attendance record id per (meeting, member) for the correction deep-link.
-  const recordIdByKey = useMemo(
-    () =>
-      new Map(
-        state.attendanceRecords.map((record) => [
-          `${record.meetingId}:${record.userId}`,
-          record.id,
-        ])
-      ),
-    [state.attendanceRecords]
-  );
-
-  // Same pure computation the server API and Excel export use. The page never
-  // re-implements the qualifying-meeting or rate formula, so the table, the
-  // summary cards and the export always agree.
-  const report = useMemo(
-    () =>
-      buildAttendanceReport(
-        {
-          members: state.users.map((member) => ({
-            id: member.id,
-            name: member.name,
-            memberCode: member.memberCode,
-            accountStatus: member.accountStatus,
-            role: member.role,
-          })),
-          meetings: state.meetings.map((meeting) => ({
-            id: meeting.id,
-            title: meeting.title,
-            startsAt: meeting.startsAt,
-            status: meeting.status,
-            isRequired: meeting.isRequired,
-            participantIds: meeting.participantIds,
-          })),
-          records: state.attendanceRecords.map((record) => ({
-            meetingId: record.meetingId,
-            userId: record.userId,
-            status: record.status,
-            checkedInAt: record.checkedInAt,
-            checkinMethod: record.checkinMethod,
-            adminNote: record.adminNote,
-          })),
-        },
-        {
-          start: start || undefined,
-          end: end || undefined,
-          meetingId: meetingFilter || undefined,
-          status: statusFilter,
-          accountStatus: accountFilter,
-          q: query || undefined,
-        },
-        now
-      ),
-    [
-      state.users,
-      state.meetings,
-      state.attendanceRecords,
-      start,
-      end,
-      meetingFilter,
-      statusFilter,
-      accountFilter,
-      query,
-      now,
-    ]
-  );
-
-  const summary = report.summary;
-  const filteredRows = mode === "members" ? report.members : report.attendance;
-  const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
+  const params = useMemo(() => ({
+    start: start || undefined,
+    end: end || undefined,
+    meetingId: meetingFilter || undefined,
+    status: statusFilter,
+    accountStatus: accountFilter,
+    q: query.trim() || undefined,
+  }), [start, end, meetingFilter, statusFilter, accountFilter, query]);
+  const report = useMemo(() => buildAttendanceReport({
+    members: state.users, meetings: state.meetings, records: state.attendanceRecords,
+  }, params, now), [state.users, state.meetings, state.attendanceRecords, params, now]);
+  const { summary } = report;
+  const total = mode === "members" ? report.members.length
+    : mode === "meetings" ? report.attendance.length : report.meetingStats.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const safePage = Math.min(page, totalPages);
-  const pageRows = filteredRows.slice(
-    (safePage - 1) * pageSize,
-    safePage * pageSize
-  );
+  const offset = (safePage - 1) * pageSize;
+  const invalidDates = Boolean(start && end && start > end);
+  const unavailable = meetingFilter && !meetings.some(m => m.id === meetingFilter);
+  const filtered = query || meetingFilter || start || end || statusFilter !== "all" || accountFilter !== "all";
 
-  const setFilter = <T,>(setter: (value: T) => void, value: T) => {
+  function setFilter<T>(setter: (value: T) => void, value: T) {
     setter(value);
     setPage(1);
-  };
+    setError("");
+  }
 
-  // Filter/actions mirror the meeting filter from the URL so the legacy
-  // deep-link (`?meetingId=`) still works, and the correction log keeps the
-  // selected meeting context.
-  const activeMeetingId = meetingFilter;
+  function resetFilters() {
+    setQuery("");
+    setMeetingFilter("");
+    setStart("");
+    setEnd("");
+    setStatusFilter("all");
+    setAccountFilter("all");
+    setPage(1);
+    setError("");
+  }
 
-  const exportReport = async () => {
-    const params = new URLSearchParams();
-    if (start) params.set("start", start);
-    if (end) params.set("end", end);
-    if (meetingFilter) params.set("meetingId", meetingFilter);
-    if (accountFilter !== "all") params.set("accountStatus", accountFilter);
-    if (statusFilter !== "all") params.set("status", statusFilter);
-    if (query) params.set("q", query);
-    const response = await fetch(`/api/admin/reports/attendance/export?${params}`, {
-      credentials: "include",
-    });
-    if (!response.ok) return;
-    const url = URL.createObjectURL(await response.blob());
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "flexbox-rekap-kehadiran.xlsx";
-    link.click();
-    URL.revokeObjectURL(url);
-  };
+  async function exportReport() {
+    if (isMockMode) {
+      setError("Ekspor Excel tersedia saat terhubung ke database FlexMeet.");
+      return;
+    }
+    setError("");
+    setExporting(true);
+    try {
+      const search = new URLSearchParams();
+      for (const [key, value] of Object.entries(params)) {
+        if (value) search.set(key, value);
+      }
+      const response = await apiResponse(`/admin/reports/attendance/export?${search}`);
+      if (!response.headers.get("content-type")?.includes("spreadsheetml.sheet")) {
+        throw new Error("Invalid workbook");
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `flexbox-rekap-kehadiran-${wibDate(now.toISOString())}.xlsx`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      setError(err instanceof ApiError ? apiErrorMessage(err) : "Gagal mengunduh rekap. Periksa koneksi dan coba lagi.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  const headers = mode === "meetings"
+    ? ["Nama", "Pertemuan", "Status", "Check-in", "Catatan", "Aksi"]
+    : [mode === "members" ? "Nama" : "Pertemuan", mode === "members" ? "Wajib" : "Peserta",
+      "Hadir", "Terlambat", "Izin", "Tidak hadir", "Tinjauan", "Belum final", "Persentase"];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="min-w-0 space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
-            Rekap kehadiran
-          </h1>
-          <p className="mt-1 text-[14px] text-[#4a5d7a]">
-            Hanya pertemuan wajib yang sudah selesai masuk denominator. Izin
-            disetujui dan tinjauan tertunda dikecualikan dari persentase.
-          </p>
+          <h1 className="text-[30px] font-bold leading-tight tracking-tight text-fb-ink">Rekap kehadiran</h1>
+          <p className="mt-1 text-sm text-fb-ink-secondary">Pertemuan wajib yang sudah selesai, diurutkan dari yang terbaru.</p>
         </div>
-        <button
-          type="button"
-          onClick={exportReport}
-          className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#2052a0] px-4 text-sm font-bold text-white hover:bg-[#183a71]"
-        >
-          <Download size={16} /> Ekspor Excel
-        </button>
-        <Link
-          href={
-            activeMeetingId
-              ? `/admin/records/logs?meetingId=${activeMeetingId}`
-              : "/admin/records/logs"
-          }
-          className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#d8e2f2] bg-white px-4 text-sm font-bold text-[#162644] hover:bg-[#f7faff]"
-        >
-          <Clock size={16} /> Log koreksi
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={meetingFilter ? `/admin/records/logs?meetingId=${encodeURIComponent(meetingFilter)}` : "/admin/records/logs"}
+            className="inline-flex h-11 items-center gap-2 rounded-lg border border-fb-border bg-white px-3 text-sm font-semibold hover:bg-fb-bg"
+          >
+            <Clock size={16} /> Log koreksi
+          </Link>
+          <Button onClick={exportReport} leftIcon={<Download size={16} />} disabled={exporting || invalidDates || !summary.qualifyingMeetings}>
+            {exporting ? "Menyiapkan…" : "Ekspor Excel"}
+          </Button>
+        </div>
       </div>
+      {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
-        {(
-          [
-            ["Anggota", summary.totalMembers],
-            ["Pertemuan wajib", summary.qualifyingMeetings],
-            ["Hadir", summary.present],
-            ["Terlambat", summary.late],
-            ["Izin", summary.excused],
-            ["Tidak hadir", summary.absent],
-            ["Kehadiran", `${summary.attendanceRate.toFixed(2)}%`],
-          ] as const
-        ).map(([label, value]) => (
-          <Card key={label} className="p-4">
-            <p className="text-xs text-[#4a5d7a]">{label}</p>
-            <p className="mt-2 text-2xl font-bold text-[#162644]">{value}</p>
-          </Card>
+      <Card className="grid grid-cols-2 gap-x-4 gap-y-5 p-5 sm:grid-cols-4 xl:grid-cols-8">
+        {[
+          ["Kehadiran", `${summary.attendanceRate.toFixed(2)}%`],
+          ["Pertemuan wajib", summary.qualifyingMeetings],
+          ["Anggota", summary.totalMembers],
+          ["Hadir", summary.present],
+          ["Terlambat", summary.late],
+          ["Izin", summary.excused],
+          ["Tidak hadir", summary.absent],
+          ["Tinjauan", summary.pendingReview],
+        ].map(([label, value]) => (
+          <div key={label} className="flex flex-col justify-between">
+            <p className="text-xs font-medium text-fb-ink-secondary">{label}</p>
+            <p className={`mt-1 text-xl font-bold tabular-nums ${label === "Kehadiran" ? "text-fb-blue" : "text-fb-ink"}`}>{value}</p>
+          </div>
         ))}
-      </div>
-
-      <Card className="space-y-4 p-4">
-        <div className="flex flex-wrap gap-3">
-          <label className="relative">
-            <Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
-            <input
-              aria-label="Cari anggota atau pertemuan"
-              placeholder="Cari nama, kode, pertemuan"
-              value={query}
-              onChange={(event) => setFilter(setQuery, event.target.value)}
-              className="h-10 rounded-lg border border-[#d8e2f2] pl-9 pr-3 text-sm"
-            />
-          </label>
-          <label className="flex items-center gap-2 text-sm">
-            <Calendar size={16} />
-            <input
-              aria-label="Tanggal mulai"
-              type="date"
-              value={start}
-              onChange={(event) => setFilter(setStart, event.target.value)}
-              className="h-10 rounded-lg border border-[#d8e2f2] px-2"
-            />
-            <span>s/d</span>
-            <input
-              aria-label="Tanggal akhir"
-              type="date"
-              value={end}
-              onChange={(event) => setFilter(setEnd, event.target.value)}
-              className="h-10 rounded-lg border border-[#d8e2f2] px-2"
-            />
-          </label>
-          <select
-            aria-label="Filter pertemuan"
-            value={meetingFilter}
-            onChange={(event) => setFilter(setMeetingFilter, event.target.value)}
-            className="h-10 rounded-lg border border-[#d8e2f2] px-3 text-sm"
-          >
-            <option value="">Semua pertemuan</option>
-            {meetings.map((meeting) => (
-              <option key={meeting.id} value={meeting.id}>
-                {meeting.title}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Filter status anggota"
-            value={accountFilter}
-            onChange={(event) =>
-              setFilter(setAccountFilter, event.target.value as AccountFilter)
-            }
-            className="h-10 rounded-lg border border-[#d8e2f2] px-3 text-sm"
-          >
-            <option value="all">Semua akun</option>
-            <option value="active">Aktif</option>
-            <option value="invited">Diundang</option>
-            <option value="suspended">Ditangguhkan</option>
-            <option value="archived">Diarsipkan</option>
-          </select>
-          <select
-            aria-label="Filter status kehadiran"
-            value={statusFilter}
-            onChange={(event) => {
-              setStatusFilter(event.target.value as "all" | AttendanceStatus);
-              setPage(1);
-            }}
-            className="h-10 rounded-lg border border-[#d8e2f2] px-3 text-sm"
-          >
-            <option value="all">Semua status</option>
-            {(
-              [
-                "present",
-                "late",
-                "excused",
-                "absent",
-                "pending_review",
-              ] as AttendanceStatus[]
-            ).map((status) => (
-              <option key={status} value={status}>
-                {attendanceStatusLabel(status, "admin")}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="flex gap-2" role="tablist" aria-label="Tampilan rekap">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "members"}
-            onClick={() => {
-              setMode("members");
-              setPage(1);
-            }}
-            className={`rounded-lg px-4 py-2 text-sm font-bold ${
-              mode === "members"
-                ? "bg-[#2052a0] text-white"
-                : "bg-slate-100 text-slate-700"
-            }`}
-          >
-            Per anggota
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "meetings"}
-            onClick={() => {
-              setMode("meetings");
-              setPage(1);
-            }}
-            className={`rounded-lg px-4 py-2 text-sm font-bold ${
-              mode === "meetings"
-                ? "bg-[#2052a0] text-white"
-                : "bg-slate-100 text-slate-700"
-            }`}
-          >
-            Per pertemuan
-          </button>
-        </div>
       </Card>
 
-      <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[900px] border-collapse text-left text-sm">
+      <Card className="min-w-0 overflow-hidden">
+        <div className="space-y-4 p-4 sm:p-5">
+          <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <label className="relative min-w-0 xl:col-span-2">
+              <Search size={17} className="absolute left-3 top-3.5 text-fb-ink-secondary" />
+              <input aria-label="Cari anggota atau pertemuan" placeholder="Cari nama, kode, atau pertemuan"
+                type="search" value={query} maxLength={200} onChange={e => setFilter(setQuery, e.target.value)}
+                className={`${inputStyle} pl-10`} />
+            </label>
+            <select aria-label="Filter pertemuan" value={meetingFilter} onChange={e => setFilter(setMeetingFilter, e.target.value)}
+              className={`${inputStyle} xl:col-span-2`}>
+              <option value="">Semua pertemuan</option>
+              {unavailable && <option value={meetingFilter}>Pertemuan di luar rekap</option>}
+              {meetings.map(m => (
+                <option key={m.id} value={m.id}>{m.title} · {formatShortDateYear(m.startsAt)} · {formatTimeWib(m.startsAt)}</option>
+              ))}
+            </select>
+            <label className="min-w-0 text-xs font-medium text-fb-ink-secondary">Tanggal mulai
+              <input type="date" max={end || undefined} value={start} onChange={e => setFilter(setStart, e.target.value)}
+                className={`${inputStyle} mt-1`} />
+            </label>
+            <label className="min-w-0 text-xs font-medium text-fb-ink-secondary">Tanggal akhir
+              <input type="date" min={start || undefined} value={end} onChange={e => setFilter(setEnd, e.target.value)}
+                className={`${inputStyle} mt-1`} />
+            </label>
+            <label className="min-w-0 text-xs font-medium text-fb-ink-secondary">Status anggota
+              <select aria-label="Filter status anggota" value={accountFilter}
+                onChange={e => setFilter(setAccountFilter, e.target.value as typeof accountFilter)} className={`${inputStyle} mt-1`}>
+                <option value="all">Semua akun</option>
+                <option value="active">Aktif</option>
+                <option value="invited">Diundang</option>
+                <option value="suspended">Ditangguhkan</option>
+                <option value="archived">Diarsipkan</option>
+              </select>
+            </label>
+            <label className="min-w-0 text-xs font-medium text-fb-ink-secondary">Status kehadiran
+              <select aria-label="Filter status kehadiran" value={statusFilter}
+                onChange={e => setFilter(setStatusFilter, e.target.value as typeof statusFilter)} className={`${inputStyle} mt-1`}>
+                <option value="all">Semua status</option>
+                {statuses.map(status => <option key={status} value={status}>{attendanceStatusLabel(status, "admin")}</option>)}
+              </select>
+            </label>
+          </div>
+          {invalidDates && <p role="alert" className="text-sm text-red-800">Tanggal akhir tidak boleh sebelum tanggal mulai.</p>}
+          {unavailable && <p role="status" className="text-sm text-fb-ink-secondary">Pertemuan belum selesai, opsional, dibatalkan, atau tidak ditemukan.</p>}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-1 rounded-xl bg-fb-bg p-1" role="tablist" aria-label="Tampilan rekap">
+              {(Object.keys(modes) as Mode[]).map(key => (
+                <button key={key} type="button" role="tab" id={`tab-${key}`} aria-selected={mode === key}
+                  aria-controls="report-table" onClick={() => setFilter(setMode, key)}
+                  className={`min-h-10 rounded-lg px-3 text-sm font-semibold ${mode === key ? "bg-white text-fb-blue shadow-sm" : "text-fb-ink-secondary hover:text-fb-ink"}`}>
+                  {modes[key]}
+                </button>
+              ))}
+            </div>
+            {filtered && <button type="button" onClick={resetFilters} className="min-h-10 text-sm font-semibold text-fb-blue hover:underline">Hapus filter</button>}
+          </div>
+          <p className="text-xs text-fb-ink-secondary">
+            {statusFilter === "all"
+              ? "Persentase menghitung hadir dan terlambat. Izin, tinjauan, dan data yang belum final dikecualikan."
+              : "Persentase hanya mencakup status yang dipilih. Kolom wajib tetap menunjukkan seluruh kewajiban sesuai periode."}
+          </p>
+        </div>
+        <div role="tabpanel" id="report-table" aria-labelledby={`tab-${mode}`} tabIndex={0} className="overflow-x-auto">
+          <table className="w-full border-collapse text-left text-sm">
             <thead>
-              <tr className="h-11 bg-[#e8eff9] text-xs font-bold text-[#4a5d7a]">
-                {mode === "members" ? (
-                  <>
-                    <th className="px-4">Nama</th>
-                    <th className="px-4">Kode</th>
-                    <th className="px-4">Wajib</th>
-                    <th className="px-4">Hadir</th>
-                    <th className="px-4">Terlambat</th>
-                    <th className="px-4">Izin</th>
-                    <th className="px-4">Tidak hadir</th>
-                    <th className="px-4">Tinjauan</th>
-                    <th className="px-4">Persentase</th>
-                  </>
-                ) : (
-                  <>
-                    <th className="px-4">Nama</th>
-                    <th className="px-4">Kode</th>
-                    <th className="px-4">Pertemuan</th>
-                    <th className="px-4">Tanggal</th>
-                    <th className="px-4">Check-in</th>
-                    <th className="px-4">Metode</th>
-                    <th className="px-4">Status</th>
-                    <th className="px-4">Catatan koreksi</th>
-                    <th className="px-4">Aksi</th>
-                  </>
-                )}
+              <tr className="bg-fb-slate-soft text-xs text-fb-ink-secondary">
+                {headers.map(header => <th key={header} scope="col" className="whitespace-nowrap px-4 py-3">{header}</th>)}
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#d8e2f2]">
-              {pageRows.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={mode === "members" ? 9 : 9}
-                    className="px-4 py-8 text-center text-slate-500"
-                  >
-                    Tidak ada data sesuai filter.
-                  </td>
-                </tr>
-              ) : mode === "members" ? (
-                report.members.slice(
-                  (safePage - 1) * pageSize,
-                  safePage * pageSize
-                ).map((row) => (
-                  <tr key={row.userId} className="h-12">
-                    <td className="px-4 font-bold">{row.name}</td>
-                    <td className="px-4">{row.memberCode ?? "—"}</td>
-                    <td className="px-4">{row.requiredMeetings}</td>
-                    <td className="px-4">{row.present}</td>
-                    <td className="px-4">{row.late}</td>
-                    <td className="px-4">{row.excused}</td>
-                    <td className="px-4">{row.absent}</td>
-                    <td className="px-4">{row.pendingReview}</td>
-                    <td className="px-4">{row.attendanceRate.toFixed(2)}%</td>
+            <tbody className="divide-y divide-fb-border [&_td]:px-4 [&_td]:py-3 [&_tr:hover]:bg-fb-bg">
+              {!total ? (
+                <tr><td colSpan={headers.length} className="text-center text-fb-ink-secondary">
+                  {filtered ? "Tidak ada data sesuai filter." : "Belum ada data untuk ditampilkan."}
+                </td></tr>
+              ) : mode === "meetings" ? report.attendance.slice(offset, offset + pageSize).map(row => {
+                const key = `${row.meetingId}:${row.userId}`;
+                const recordId = recordIds.get(key);
+                return (
+                  <tr key={key}>
+                    <td className="min-w-40"><strong>{row.userName}</strong><p className="text-xs text-fb-ink-secondary">{row.memberCode}</p></td>
+                    <td className="min-w-48"><span className="break-words">{row.meetingTitle}</span>
+                      <p className="text-xs text-fb-ink-secondary">{formatShortDateYear(row.meetingStartsAt)} · {formatTimeWib(row.meetingStartsAt)}</p>
+                    </td>
+                    <td>{row.status ? <StatusBadge minWidth={false} tone={attendanceBadgeTone(row.status)}>
+                      {attendanceStatusLabel(row.status, "admin")}
+                    </StatusBadge> : "Belum difinalisasi"}</td>
+                    <td className="whitespace-nowrap">
+                      {row.checkedInAt ? formatTimeWib(row.checkedInAt) : "—"}
+                      {row.checkinMethod && <p className="text-xs text-fb-ink-secondary">{checkinMethodLabel(row.checkinMethod)}</p>}
+                    </td>
+                    <td className="min-w-32 max-w-60 break-words text-xs text-fb-ink-secondary">{row.correctionNote || "—"}</td>
+                    <td>{recordId ? <Link href={`/admin/records/${recordId}/correct`} className="inline-block whitespace-nowrap py-3 font-semibold text-fb-blue hover:underline">
+                      Koreksi →
+                    </Link> : "—"}</td>
                   </tr>
-                ))
-              ) : (
-                report.attendance
-                  .slice((safePage - 1) * pageSize, safePage * pageSize)
-                  .map((row) => (
-                    <tr key={`${row.meetingId}:${row.userId}`} className="h-12">
-                      <td className="px-4 font-bold">{row.userName}</td>
-                      <td className="px-4">{row.memberCode ?? "—"}</td>
-                      <td className="px-4">{row.meetingTitle}</td>
-                      <td className="px-4">
-                        {formatShortDate(row.meetingStartsAt)}
-                      </td>
-                      <td className="px-4">
-                        {row.checkedInAt ? formatTimeWib(row.checkedInAt) : "—"}
-                      </td>
-                      <td className="px-4">
-                        {checkinMethodLabel(row.checkinMethod ?? null)}
-                      </td>
-                      <td className="px-4">
-                        {row.status ? (
-                          <StatusBadge tone={attendanceBadgeTone(row.status)}>
-                            {attendanceStatusLabel(row.status, "admin")}
-                          </StatusBadge>
-                        ) : (
-                          "Belum difinalisasi"
-                        )}
-                      </td>
-                      <td className="px-4">{row.correctionNote ?? "—"}</td>
-                      <td className="px-4">
-                        {(() => {
-                          const recordId = recordIdByKey.get(
-                            `${row.meetingId}:${row.userId}`
-                          );
-                          if (!recordId) return "—";
-                          return (
-                            <Link
-                              href={`/admin/records/${recordId}/correct`}
-                              className="font-bold text-[#2052a0] hover:underline"
-                            >
-                              Koreksi →
-                            </Link>
-                          );
-                        })()}
-                      </td>
-                    </tr>
-                  ))
-              )}
+                );
+              }) : (mode === "members" ? report.members : report.meetingStats).slice(offset, offset + pageSize).map(row => (
+                <tr key={"userId" in row ? row.userId : row.meetingId}>
+                  <td className="min-w-48">
+                    {"userId" in row ? <><strong>{row.name}</strong><p className="text-xs text-fb-ink-secondary">{row.memberCode}</p></> :
+                      <button className="text-left font-semibold text-fb-blue hover:underline" onClick={() => {
+                        setMeetingFilter(row.meetingId);
+                        setFilter(setMode, "meetings");
+                      }}>
+                        {row.meetingTitle}
+                        <span className="block text-xs font-normal text-fb-ink-secondary">{formatShortDateYear(row.meetingStartsAt)} · {formatTimeWib(row.meetingStartsAt)}</span>
+                      </button>}
+                  </td>
+                  <td>{"requiredMeetings" in row ? row.requiredMeetings : row.participants}</td>
+                  <td>{row.present}</td>
+                  <td>{row.late}</td>
+                  <td>{row.excused}</td>
+                  <td>{row.absent}</td>
+                  <td>{row.pendingReview}</td>
+                  <td>{"openMeetings" in row ? row.openMeetings : row.unfinalized}</td>
+                  <td className="font-semibold tabular-nums">{row.attendanceRate.toFixed(2)}%</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
-        <div className="flex items-center justify-between border-t border-[#d8e2f2] px-4 py-3 text-sm">
-          <span>
-            Halaman {safePage} dari {totalPages} · {filteredRows.length} baris
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-fb-border px-4 py-3 text-sm">
+          <span aria-live="polite">Halaman {safePage} dari {totalPages} · {total} baris</span>
           <div className="flex gap-2">
-            <button
-              type="button"
-              disabled={safePage <= 1}
-              onClick={() => setPage(safePage - 1)}
-              className="rounded border px-3 py-1 disabled:opacity-40"
-            >
-              Sebelumnya
-            </button>
-            <button
-              type="button"
-              disabled={safePage >= totalPages}
-              onClick={() => setPage(safePage + 1)}
-              className="rounded border px-3 py-1 disabled:opacity-40"
-            >
-              Berikutnya
-            </button>
+            <Button variant="secondary" aria-label="Sebelumnya" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>
+              <ChevronLeft size={18} />
+            </Button>
+            <Button variant="secondary" aria-label="Berikutnya" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)}>
+              <ChevronRight size={18} />
+            </Button>
           </div>
         </div>
       </Card>
@@ -451,18 +294,11 @@ function AdminRecordsContent() {
   );
 }
 
+function RecordsWithParams() {
+  const initialMeeting = useSearchParams().get("meetingId") ?? "";
+  return <AdminRecordsContent key={initialMeeting} initialMeeting={initialMeeting} />;
+}
+
 export default function AdminRecordsPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="space-y-6">
-          <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-[#162644]">
-            Rekap kehadiran
-          </h1>
-        </div>
-      }
-    >
-      <AdminRecordsContent />
-    </Suspense>
-  );
+  return <Suspense fallback={<p role="status">Memuat rekap…</p>}><RecordsWithParams /></Suspense>;
 }
