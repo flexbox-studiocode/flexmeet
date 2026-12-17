@@ -12,12 +12,19 @@ import {
 
 const KEY_INFO = "flexmeet/secret-encryption/v1";
 
+let cachedKey: { secret: string; key: Buffer } | undefined;
+
 function encryptionKey(): Buffer {
   const secret = process.env.BETTER_AUTH_SECRET;
   if (!secret) {
     throw new Error("BETTER_AUTH_SECRET is required for secret storage.");
   }
-  return scryptSync(secret, KEY_INFO, 32);
+  // Retain just the current derived key. Do not run scrypt per credential
+  // on every admin dashboard refresh, and invalidate on secret rotation.
+  if (cachedKey?.secret !== secret) {
+    cachedKey = { secret, key: scryptSync(secret, KEY_INFO, 32) };
+  }
+  return cachedKey.key;
 }
 
 export function newId(): string {

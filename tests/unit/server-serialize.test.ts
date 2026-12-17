@@ -50,7 +50,7 @@ function codeRow(over: Partial<Record<string, unknown>> = {}) {
     codeType: "qr",
     secretHash: "hash",
     secretCiphertext: encryptSecret("FLEXBOX-QR-M1-abc"),
-    expiresAt: new Date("2026-01-01T01:00:00.000Z"),
+    expiresAt: new Date(Date.now() + 60_000),
     revokedAt: null,
     createdAt: new Date("2026-01-01T00:00:00.000Z"),
     createdBy: "admin-1",
@@ -79,6 +79,14 @@ describe("serialize", () => {
 
     const revealed = buildSessions([sessionRow()], [codeRow()], { includeSecrets: true });
     expect(revealed[0].qrCodeValue).toEqual("FLEXBOX-QR-M1-abc");
+  });
+
+  it("does not reveal revoked, expired or closed session codes", () => {
+    for (const code of [codeRow({ revokedAt: new Date() }), codeRow({ expiresAt: new Date(0) })]) {
+      expect(buildSessions([sessionRow()], [code], { includeSecrets: true })[0].qrCodeValue).toBeNull();
+    }
+    const closed = sessionRow({ status: "closed" });
+    expect(buildSessions([closed], [codeRow()], { includeSecrets: true })[0].qrCodeValue).toBeNull();
   });
 
   it("never leaks a corrupted ciphertext", () => {
