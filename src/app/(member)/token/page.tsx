@@ -51,16 +51,22 @@ function TokenForm({ meetingId }: { meetingId: string }) {
       <h1 className="text-[26px] font-bold leading-tight tracking-tight">Check-in pakai token</h1>
       <p className="mt-2 text-sm text-fb-ink-secondary">Minta kode {tokenLength} digit dari admin pertemuan.</p>
       <form onSubmit={confirm} noValidate className="mt-6">
-        <label htmlFor="backup-token-input" className="block text-sm font-bold">
-          Token cadangan
-        </label>
+        <div className="flex items-center justify-between gap-2">
+          <label htmlFor="backup-token-input" className="block text-sm font-bold text-fb-ink">
+            Token cadangan
+          </label>
+          <span className="text-xs font-medium text-fb-ink-secondary tabular-nums">
+            {digits.length} / {tokenLength} digit
+          </span>
+        </div>
         <input
           id="backup-token-input"
           inputMode="numeric"
           autoComplete="one-time-code"
+          maxLength={tokenLength}
           value={digits}
           onChange={(event) => {
-            setDigits(event.target.value.replace(/\s+/g, ""));
+            setDigits(event.target.value.replace(/\D+/g, "").slice(0, tokenLength));
             setError("");
           }}
           placeholder={"0".repeat(tokenLength)}
@@ -68,9 +74,17 @@ function TokenForm({ meetingId }: { meetingId: string }) {
           aria-invalid={Boolean(error)}
           aria-describedby={error ? "token-error" : undefined}
           disabled={submitting}
-          className="mt-2 h-16 w-full rounded-xl border border-fb-border bg-white px-2 text-center text-xl font-bold tracking-[0.12em] tabular-nums placeholder:text-slate-300 aria-invalid:border-red-700"
+          className="mt-2 h-16 w-full rounded-xl border border-fb-border bg-white px-3 text-center text-2xl font-bold tracking-[0.18em] text-fb-ink tabular-nums placeholder:text-slate-400 aria-invalid:border-rose-500"
         />
-        {error && <p id="token-error" role="alert" className="mt-3 text-sm text-red-800">{error}</p>}
+        {error && (
+          <p
+            id="token-error"
+            role="alert"
+            className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"
+          >
+            {error}
+          </p>
+        )}
         <Button type="submit" className="mt-6" fullWidth disabled={submitting}>
           {submitting ? "Memverifikasi…" : "Konfirmasi check-in"}
         </Button>

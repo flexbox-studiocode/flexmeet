@@ -22,6 +22,7 @@ import {
   formatDayLongDateNoYear,
   formatTimeRangeWib,
   formatTimeWib,
+  formatTokenDisplay,
   meetingStatusLabel,
 } from "@/lib/format";
 
@@ -188,7 +189,7 @@ export default function MeetingPresentationPage() {
                 <QrCodeBox value={qrValue} size={480} />
               ) : (
                 <div className="flex max-w-[420px] flex-col items-center gap-3 text-center">
-                  <ScanLine className="h-12 w-12 text-[#8aa2c4]" strokeWidth={1.6} />
+                  <ScanLine className="h-12 w-12 text-fb-ink-secondary/60" strokeWidth={1.6} />
                   <p className="text-[16px] font-bold text-fb-ink">
                     {isCancelled
                       ? "Pertemuan dibatalkan — QR tidak tersedia."
@@ -261,8 +262,8 @@ export default function MeetingPresentationPage() {
                 <p className="text-[12px] font-bold text-fb-ink-secondary">
                   Token cadangan
                 </p>
-                <p className="mt-1 break-all text-[22px] font-bold tracking-[0.12em] text-fb-ink">
-                  {session.backupToken}
+                <p className="mt-1 break-all text-[24px] font-bold tracking-[0.1em] text-fb-ink tabular-nums">
+                  {formatTokenDisplay(session.backupToken, state.settings.backupTokenLength)}
                 </p>
               </div>
             )}

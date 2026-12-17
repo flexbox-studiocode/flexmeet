@@ -2,7 +2,7 @@
 
 import React, { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   FileText,
   KeyRound,
@@ -32,6 +32,7 @@ import {
 } from "@/lib/qr/export";
 
 function AdminAttendanceControlContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const meetingIdParam = searchParams.get("meetingId");
 
@@ -51,14 +52,24 @@ function AdminAttendanceControlContent() {
     null
   );
 
+  const sortedMeetings = useMemo(() => {
+    const priority = { ongoing: 0, scheduled: 1, completed: 2, cancelled: 3 };
+    return [...state.meetings].sort(
+      (a, b) =>
+        priority[a.status] - priority[b.status] ||
+        (priority[a.status] < 2 ? 1 : -1) *
+          (Date.parse(a.startsAt) - Date.parse(b.startsAt))
+    );
+  }, [state.meetings]);
+
   // A live refresh must never retarget a pending confirmation to another session.
   const [initialId] = useState(activeMeeting?.id ?? state.meetings[0]?.id);
   const meeting = useMemo(() => {
     if (meetingIdParam) {
       return state.meetings.find((m) => m.id === meetingIdParam) || null;
     }
-    return state.meetings.find(m => m.id === initialId);
-  }, [meetingIdParam, state.meetings, initialId]);
+    return state.meetings.find((m) => m.id === initialId) || activeMeeting || state.meetings[0] || null;
+  }, [meetingIdParam, state.meetings, initialId, activeMeeting]);
 
   const session = useMemo(() => {
     if (!meeting) return null;
@@ -214,15 +225,38 @@ function AdminAttendanceControlContent() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-fb-ink">
-          Kontrol absensi
-        </h1>
-        <p className="mt-1 text-[14px] text-fb-ink-secondary">
-          {meeting.title} · {formatDayLongDateNoYear(meeting.startsAt)} ·{" "}
-          {formatTimeRangeWib(meeting.startsAt, meeting.endsAt)}
-        </p>
+      {/* Header + Meeting Switcher */}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0">
+          <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-fb-ink">
+            Kontrol absensi
+          </h1>
+          <p className="mt-1 text-[14px] text-fb-ink-secondary">
+            {meeting.title} · {formatDayLongDateNoYear(meeting.startsAt)} ·{" "}
+            {formatTimeRangeWib(meeting.startsAt, meeting.endsAt)}
+          </p>
+        </div>
+
+        {sortedMeetings.length > 1 && (
+          <label className="block w-full lg:w-[320px]">
+            <span className="sr-only">Pilih pertemuan</span>
+            <select
+              aria-label="Ganti pertemuan"
+              value={meeting.id}
+              onChange={(event) => {
+                setConfirmAction(null);
+                router.push(`/admin/attendance?meetingId=${encodeURIComponent(event.target.value)}`);
+              }}
+              className="h-[42px] w-full rounded-[8px] border border-fb-border bg-white px-3 text-[13.5px] font-medium text-fb-ink transition-colors hover:border-fb-border-strong"
+            >
+              {sortedMeetings.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.title} · {formatDayLongDateNoYear(item.startsAt)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
 
       {/* Status Bar + Primary Session Action */}
@@ -251,18 +285,17 @@ function AdminAttendanceControlContent() {
         ) : isClosed || isCompleted ? (
           <Link
             href={`/admin/records?meetingId=${meeting.id}`}
-            className="self-start sm:self-auto"
+            className="inline-flex h-[40px] items-center justify-center rounded-[8px] bg-fb-navy px-4 text-[13px] font-bold text-white transition-colors hover:bg-fb-navy-hover self-start sm:self-auto"
           >
-            <Button size="sm">Lihat rekap</Button>
+            Lihat rekap
           </Link>
         ) : isCancelled ? null : (
           <Link
             href={`/admin/attendance/open?meetingId=${meeting.id}`}
-            className="self-start sm:self-auto"
+            className="inline-flex h-[40px] items-center justify-center gap-2 rounded-[8px] bg-fb-navy px-4 text-[13px] font-bold text-white transition-colors hover:bg-fb-navy-hover self-start sm:self-auto"
           >
-            <Button size="sm" leftIcon={<ScanLine className="h-4 w-4" />}>
-              Buka absensi
-            </Button>
+            <ScanLine className="h-4 w-4" />
+            <span>Buka absensi</span>
           </Link>
         )}
       </div>
@@ -291,7 +324,10 @@ function AdminAttendanceControlContent() {
                     ? "QR demo · tampilkan kepada peserta"
                     : "Tampilkan kode QR kepada peserta"}
                 </p>
-                <Link href={`/admin/meetings/${meeting.id}/presentation`} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-fb-navy px-3 text-sm font-bold text-white">
+                <Link
+                  href={`/admin/meetings/${meeting.id}/presentation`}
+                  className="mt-4 flex h-[46px] w-full items-center justify-center gap-2 rounded-[8px] bg-fb-navy px-4 text-sm font-bold text-white transition-colors hover:bg-fb-navy-hover"
+                >
                   <Presentation size={17} aria-hidden /> Tampilkan QR besar
                 </Link>
               </div>
@@ -434,7 +470,14 @@ function AdminAttendanceControlContent() {
           </p>
 
           {/* Progress bar */}
-          <div className="mt-4 h-[7px] w-full overflow-hidden rounded-full bg-fb-slate-soft">
+          <div
+            role="progressbar"
+            aria-label="Persentase peserta check-in"
+            aria-valuenow={pct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="mt-4 h-[8px] w-full overflow-hidden rounded-full bg-fb-slate-soft"
+          >
             <div
               className="h-full rounded-full bg-fb-blue transition-all duration-300"
               style={{ width: `${pct}%` }}

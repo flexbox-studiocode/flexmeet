@@ -171,6 +171,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     );
   }
 
+  // Presentation mode renders full-bleed for projectors without sidebar chrome,
+  // while still inheriting AdminShell's authentication and admin RBAC guards.
+  if (/^\/admin\/meetings\/[^/]+\/presentation\/?$/.test(pathname)) {
+    return <>{children}</>;
+  }
+
   const sidebarContent = (
     <div className="flex h-full flex-col bg-white">
       <div className="flex h-[68px] items-center justify-between px-5">
