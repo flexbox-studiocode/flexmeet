@@ -6,7 +6,7 @@ import { getDb } from "@/lib/db";
 import { user, memberProfiles } from "@/lib/db/schema";
 import { getInitials } from "@/lib/format";
 import type { UserAccount } from "@/lib/types";
-import { requireAdmin, errorResponse, readJson, Errors } from "@/server/http";
+import { requireAdmin, errorResponse, readJson } from "@/server/http";
 import { logAudit } from "@/server/audit";
 import { assertMemberCodeAvailable, loadManageableMember } from "@/server/members";
 

@@ -20,7 +20,9 @@ export async function GET(
     await requireAdmin(request);
     const { id } = await ctx.params;
     await closeDueMeetings(id);
-    return NextResponse.json(await getSessionDto(id));
+    return NextResponse.json(await getSessionDto(id), {
+      headers: { "Cache-Control": "private, no-store" },
+    });
   } catch (err) {
     return errorResponse(err);
   }

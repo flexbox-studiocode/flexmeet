@@ -26,6 +26,7 @@ export async function POST(
     const { id, action } = await ctx.params;
     const route = action.join("/");
 
+    const noStore = { headers: { "Cache-Control": "private, no-store" } };
     switch (route) {
       case "open": {
         const dto = await readJson(request, openSchema);
@@ -36,16 +37,16 @@ export async function POST(
           lateAfter: new Date(dto.lateAfter),
           qrExpiresAt: new Date(dto.qrExpiresAt),
         });
-        return NextResponse.json(session);
+        return NextResponse.json(session, noStore);
       }
       case "close":
-        return NextResponse.json(await closeSession(actor, id));
+        return NextResponse.json(await closeSession(actor, id), noStore);
       case "qr/regenerate":
-        return NextResponse.json(await regenerateQr(actor, id));
+        return NextResponse.json(await regenerateQr(actor, id), noStore);
       case "token":
-        return NextResponse.json(await generateToken(actor, id));
+        return NextResponse.json(await generateToken(actor, id), noStore);
       case "token/visibility":
-        return NextResponse.json(await toggleTokenVisibility(actor, id));
+        return NextResponse.json(await toggleTokenVisibility(actor, id), noStore);
       default:
         throw Errors.notFound("Aksi sesi tidak dikenal.");
     }

@@ -3,8 +3,9 @@ import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
-import { memberProfiles, user } from "@/lib/db/schema";
+import { memberProfiles } from "@/lib/db/schema";
 import { requireAdmin, errorResponse, readJson, Errors } from "@/server/http";
+import { loadManageableMember } from "@/server/members";
 import { deleteEvidence, saveEvidenceFromDataUrl } from "@/server/evidence";
 import { logAudit } from "@/server/audit";
 
@@ -24,12 +25,7 @@ export async function PUT(
     const { dataUrl } = await readJson(request, schema);
     const db = getDb();
 
-    const [target] = await db
-      .select()
-      .from(user)
-      .where(eq(user.id, id))
-      .limit(1);
-    if (!target) throw Errors.notFound("Anggota tidak ditemukan.");
+    const target = await loadManageableMember(db, id);
 
     const [profile] = await db
       .select()
@@ -44,10 +40,15 @@ export async function PUT(
 
     const previousPath = profile.avatarPath;
 
-    await db
-      .update(memberProfiles)
-      .set({ avatarPath: stored.storedName, updatedAt: new Date() })
-      .where(eq(memberProfiles.userId, id));
+    try {
+      await db
+        .update(memberProfiles)
+        .set({ avatarPath: stored.storedName, updatedAt: new Date() })
+        .where(eq(memberProfiles.userId, id));
+    } catch (err) {
+      await deleteEvidence(stored.storedName).catch(() => {});
+      throw err;
+    }
 
     // Berkas lama dihapus setelah berkas baru tersimpan dan DB terbarui.
     if (previousPath && previousPath !== stored.storedName) {
@@ -85,12 +86,7 @@ export async function DELETE(
     const { id } = await ctx.params;
     const db = getDb();
 
-    const [target] = await db
-      .select()
-      .from(user)
-      .where(eq(user.id, id))
-      .limit(1);
-    if (!target) throw Errors.notFound("Anggota tidak ditemukan.");
+    const target = await loadManageableMember(db, id);
 
     const [profile] = await db
       .select()

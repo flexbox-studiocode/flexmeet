@@ -4,6 +4,7 @@ import React, { useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Avatar } from "@/components/ui/Card";
 import { useFlexMeet } from "@/context/FlexMeetContext";
+import { usePrivateImage } from "@/lib/api/private-image";
 
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -27,8 +28,10 @@ export function MemberAvatarUpload({
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
+  const [revision, setRevision] = useState(0);
+  const { src: resolvedAvatar } = usePrivateImage(avatarUrl, revision);
 
-  const src = preview ?? avatarUrl;
+  const src = preview ?? resolvedAvatar;
 
   const handlePick = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -62,6 +65,7 @@ export function MemberAvatarUpload({
       setPreview(dataUrl);
       try {
         await uploadMemberAvatar(memberId, dataUrl);
+        setRevision((n) => n + 1);
         setPreview(null);
         showToast("Foto avatar diperbarui", `Foto ${name} berhasil diunggah.`);
       } catch (err) {

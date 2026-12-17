@@ -1,9 +1,9 @@
 import "server-only";
 import { NextResponse } from "next/server";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { user } from "@/lib/db/schema";
-import { requireAdmin, errorResponse, Errors } from "@/server/http";
+import { requireAdmin, errorResponse } from "@/server/http";
 import { logAudit } from "@/server/audit";
 import {
   assertNotSelf,
@@ -36,7 +36,7 @@ export async function DELETE(
       return NextResponse.json(
         {
           code: "MEMBER_HAS_HISTORY",
-          message: "Anggota sudah memiliki histori kehadiran, izin, atau keanggiatan pertemuan dan tidak dapat dihapus.",
+          message: "Anggota sudah memiliki histori kehadiran, izin, atau keanggotaan pertemuan dan tidak dapat dihapus.",
           hardDeleteAllowed: false,
           suggestArchive: true,
         },

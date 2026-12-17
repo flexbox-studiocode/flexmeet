@@ -12,6 +12,7 @@ import { Modal } from "@/components/ui/Modal";
 import { StatusBadge, leaveBadgeTone } from "@/components/ui/StatusBadge";
 import { useFlexMeet } from "@/context/FlexMeetContext";
 import { apiErrorMessage } from "@/lib/api/client";
+import { usePrivateImage } from "@/lib/api/private-image";
 import {
   formatLongDate,
   formatShortDateYear,
@@ -36,6 +37,9 @@ export default function AdminReviewPermissionPage() {
   const [submitting, setSubmitting] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [pendingDecision, setPendingDecision] = useState<"approved" | "rejected" | null>(null);
+  const { src: evidenceSrc, loading: evidenceLoading } = usePrivateImage(
+    request?.evidencePreviewUrl
+  );
 
   if (!request || !user) {
     return (
@@ -67,14 +71,7 @@ export default function AdminReviewPermissionPage() {
   // In HTTP mode the snapshot points at the authorized evidence endpoint
   // (`/api/evidence/<id>`); in mock mode it can be an inline data URL. Either
   // way, if we have a name and a URL we must show the real photo.
-  const hasEvidenceImage = Boolean(
-    request.evidenceName &&
-      request.evidencePreviewUrl &&
-      (request.evidencePreviewUrl.startsWith("data:") ||
-        request.evidencePreviewUrl.startsWith("/") ||
-        request.evidencePreviewUrl.startsWith("http://") ||
-        request.evidencePreviewUrl.startsWith("https://"))
-  );
+  const hasEvidenceImage = Boolean(request.evidenceName && evidenceSrc);
 
   const handleDecision = async (decision: "approved" | "rejected") => {
     if (submitting) return;
@@ -146,7 +143,7 @@ export default function AdminReviewPermissionPage() {
           {request.evidenceName ? (
             <>
               <div className="mt-3.5 overflow-hidden rounded-[10px] border border-fb-border bg-fb-slate-soft">
-                {hasEvidenceImage ? (
+                {hasEvidenceImage && evidenceSrc ? (
                   <button
                     type="button"
                     onClick={() => setPreviewOpen(true)}
@@ -155,11 +152,15 @@ export default function AdminReviewPermissionPage() {
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={request.evidencePreviewUrl!}
+                      src={evidenceSrc}
                       alt={`Bukti izin ${user.name}`}
                       className="max-h-[260px] w-full object-contain bg-fb-slate-soft"
                     />
                   </button>
+                ) : evidenceLoading ? (
+                  <div className="flex h-[176px] items-center justify-center text-[13px] text-fb-ink-secondary">
+                    Memuat bukti foto…
+                  </div>
                 ) : (
                   <div className="flex h-[176px] flex-col items-center justify-center gap-3 px-4 text-center">
                     <ImageIcon
@@ -301,7 +302,7 @@ export default function AdminReviewPermissionPage() {
           <div className="overflow-hidden rounded-[10px] border border-fb-border bg-[#0b1730]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={request.evidencePreviewUrl!}
+              src={evidenceSrc!}
               alt={`Bukti izin ${user.name}`}
               className="max-h-[70vh] w-full object-contain"
             />

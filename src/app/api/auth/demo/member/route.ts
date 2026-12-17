@@ -1,12 +1,13 @@
 import "server-only";
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { memberProfiles, user } from "@/lib/db/schema";
 import { getInitials } from "@/lib/format";
-import { cookieHeaderFromSetCookie, forwardAuthHeaders } from "@/server/http";
+import { forwardAuthHeaders } from "@/server/http";
 import type { AuthSession } from "@/lib/types";
+import { issuedSession } from "../../issued-session";
 
 export async function POST(): Promise<Response> {
   if (process.env.ALLOW_DEMO_LOGIN !== "true" || process.env.NODE_ENV === "production") {
@@ -28,11 +29,11 @@ export async function POST(): Promise<Response> {
   const [member] = await db
     .select({ u: user, p: memberProfiles })
     .from(user)
-    .leftJoin(memberProfiles, eq(memberProfiles.userId, user.id))
-    .where(eq(user.role, "member"))
+    .innerJoin(memberProfiles, eq(memberProfiles.userId, user.id))
+    .where(and(eq(user.role, "member"), eq(memberProfiles.accountStatus, "active")))
     .limit(1);
 
-  if (!member || member.p?.accountStatus !== "active") {
+  if (!member) {
     return NextResponse.json(
       { code: "NOT_FOUND", message: "Akun anggota demo belum aktif." },
       { status: 404 }
@@ -44,7 +45,7 @@ export async function POST(): Promise<Response> {
       body: { email: member.u.email, password },
       returnHeaders: true,
     });
-    const session = await auth.api.getSession({ headers: cookieHeaderFromSetCookie(headers) });
+    const session = await issuedSession(headers);
 
     const payload: AuthSession = {
       user: {
@@ -65,7 +66,7 @@ export async function POST(): Promise<Response> {
         : new Date().toISOString(),
     };
 
-    const res = NextResponse.json(payload);
+    const res = NextResponse.json(payload, { headers: { "Cache-Control": "private, no-store" } });
     forwardAuthHeaders(headers, res);
     return res;
   } catch (err) {

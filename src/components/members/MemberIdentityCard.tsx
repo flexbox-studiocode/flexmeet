@@ -7,6 +7,7 @@ import { Avatar } from "@/components/ui/Card";
 import { Card } from "@/components/ui/Card";
 import { accountStatusLabel } from "@/lib/format";
 import { ID1_MM } from "@/lib/card/export";
+import { usePrivateImage } from "@/lib/api/private-image";
 import type { UserAccount } from "@/lib/types";
 
 interface MemberIdentityCardProps {
@@ -53,6 +54,7 @@ export function MemberIdentityCard({ memberId }: MemberIdentityCardProps) {
 }
 
 function FrontCard({ member }: { member: UserAccount }) {
+  const { src: avatarSrc } = usePrivateImage(member.avatarUrl, member.updatedAt);
   return (
     <div
       className="relative aspect-[85.6/53.98] w-full overflow-hidden rounded-[14px] bg-gradient-to-br from-[#1e4a9e] via-fb-navy to-[#0d1b33] p-4 text-white shadow-lg"
@@ -68,10 +70,10 @@ function FrontCard({ member }: { member: UserAccount }) {
 
       <div className="relative mt-2 flex items-center gap-3">
         <div className="flex h-[64px] w-[64px] shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white/70 bg-fb-blue">
-          {member.avatarUrl ? (
+          {avatarSrc ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={member.avatarUrl}
+              src={avatarSrc}
               alt={`Foto ${member.name}`}
               className="h-full w-full object-cover"
             />
