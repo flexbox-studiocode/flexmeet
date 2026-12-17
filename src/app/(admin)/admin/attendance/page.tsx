@@ -3,13 +3,9 @@
 import React, { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  FileText,
-  KeyRound,
-  Presentation,
-  RefreshCw,
-  ScanLine,
-} from "lucide-react";
+import { Download, KeyRound, Presentation, RefreshCw, ScanLine } from "lucide-react";
+import { SessionRoster } from "@/components/attendance/SessionRoster";
+import { isQualifyingMeeting } from "@/lib/attendance-report";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -25,11 +21,7 @@ import {
   formatTimeWib,
   formatTokenDisplay,
 } from "@/lib/format";
-import {
-  downloadQrJpg,
-  downloadQrPdf,
-  downloadQrPng,
-} from "@/lib/qr/export";
+import { downloadQrJpg, downloadQrPdf, downloadQrPng } from "@/lib/qr/export";
 
 function AdminAttendanceControlContent() {
   const router = useRouter();
@@ -48,17 +40,14 @@ function AdminAttendanceControlContent() {
 
   const [confirmAction, setConfirmAction] = useState<"close" | "qr" | "token" | null>(null);
   const [busy, setBusy] = useState(false);
-  const [downloading, setDownloading] = useState<"png" | "jpg" | "pdf" | null>(
-    null
-  );
+  const [downloading, setDownloading] = useState<"png" | "jpg" | "pdf" | null>(null);
 
   const sortedMeetings = useMemo(() => {
     const priority = { ongoing: 0, scheduled: 1, completed: 2, cancelled: 3 };
     return [...state.meetings].sort(
       (a, b) =>
         priority[a.status] - priority[b.status] ||
-        (priority[a.status] < 2 ? 1 : -1) *
-          (Date.parse(a.startsAt) - Date.parse(b.startsAt))
+        (priority[a.status] < 2 ? 1 : -1) * (Date.parse(a.startsAt) - Date.parse(b.startsAt)),
     );
   }, [state.meetings]);
 
@@ -73,9 +62,7 @@ function AdminAttendanceControlContent() {
 
   const session = useMemo(() => {
     if (!meeting) return null;
-    return (
-      state.attendanceSessions.find((s) => s.meetingId === meeting.id) || null
-    );
+    return state.attendanceSessions.find((s) => s.meetingId === meeting.id) || null;
   }, [meeting, state.attendanceSessions]);
 
   const { open: isOpen, closed: isClosed, early, qrValue } = useSessionWindow(meeting, session);
@@ -83,7 +70,7 @@ function AdminAttendanceControlContent() {
     if (!meeting) return null;
     const participants = new Set(meeting.participantIds);
     const recs = state.attendanceRecords.filter(
-      (r) => r.meetingId === meeting.id && participants.has(r.userId)
+      (r) => r.meetingId === meeting.id && participants.has(r.userId),
     );
     const present = recs.filter((r) => r.status === "present").length;
     const late = recs.filter((r) => r.status === "late").length;
@@ -117,10 +104,11 @@ function AdminAttendanceControlContent() {
     : isCompleted || isClosed
       ? "Absensi ditutup"
       : isOpen
-        ? early ? "Menunggu waktu check-in" : "Absensi dibuka"
+        ? early
+          ? "Menunggu waktu check-in"
+          : "Absensi dibuka"
         : "Belum dibuka";
-  const pct =
-    stats.total > 0 ? Math.min(100, Math.round((stats.checkedIn / stats.total) * 100)) : 0;
+  const pct = stats.total > 0 ? Math.min(100, Math.round((stats.checkedIn / stats.total) * 100)) : 0;
 
   const handleRegenerateQr = async () => {
     if (busy) return;
@@ -160,10 +148,12 @@ function AdminAttendanceControlContent() {
     }
   };
 
-  const safeFileBase = `flexmeet-qr-${meeting.title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "") || "pertemuan"}-${meeting.startsAt.slice(0, 10)}`;
+  const safeFileBase = `flexmeet-qr-${
+    meeting.title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "pertemuan"
+  }-${meeting.startsAt.slice(0, 10)}`;
 
   const handleDownload = async (format: "png" | "jpg" | "pdf") => {
     if (!qrValue || downloading) return;
@@ -178,19 +168,16 @@ function AdminAttendanceControlContent() {
           title: meeting.title,
           schedule: `${formatDayLongDateNoYear(meeting.startsAt)} · ${formatTimeRangeWib(
             meeting.startsAt,
-            meeting.endsAt
+            meeting.endsAt,
           )}`,
           validity: `QR berlaku sampai ${formatTimeWib(
-            session?.qrExpiresAt || meeting.checkinClosesAt
+            session?.qrExpiresAt || meeting.checkinClosesAt,
           )}`,
         });
       }
       showToast("QR diunduh", `Format ${format.toUpperCase()} disimpan.`);
     } catch (err) {
-      showToast(
-        "Gagal mengunduh QR",
-        err instanceof Error ? err.message : "Coba lagi."
-      );
+      showToast("Gagal mengunduh QR", err instanceof Error ? err.message : "Coba lagi.");
     } finally {
       setDownloading(null);
     }
@@ -202,10 +189,7 @@ function AdminAttendanceControlContent() {
     try {
       await closeAttendanceSession(meeting.id);
       setConfirmAction(null);
-      showToast(
-        "Absensi ditutup",
-        "Status seluruh peserta telah ditetapkan."
-      );
+      showToast("Absensi ditutup", "Status seluruh peserta telah ditetapkan.");
     } catch (err) {
       showToast("Gagal menutup absensi", apiErrorMessage(err));
     } finally {
@@ -223,22 +207,16 @@ function AdminAttendanceControlContent() {
     setConfirmAction(null);
   };
 
+  const recapAvailable = isQualifyingMeeting(
+    meeting,
+    state.serverNow ? new Date(state.serverNow) : new Date(),
+  );
   return (
-    <div className="space-y-6">
-      {/* Header + Meeting Switcher */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-fb-ink">
-            Kontrol absensi
-          </h1>
-          <p className="mt-1 text-[14px] text-fb-ink-secondary">
-            {meeting.title} · {formatDayLongDateNoYear(meeting.startsAt)} ·{" "}
-            {formatTimeRangeWib(meeting.startsAt, meeting.endsAt)}
-          </p>
-        </div>
-
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[32px] font-bold">Kontrol absensi</h1>
         {sortedMeetings.length > 1 && (
-          <label className="block w-full lg:w-[320px]">
+          <label className="w-full min-w-0 lg:max-w-[320px]">
             <span className="sr-only">Pilih pertemuan</span>
             <select
               aria-label="Ganti pertemuan"
@@ -258,278 +236,167 @@ function AdminAttendanceControlContent() {
           </label>
         )}
       </div>
-
-      {/* Status Bar + Primary Session Action */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-3">
-          <StatusBadge tone={isOpen ? "blue" : "neutral"}>
-            {sessionLabel}
-          </StatusBadge>
-          <p className="text-[13px] text-fb-ink-secondary">
-            Jendela check-in{" "}
-            {formatTimeWib(meeting.checkinOpensAt, false)}–
-            {formatTimeWib(meeting.checkinClosesAt)} · terlambat mulai{" "}
-            {formatTimeWib(meeting.lateAfter)}
+      <section className="flex flex-wrap items-center justify-between gap-3 border-b border-fb-border pb-5">
+        <div className="min-w-0 flex-[1_1_22rem]">
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge tone={isOpen ? (early ? "mid" : "success") : "neutral"}>
+              {sessionLabel}
+            </StatusBadge>
+            <p className="text-sm text-fb-ink-secondary">
+              {formatDayLongDateNoYear(meeting.startsAt)} ·{" "}
+              {formatTimeRangeWib(meeting.startsAt, meeting.endsAt)}
+            </p>
+          </div>
+          <h2 className="my-2 text-2xl font-bold leading-tight">{meeting.title}</h2>
+          <p className="text-sm text-fb-ink-secondary">
+            Check-in {formatTimeWib(session?.checkinOpensAt ?? meeting.checkinOpensAt, false)}–
+            {formatTimeWib(session?.checkinClosesAt ?? meeting.checkinClosesAt)} · Terlambat mulai{" "}
+            {formatTimeWib(session?.lateAfter ?? meeting.lateAfter)}
           </p>
         </div>
-
+        {isOpen && (
+          <a className="action-alt lg:hidden" href="#monitor">
+            Pantau {stats.checkedIn}/{stats.total}
+          </a>
+        )}
         {isOpen ? (
-          <Button
-            variant="soft"
-            size="sm"
+          <button
+            className="action-alt text-rose-800"
+            disabled={busy}
             onClick={() => setConfirmAction("close")}
-            className="self-start sm:self-auto"
           >
             Tutup absensi
-          </Button>
-        ) : isClosed || isCompleted ? (
-          <Link
-            href={`/admin/records?meetingId=${meeting.id}`}
-            className="inline-flex h-[40px] items-center justify-center rounded-[8px] bg-fb-navy px-4 text-[13px] font-bold text-white transition-colors hover:bg-fb-navy-hover self-start sm:self-auto"
-          >
+          </button>
+        ) : recapAvailable ? (
+          <Link className="action" href={`/admin/records?meetingId=${meeting.id}`}>
             Lihat rekap
           </Link>
-        ) : isCancelled ? null : (
-          <Link
-            href={`/admin/attendance/open?meetingId=${meeting.id}`}
-            className="inline-flex h-[40px] items-center justify-center gap-2 rounded-[8px] bg-fb-navy px-4 text-[13px] font-bold text-white transition-colors hover:bg-fb-navy-hover self-start sm:self-auto"
-          >
-            <ScanLine className="h-4 w-4" />
-            <span>Buka absensi</span>
-          </Link>
+        ) : (
+          !isClosed &&
+          !isCompleted &&
+          !isCancelled && (
+            <Link className="action" href={`/admin/attendance/open?meetingId=${meeting.id}`}>
+              <ScanLine size={16} />
+              Buka absensi
+            </Link>
+          )
         )}
-      </div>
-
-      {/* Two-Column Operational Cards — Figma 1:1402 / 1:1992 / 1:1909 */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
-        {/* Left Card: QR check-in + Token cadangan */}
-        <Card className="min-w-0 p-4 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[18px] font-bold text-fb-ink">
-              QR check-in
-            </h2>
-            <StatusBadge tone={qrValue ? "blue" : "neutral"}>
-              {qrValue
-                ? `Hingga ${formatTimeWib(session?.qrExpiresAt || meeting.checkinClosesAt)}`
-                : isOpen ? "QR tidak tersedia" : "Tidak aktif"}
-            </StatusBadge>
-          </div>
-
-          {qrValue ? (
-            <>
-              <div className="mt-6 flex flex-col items-center">
-                <QrCodeBox value={qrValue} size={224} />
-                <p className="mt-3.5 text-[12.5px] text-fb-ink-secondary">
-                  {isMockMode
-                    ? "QR demo · tampilkan kepada peserta"
-                    : "Tampilkan kode QR kepada peserta"}
-                </p>
-                <Link
-                  href={`/admin/meetings/${meeting.id}/presentation`}
-                  className="mt-4 flex h-[46px] w-full items-center justify-center gap-2 rounded-[8px] bg-fb-navy px-4 text-sm font-bold text-white transition-colors hover:bg-fb-navy-hover"
-                >
-                  <Presentation size={17} aria-hidden /> Tampilkan QR besar
-                </Link>
-              </div>
-
-              <div className="mt-4">
-                <p className="text-[12px] font-bold text-fb-ink-secondary">
-                  Unduh QR (siap cetak)
-                </p>
-                <div className="mt-2 grid grid-cols-3 gap-2">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={downloading !== null}
-                    onClick={() => handleDownload("png")}
-                    aria-label="Unduh QR sebagai PNG"
-                  >
-                    {downloading === "png" ? "…" : "PNG"}
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={downloading !== null}
-                    onClick={() => handleDownload("jpg")}
-                    aria-label="Unduh QR sebagai JPG"
-                  >
-                    {downloading === "jpg" ? "…" : "JPG"}
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={downloading !== null}
-                    onClick={() => handleDownload("pdf")}
-                    aria-label="Unduh QR sebagai PDF"
-                  >
-                    {downloading === "pdf" ? "…" : "PDF"}
-                  </Button>
+      </section>
+      <div
+        className={isOpen ? "grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]" : ""}
+      >
+        {isOpen && (
+          <Card className="min-w-0 space-y-4 p-4 sm:p-6">
+            {qrValue ? (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-lg font-bold">{isMockMode ? "QR demo" : "QR check-in"}</h2>
+                  <p className="text-sm text-fb-ink-secondary">
+                    Berlaku hingga {formatTimeWib(session?.qrExpiresAt || meeting.checkinClosesAt)}
+                  </p>
                 </div>
-              </div>
-
-            </>
-          ) : (
-            <div className="mt-6 flex flex-col items-center rounded-xl bg-fb-slate-soft px-4 py-8 text-center text-fb-ink-secondary">
-              <ScanLine className="size-9" aria-hidden />
-              <p className="mt-4 text-sm">
-                {isCancelled
-                  ? "Pertemuan dibatalkan. QR tidak tersedia."
-                  : isClosed || isCompleted
-                    ? "Check-in telah berakhir"
-                    : isOpen
-                      ? "QR kedaluwarsa atau tidak tersedia. Perbarui untuk melanjutkan."
-                      : "Sesi belum dibuka untuk check-in"}
+                <QrCodeBox value={qrValue} size={282} />
+                <Link className="action w-full" href={`/admin/meetings/${meeting.id}/presentation`}>
+                  <Presentation size={18} />
+                  Tampilkan QR besar
+                </Link>
+                <div className="flex flex-wrap items-center justify-center gap-1 text-sm">
+                  <span className="mr-2 inline-flex items-center gap-2 text-fb-ink-secondary">
+                    <Download size={16} />
+                    Unduh
+                  </span>
+                  {(["png", "jpg", "pdf"] as const).map((format) => (
+                    <button
+                      key={format}
+                      disabled={!!downloading}
+                      onClick={() => handleDownload(format)}
+                      aria-label={`Unduh QR sebagai ${format.toUpperCase()}`}
+                      className="min-h-11 rounded-lg px-2.5 font-semibold text-fb-blue hover:bg-fb-blue-soft disabled:opacity-60"
+                    >
+                      {downloading === format ? "…" : format.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <p role="status" className="rounded-xl bg-amber-50 p-5 text-amber-900">
+                QR kedaluwarsa atau tidak tersedia. Perbarui untuk melanjutkan.
               </p>
-            </div>
-          )}
-          {isOpen && (
-              <div className="mt-5">
-                <Button
-                  variant="secondary"
-                  fullWidth
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => setConfirmAction("qr")}
-                  className="relative"
-                >
-                  <RefreshCw
-                    className="absolute left-3.5 h-[14px] w-[14px]"
-                    strokeWidth={2}
-                  />
-                  <span>Perbarui QR</span>
-                </Button>
-                <p className="mt-2 text-center text-[11.5px] text-fb-ink-secondary">
-                  Perbarui QR juga mengganti token cadangan.
-                </p>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-fb-border pt-4">
+              <div>
+                <h3 className="text-sm font-bold">Token cadangan</h3>
+                {session?.backupTokenVisible && session.backupToken && (
+                  <p data-testid="admin-backup-token" className="text-xl font-bold tracking-wider">
+                    {formatTokenDisplay(session.backupToken, state.settings.backupTokenLength)}
+                  </p>
+                )}
               </div>
-          )}
-
-          <hr className="my-6 border-fb-border" />
-
-          {/* Token cadangan section */}
-          <div>
-            <p className="text-[14px] font-bold text-fb-ink">
-              Token cadangan
-            </p>
-
-            {!isOpen ? (
-              <p className="mt-1.5 text-[12.5px] text-fb-ink-secondary">
-                {isCancelled
-                  ? "Pertemuan dibatalkan; token tidak tersedia."
-                  : isClosed || isCompleted
-                    ? "Token sudah dinonaktifkan."
-                    : "Buka absensi untuk membuat token cadangan."}
-              </p>
-            ) : session?.backupTokenVisible && session.backupToken ? (
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3">
-                <p
-                  data-testid="admin-backup-token"
-                  className="text-[24px] font-bold tracking-[0.06em] text-fb-ink"
-                >
-                  {formatTokenDisplay(session.backupToken, state.settings.backupTokenLength)}
-                </p>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={busy}
-                  onClick={handleToggleToken}
-                >
+              {session?.backupTokenVisible && session.backupToken ? (
+                <Button variant="secondary" size="sm" disabled={busy} onClick={handleToggleToken}>
                   Sembunyikan
                 </Button>
-              </div>
-            ) : (
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-                <p className="text-[12.5px] text-fb-ink-secondary">
-                  Kode ditampilkan saat dibuat.
-                </p>
+              ) : (
                 <Button
                   variant="secondary"
                   size="sm"
                   disabled={busy}
                   onClick={() => setConfirmAction("token")}
-                  leftIcon={<KeyRound className="h-[14px] w-[14px]" />}
+                  leftIcon={<KeyRound size={15} />}
                 >
                   Buat token
                 </Button>
-              </div>
-            )}
-          </div>
-        </Card>
-
-        {/* Right Card: Check-in masuk / Hasil akhir */}
-        <Card className="p-6">
-          <h2 className="text-[18px] font-bold text-fb-ink">
-            {isClosed ? "Hasil akhir" : "Check-in masuk"}
-          </h2>
-
-          <p className="mt-3 text-[40px] font-bold leading-none tracking-[-0.02em] text-fb-ink">
-            {stats.checkedIn} / {stats.total}
-          </p>
-          <p className="mt-2 text-[13px] text-fb-ink-secondary">
-            peserta sudah check-in
-          </p>
-
-          {/* Progress bar */}
-          <div
-            role="progressbar"
-            aria-label="Persentase peserta check-in"
-            aria-valuenow={pct}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            className="mt-4 h-[8px] w-full overflow-hidden rounded-full bg-fb-slate-soft"
-          >
-            <div
-              className="h-full rounded-full bg-fb-blue transition-all duration-300"
-              style={{ width: `${pct}%` }}
-            />
-          </div>
-
-          <div className="mt-5 divide-y divide-fb-border border-t border-fb-border">
-            <div className="flex items-center justify-between py-3.5">
-              <span className="text-[14px] text-fb-ink">
-                Hadir tepat waktu
-              </span>
-              <StatusBadge tone="blue" minWidth={false} className="min-w-[44px]">
-                {stats.present}
-              </StatusBadge>
+              )}
             </div>
-            <div className="flex items-center justify-between py-3.5">
-              <span className="text-[14px] text-fb-ink">Terlambat</span>
-              <StatusBadge tone="mid" minWidth={false} className="min-w-[44px]">
-                {stats.late}
-              </StatusBadge>
-            </div>
-            <div className="flex items-center justify-between py-3.5">
-              <span className="text-[14px] text-fb-ink">Izin disetujui</span>
-              <StatusBadge tone="neutral" minWidth={false} className="min-w-[44px]">
-                {stats.excused}
-              </StatusBadge>
-            </div>
-            <div className="flex items-center justify-between py-3.5">
-              <span className="text-[14px] text-fb-ink">
-                {isClosed ? "Tidak hadir / menunggu izin" : "Belum check-in"}
-              </span>
-              <StatusBadge tone="muted" minWidth={false} className="min-w-[44px]">
-                {stats.remaining}
-              </StatusBadge>
-            </div>
-          </div>
-
-          <div className="mt-5">
-            <Link
-              href={`/admin/records?meetingId=${meeting.id}`}
-              className="relative flex h-[44px] w-full items-center justify-center rounded-[8px] border border-fb-border bg-white px-4 text-[13.5px] font-bold text-fb-ink transition-colors hover:bg-slate-50"
+            <button
+              disabled={busy}
+              onClick={() => setConfirmAction("qr")}
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-fb-slate-soft text-sm font-semibold hover:bg-fb-border"
             >
-              <FileText
-                className="absolute left-4 h-[15px] w-[15px]"
-                strokeWidth={1.9}
-              />
-              <span>Lihat daftar kehadiran</span>
-            </Link>
+              <RefreshCw size={16} />
+              Perbarui QR
+            </button>
+          </Card>
+        )}
+        <Card className="min-w-0 space-y-5 p-4 sm:p-6">
+          <div>
+            <h2 id="monitor" tabIndex={-1} className="font-bold">
+              {isClosed ? "Hasil akhir" : isOpen ? "Check-in masuk" : "Peserta pertemuan"}
+            </h2>
+            <div aria-live="polite" className="mt-2 flex items-baseline justify-between">
+              <p className="text-3xl font-bold">
+                {stats.checkedIn} / {stats.total}
+              </p>
+              <span className="font-bold text-fb-blue">{pct}%</span>
+            </div>
+            <div
+              role="progressbar"
+              aria-label="Persentase peserta check-in"
+              aria-valuenow={pct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              className="my-3 h-2 overflow-hidden rounded-full bg-fb-slate-soft"
+            >
+              <div style={{ width: `${pct}%` }} className="h-full bg-fb-blue" />
+            </div>
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-3 pt-1 text-sm max-sm:grid-cols-1">
+              {[
+                ["Tepat waktu", stats.present],
+                ["Terlambat", stats.late],
+                ["Izin", stats.excused],
+                [isClosed ? "Tanpa check-in atau izin" : "Belum check-in", stats.remaining],
+              ].map(([label, n]) => (
+                <div key={label} className="flex flex-wrap justify-between gap-1">
+                  <dt className="text-fb-ink-secondary">{label}</dt>
+                  <dd className="font-bold">{n}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
+          <hr className="border-fb-border" />
+          <SessionRoster key={meeting.id} meeting={meeting} closed={isClosed || isCancelled} />
         </Card>
       </div>
-
       {isOpen && confirmAction && (
         <ConfirmDialog
           open
@@ -554,7 +421,13 @@ function AdminAttendanceControlContent() {
                 ? "QR lama dan token cadangan akan langsung dinonaktifkan."
                 : "Token cadangan lama akan diganti dan tidak bisa dipakai lagi."
           }
-          detail={<><strong>{meeting.title}</strong><br />{formatTimeRangeWib(meeting.startsAt, meeting.endsAt)}</>}
+          detail={
+            <>
+              <strong>{meeting.title}</strong>
+              <br />
+              {formatTimeRangeWib(meeting.startsAt, meeting.endsAt)}
+            </>
+          }
           consequence={
             confirmAction === "close"
               ? "Tindakan ini mengakhiri sesi absensi dan tidak dapat dibatalkan."
