@@ -1,19 +1,13 @@
 "use client";
-
-import React from "react";
 import Link from "next/link";
-import {
-  BarChart2,
-  FileText,
-  Plus,
-  ScanLine,
-  Users,
-} from "lucide-react";
-import { Card } from "@/components/ui/Card";
+import { ArrowUpRight, ChevronRight, Plus, Presentation, ScanLine } from "lucide-react";
+import { Avatar } from "@/components/ui/Card";
+import { DateTile } from "@/components/meetings/DateTile";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { useSessionWindow } from "@/components/attendance/useSessionWindow";
 import { useFlexMeet } from "@/context/FlexMeetContext";
 import {
-  formatScheduleInline,
+  formatDayLongDateNoYear,
   formatTimeRangeWib,
   formatTimeWib,
   meetingStatusLabel,
@@ -21,8 +15,8 @@ import {
 import { computeDashboardMetrics } from "@/lib/dashboard-metrics";
 
 export default function AdminDashboardPage() {
-  const { state, activeMeeting, activeSession } = useFlexMeet();
-
+  const { state, activeMeeting: meeting, activeSession: session } = useFlexMeet();
+  const { open, early, qrValue } = useSessionWindow(meeting, session);
   const {
     activeMembersCount,
     invitedMembersCount,
@@ -31,227 +25,201 @@ export default function AdminDashboardPage() {
     lateToday,
     pendingPermissionsCount,
     monthlyRate,
-    hasActiveMeeting,
-  } = computeDashboardMetrics(state, activeMeeting);
-
-  const upcomingMeetings = state.meetings
-    .filter((m) => m.status === "ongoing" || m.status === "scheduled")
+  } = computeDashboardMetrics(state, meeting);
+  const progress = totalParticipantsToday ? checkedInToday / totalParticipantsToday : 0;
+  const pending = state.leaveRequests.filter((r) => r.status === "pending").slice(0, 4);
+  const sessions = new Map(state.attendanceSessions.map((s) => [s.meetingId, s]));
+  const agenda = state.meetings
+    .filter(
+      (m) => (m.status === "scheduled" || m.status === "ongoing") && (!open || m.id !== meeting?.id),
+    )
     .sort(
       (a, b) =>
-        new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime()
+        Number(sessions.get(b.id)?.status === "open") - Number(sessions.get(a.id)?.status === "open") ||
+        Date.parse(a.startsAt) - Date.parse(b.startsAt),
     )
     .slice(0, 5);
-
-  const sessionByMeeting = new Map(
-    state.attendanceSessions.map((s) => [s.meetingId, s])
-  );
-
   return (
     <div className="space-y-6">
-      {/* Header Row */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-fb-ink">
-            Dashboard admin
-          </h1>
-          <p className="mt-1 text-[14px] text-fb-ink-secondary">
-            Pantau absensi, jadwal, dan pengajuan izin tim.
-          </p>
-        </div>
-
-        <Link
-          href="/admin/meetings/new"
-          className="inline-flex h-[44px] items-center justify-center gap-2 rounded-[8px] bg-fb-navy px-5 text-[14px] font-bold text-white transition-colors hover:bg-fb-navy-hover self-start sm:self-auto"
-        >
-          <Plus className="h-[16px] w-[16px]" strokeWidth={2.2} />
-          <span>Buat pertemuan</span>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[32px] font-bold">Dashboard admin</h1>
+        <Link className="action max-sm:w-full" href="/admin/meetings/new">
+          <Plus size={18} />
+          Buat pertemuan
         </Link>
       </div>
-
-      {/* 4 KPI Cards — Figma 1:847 & 1:3461 */}
-      <section
-        aria-label="Ringkasan metrik"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
-      >
-        <Link href="/admin/members" className="block h-full group">
-          <Card className="flex h-full flex-col justify-between p-5 transition-all group-hover:-translate-y-0.5 group-hover:border-fb-blue/40 group-hover:shadow-md">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[13px] text-fb-ink-secondary">Anggota aktif</p>
-              <Users className="h-[17px] w-[17px] shrink-0 text-fb-blue" strokeWidth={1.9} />
-            </div>
-            <p className="mt-2.5 text-[28px] font-bold leading-none text-fb-ink">
-              {activeMembersCount}
-            </p>
-            <p className="mt-2.5 text-[12px] text-fb-ink-secondary">
-              {invitedMembersCount} akun menunggu aktivasi
-            </p>
-          </Card>
-        </Link>
-
-        <Link href="/admin/attendance" className="block h-full group">
-          <Card className="flex h-full flex-col justify-between p-5 transition-all group-hover:-translate-y-0.5 group-hover:border-fb-blue/40 group-hover:shadow-md">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[13px] text-fb-ink-secondary">Check-in hari ini</p>
-              <ScanLine className="h-[17px] w-[17px] shrink-0 text-fb-blue" strokeWidth={1.9} />
-            </div>
-            <p className="mt-2.5 text-[28px] font-bold leading-none text-fb-ink">
-              {hasActiveMeeting
-                ? `${checkedInToday} / ${totalParticipantsToday}`
-                : "—"}
-            </p>
-            <p className="mt-2.5 text-[12px] text-fb-ink-secondary">
-              {hasActiveMeeting
-                ? `Termasuk ${lateToday} terlambat`
-                : "Tidak ada pertemuan aktif"}
-            </p>
-          </Card>
-        </Link>
-
-        <Link href="/admin/permissions?status=pending" className="block h-full group">
-          <Card className="flex h-full flex-col justify-between p-5 transition-all group-hover:-translate-y-0.5 group-hover:border-fb-blue/40 group-hover:shadow-md">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[13px] text-fb-ink-secondary">Izin menunggu</p>
-              <FileText className="h-[17px] w-[17px] shrink-0 text-fb-blue" strokeWidth={1.9} />
-            </div>
-            <p className="mt-2.5 text-[28px] font-bold leading-none text-fb-ink">
-              {pendingPermissionsCount}
-            </p>
-            <p className="mt-2.5 text-[12px] text-fb-ink-secondary">
-              Perlu ditinjau admin
-            </p>
-          </Card>
-        </Link>
-
-        <Link href="/admin/reports" className="block h-full group">
-          <Card className="flex h-full flex-col justify-between p-5 transition-all group-hover:-translate-y-0.5 group-hover:border-fb-blue/40 group-hover:shadow-md">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[13px] text-fb-ink-secondary">Kehadiran bulan ini</p>
-              <BarChart2 className="h-[17px] w-[17px] shrink-0 text-fb-blue" strokeWidth={1.9} />
-            </div>
-            <p className="mt-2.5 text-[28px] font-bold leading-none text-fb-ink">
-              {monthlyRate}%
-            </p>
-            <p className="mt-2.5 text-[12px] text-fb-ink-secondary">
-              Dari pertemuan yang selesai
-            </p>
-          </Card>
-        </Link>
-      </section>
-
-      {/* Active Session Hero Banner */}
-      {activeMeeting && (
+      {open && meeting && session ? (
         <section
           aria-label="Sesi absensi aktif"
-          className="hero-surface flex flex-col justify-between gap-4 rounded-2xl p-6 text-white shadow-sm sm:flex-row sm:items-center"
+          className="grid items-center gap-5 rounded-2xl border border-fb-border bg-white p-5 sm:p-7 lg:grid-cols-[1fr_auto]"
         >
-          <div>
-            <StatusBadge tone="blueLight" minWidth={false} className="px-3.5">
-              {activeSession?.status === "open"
-                ? "Absensi dibuka"
-                : "Absensi ditutup"}
+          <div className="min-w-0">
+            <StatusBadge tone={early ? "mid" : "success"}>
+              {early ? "Menunggu waktu check-in" : "Absensi dibuka"}
             </StatusBadge>
-            <h2 className="mt-3 text-[23px] font-bold leading-snug text-white">
-              {activeMeeting.title}
-            </h2>
-            <p className="mt-1.5 text-[13px] text-slate-200">
-              {formatTimeRangeWib(activeMeeting.startsAt, activeMeeting.endsAt)}{" "}
-              · check-in sampai pukul{" "}
-              {formatTimeWib(activeMeeting.checkinClosesAt, false)}
+            <h2 className="mt-3 text-2xl font-bold leading-tight">{meeting.title}</h2>
+            <p className="mt-1.5 text-sm text-fb-ink-secondary">
+              {formatDayLongDateNoYear(meeting.startsAt)} ·{" "}
+              {formatTimeRangeWib(meeting.startsAt, meeting.endsAt)}
             </p>
-          </div>
-
-          <Link
-            href={`/admin/attendance?meetingId=${activeMeeting.id}`}
-            className="inline-flex h-[44px] shrink-0 items-center justify-center gap-2.5 rounded-[8px] bg-white px-5 text-[14px] font-bold text-fb-navy transition-colors hover:bg-fb-blue-soft self-start sm:self-auto"
-          >
-            <ScanLine className="h-[16px] w-[16px]" strokeWidth={2} />
-            <span className="hidden xl:inline">Buka kontrol absensi</span>
-            <span className="xl:hidden">Kontrol absensi</span>
-          </Link>
-        </section>
-      )}
-
-      {/* Upcoming Schedule Table */}
-      <Card className="overflow-hidden">
-        <div className="px-6 py-4">
-          <h2 className="text-[18px] font-bold text-fb-ink">
-            Jadwal terdekat
-          </h2>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] border-collapse text-left">
-            <thead>
-              <tr className="h-[41px] bg-fb-slate-soft text-[12px] font-bold text-fb-ink-secondary">
-                <th className="px-6 font-bold">Pertemuan</th>
-                <th className="px-4 font-bold">Jadwal</th>
-                <th className="px-4 font-bold">Pengulangan</th>
-                <th className="px-4 font-bold">Peserta</th>
-                <th className="px-4 font-bold">Status</th>
-                <th className="px-6 font-bold">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-fb-border text-[13.5px]">
-              {upcomingMeetings.length === 0 && (
-                <tr className="h-[64px] bg-white">
-                  <td
-                    colSpan={6}
-                    className="px-6 text-center text-[13px] text-fb-ink-secondary"
-                  >
-                    Belum ada jadwal pertemuan terdekat.
-                  </td>
-                </tr>
+            <div className="mt-5 flex flex-wrap gap-2 max-sm:[&>a]:flex-auto max-sm:[&>a]:px-2 max-sm:[&>a]:text-[13px]">
+              <Link className="action" href={`/admin/attendance?meetingId=${meeting.id}`}>
+                <ScanLine size={17} />
+                Kontrol absensi
+              </Link>
+              {qrValue && (
+                <Link className="action-alt" href={`/admin/meetings/${meeting.id}/presentation`}>
+                  <Presentation size={17} />
+                  Presentasi QR
+                </Link>
               )}
-              {upcomingMeetings.map((meeting) => {
-                const ses = sessionByMeeting.get(meeting.id);
-                const label = meetingStatusLabel(meeting.status, ses?.status);
-                const isOpen = label === "Dibuka";
-                return (
-                  <tr
-                    key={meeting.id}
-                    className="h-[64px] bg-white transition-colors hover:bg-slate-50"
+            </div>
+          </div>
+          <div className="flex items-center gap-4 border-t border-fb-border pt-5 lg:border-t-0 lg:border-l lg:py-3 lg:pl-7 xl:gap-6 xl:pl-10">
+            <div className="relative size-[78px] shrink-0 sm:size-28">
+              <svg viewBox="0 0 100 100" className="-rotate-90" fill="none" strokeWidth="9" aria-hidden>
+                <circle cx="50" cy="50" r="44" stroke="var(--fb-slate-soft)" />
+                <circle
+                  cx="50"
+                  cy="50"
+                  r="44"
+                  pathLength="100"
+                  stroke="var(--fb-blue)"
+                  strokeDasharray={`${progress * 100} 100`}
+                  strokeLinecap="round"
+                />
+              </svg>
+              <span className="absolute inset-0 grid place-items-center text-lg font-bold tracking-tight sm:text-2xl">
+                {Math.round(progress * 100)}%
+              </span>
+            </div>
+            <div className="text-sm text-fb-ink-secondary">
+              <p>
+                <strong className="text-2xl text-fb-ink">
+                  {checkedInToday} / {totalParticipantsToday}
+                </strong>{" "}
+                check-in
+              </p>
+              <p>Termasuk {lateToday} terlambat</p>
+              <p className="mt-2 font-semibold text-fb-ink">
+                {early ? "Buka" : "Tutup"}{" "}
+                {formatTimeWib(early ? session.checkinOpensAt : session.checkinClosesAt)}
+              </p>
+            </div>
+          </div>
+        </section>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-y border-fb-border py-5">
+          <h2 className="font-bold">Tidak ada sesi aktif</h2>
+          <Link className="action-alt" href="/admin/meetings">
+            Kelola jadwal <ChevronRight size={16} />
+          </Link>
+        </div>
+      )}
+      <div className="grid items-start gap-8 pt-2 lg:grid-cols-[1.55fr_1fr] lg:gap-10">
+        <section>
+          <div className="flex items-center justify-between gap-2 pb-3">
+            <h2 className="text-xl font-bold">Jadwal terdekat</h2>
+            <Link
+              href="/admin/meetings"
+              className="py-2 text-sm font-semibold text-fb-blue hover:underline"
+            >
+              Semua jadwal
+            </Link>
+          </div>
+          {!agenda.length && (
+            <p className="text-sm text-fb-ink-secondary">Belum ada jadwal berikutnya.</p>
+          )}
+          <ul className="divide-y divide-fb-border border-y border-fb-border">
+            {agenda.map((m) => {
+              const label = meetingStatusLabel(m.status, sessions.get(m.id)?.status);
+              return (
+                <li key={m.id}>
+                  <Link
+                    href={
+                      label === "Dibuka"
+                        ? `/admin/attendance?meetingId=${m.id}`
+                        : `/admin/meetings/${m.id}/participants`
+                    }
+                    className="group flex items-center gap-4 py-5"
                   >
-                    <td className="px-6 font-bold text-fb-ink whitespace-nowrap">
-                      {meeting.title}
-                    </td>
-                    <td className="px-4 text-fb-ink-secondary whitespace-nowrap">
-                      {formatScheduleInline(meeting.startsAt)}
-                    </td>
-                    <td className="px-4 text-fb-ink whitespace-nowrap">
-                      {meeting.recurrenceLabel}
-                    </td>
-                    <td className="px-4 text-fb-ink whitespace-nowrap">
-                      {meeting.participantIds.length}
-                    </td>
-                    <td className="px-4 whitespace-nowrap">
-                      <StatusBadge tone={isOpen ? "blue" : "neutral"}>
-                        {label}
-                      </StatusBadge>
-                    </td>
-                    <td className="px-6 whitespace-nowrap">
-                      {isOpen ? (
-                        <Link
-                          href={`/admin/attendance?meetingId=${meeting.id}`}
-                          className="font-bold text-fb-blue hover:underline"
-                        >
-                          Kelola →
-                        </Link>
-                      ) : (
-                        <Link
-                          href={`/admin/meetings/${meeting.id}/participants`}
-                          className="font-bold text-fb-blue hover:underline"
-                        >
-                          Detail →
-                        </Link>
+                    <DateTile date={m.startsAt} />
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-bold group-hover:text-fb-blue">{m.title}</h3>
+                      <p className="mt-1 text-[13px] text-fb-ink-secondary">
+                        {formatTimeRangeWib(m.startsAt, m.endsAt)} · {m.participantIds.length} peserta ·{" "}
+                        {m.recurrenceLabel}
+                      </p>
+                      {label !== "Terjadwal" && (
+                        <p className="text-sm font-semibold text-fb-blue">{label}</p>
                       )}
-                    </td>
-                  </tr>
+                    </div>
+                    <ChevronRight size={18} className="shrink-0 text-fb-ink-muted" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+        <section className="space-y-6">
+          <div>
+            <h2>
+              <Link
+                className="flex items-center gap-2 pb-4 text-xl font-bold hover:text-fb-blue"
+                href="/admin/permissions?status=pending"
+              >
+                Izin menunggu <span className="text-fb-blue">{pendingPermissionsCount}</span>
+                <ArrowUpRight size={18} className="ml-auto" />
+              </Link>
+            </h2>
+            {!pending.length && (
+              <p className="text-sm text-fb-ink-secondary">Semua pengajuan sudah ditinjau.</p>
+            )}
+            <ul className="divide-y divide-fb-border border-y border-fb-border">
+              {pending.map((r) => {
+                const user = state.users.find((u) => u.id === r.userId);
+                return (
+                  <li key={r.id}>
+                    <Link
+                      href={`/admin/permissions/${r.id}`}
+                      className="flex items-center gap-3 py-3.5 hover:text-fb-blue"
+                    >
+                      <Avatar initials={user?.initials ?? "–"} size="sm" />
+                      <span className="min-w-0 flex-1 text-sm font-bold">
+                        {user?.name ?? "Anggota FlexBox"}
+                        <span className="block truncate text-[13px] font-normal text-fb-ink-secondary">
+                          {r.reason}
+                        </span>
+                      </span>
+                      <ChevronRight size={16} className="text-fb-ink-muted" />
+                    </Link>
+                  </li>
                 );
               })}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+            </ul>
+          </div>
+          <div className="divide-y divide-fb-border text-sm">
+            <Link
+              href="/admin/members"
+              className="flex items-center justify-between gap-2 py-3 hover:text-fb-blue"
+            >
+              <span>
+                Anggota aktif
+                <span className="block text-xs text-fb-ink-secondary">
+                  {invitedMembersCount} menunggu aktivasi
+                </span>
+              </span>
+              <strong className="text-xl">{activeMembersCount}</strong>
+            </Link>
+            <Link
+              href="/admin/reports"
+              className="flex items-center justify-between gap-2 py-3 hover:text-fb-blue"
+            >
+              Kehadiran bulan ini<strong className="text-xl">{monthlyRate}%</strong>
+            </Link>
+          </div>
+        </section>
+      </div>
     </div>
   );
 }
