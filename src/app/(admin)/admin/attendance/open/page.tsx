@@ -11,6 +11,7 @@ import { CheckinTimeline } from "@/components/meetings/CheckinTimeline";
 import { TimePicker24 } from "@/components/ui/TimePicker24";
 import { useFlexMeet } from "@/context/FlexMeetContext";
 import { apiErrorMessage } from "@/lib/api/client";
+import { jakartaTodayIso } from "@/lib/datetime";
 import { formatDayLongDateNoYear, formatTimeRangeWib, pad2 } from "@/lib/format";
 
 function isoToJakartaHHmm(iso?: string | null, fallback = "09:00"): string {
@@ -31,28 +32,25 @@ function OpenAttendanceContent() {
     if (meetingIdParam) {
       return state.meetings.find((x) => x.id === meetingIdParam) || null;
     }
-    return (
-      state.meetings.find((m) => m.status === "scheduled") ||
-      state.meetings.find((m) => m.id === "mtg-dec05") ||
-      state.meetings[0]
-    );
+    return state.meetings.filter(m => m.status === "scheduled")
+      .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[0];
   }, [meetingIdParam, state.meetings]);
 
-  const datePrefix = meeting
-    ? meeting.startsAt.slice(0, 10)
-    : "2026-12-05";
+  const datePrefix = meeting ? jakartaTodayIso(new Date(meeting.startsAt)) : "";
+  const deadline = meeting && Date.parse(meeting.checkinClosesAt) > Date.parse(meeting.endsAt)
+    ? meeting.endsAt : meeting?.checkinClosesAt;
 
   const [openTime, setOpenTime] = useState(() =>
     isoToJakartaHHmm(meeting?.checkinOpensAt, "08:55")
   );
   const [closeTime, setCloseTime] = useState(() =>
-    isoToJakartaHHmm(meeting?.checkinClosesAt, "09:20")
+    isoToJakartaHHmm(deadline, "09:20")
   );
   const [lateTime, setLateTime] = useState(() =>
     isoToJakartaHHmm(meeting?.lateAfter, "09:10")
   );
   const [qrExpiryTime, setQrExpiryTime] = useState(() =>
-    isoToJakartaHHmm(meeting?.checkinClosesAt, "09:20")
+    isoToJakartaHHmm(deadline, "09:20")
   );
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -60,9 +58,9 @@ function OpenAttendanceContent() {
   useEffect(() => {
     if (!meeting) return;
     setOpenTime(isoToJakartaHHmm(meeting.checkinOpensAt, "08:55"));
-    setCloseTime(isoToJakartaHHmm(meeting.checkinClosesAt, "09:20"));
+    setCloseTime(isoToJakartaHHmm(deadline, "09:20"));
     setLateTime(isoToJakartaHHmm(meeting.lateAfter, "09:10"));
-    setQrExpiryTime(isoToJakartaHHmm(meeting.checkinClosesAt, "09:20"));
+    setQrExpiryTime(isoToJakartaHHmm(deadline, "09:20"));
   }, [meeting?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!meeting) {
@@ -81,6 +79,15 @@ function OpenAttendanceContent() {
     );
   }
 
+  const session = state.attendanceSessions.find(s => s.meetingId === meeting.id);
+  if (meeting.status !== "scheduled" || session?.status === "closed") {
+    return <Card className="space-y-4 p-6">
+      <h1 className="text-xl font-bold">{meeting.title}</h1>
+      <p>Sesi ini tidak dapat dibuka lagi.</p>
+      <Link href={`/admin/attendance?meetingId=${meeting.id}`} className="font-bold text-fb-blue">Lihat kontrol absensi</Link>
+    </Card>;
+  }
+
   const handleOpenSession = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
@@ -92,6 +99,10 @@ function OpenAttendanceContent() {
       setError(
         "Waktu tutup harus lebih lambat dari waktu buka. Check-in lintas tengah malam belum didukung."
       );
+      return;
+    }
+    if (closeTime > isoToJakartaHHmm(meeting.endsAt)) {
+      setError("Absensi harus ditutup paling lambat saat pertemuan berakhir.");
       return;
     }
     if (lateTime < openTime || lateTime > closeTime) {
@@ -158,8 +169,11 @@ function OpenAttendanceContent() {
                 <TimePicker24 id="open-time" value={openTime} onChange={setOpenTime} />
               </FormField>
 
-              <FormField label="Tutup pukul" htmlFor="close-time">
-                <TimePicker24 id="close-time" value={closeTime} onChange={setCloseTime} />
+              <FormField label="Tutup otomatis" hint="Maksimal saat rapat selesai (WIB)." htmlFor="close-time">
+                <TimePicker24 id="close-time" value={closeTime} onChange={value => {
+                  if (qrExpiryTime === closeTime || qrExpiryTime > value) setQrExpiryTime(value);
+                  setCloseTime(value);
+                }} />
               </FormField>
             </div>
 

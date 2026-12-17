@@ -205,9 +205,8 @@ export function meetingStatusLabel(
   sessionStatus?: SessionStatus
 ): string {
   if (meetingStatus === "cancelled") return "Dibatalkan";
+  if (meetingStatus === "completed") return "Selesai";
+  if (sessionStatus === "closed") return "Absensi ditutup";
   if (sessionStatus === "open" || meetingStatus === "ongoing") return "Dibuka";
-  if (meetingStatus === "completed" || sessionStatus === "closed") {
-    return "Selesai";
-  }
   return "Terjadwal";
 }

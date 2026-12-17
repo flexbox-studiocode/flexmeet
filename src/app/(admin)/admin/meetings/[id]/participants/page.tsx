@@ -34,6 +34,11 @@ export default function AdminMeetingParticipantsPage() {
     }
   }, [meeting?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const locked = meeting?.status === "completed" || meeting?.status === "cancelled" ||
+    state.attendanceSessions.some(s => s.meetingId === params.id && s.status === "closed");
+  const protectedIds = new Set([...state.leaveRequests, ...state.attendanceRecords]
+    .filter(r => r.meetingId === params.id).map(r => r.userId));
+
   const toggleMember = (userId: string) => {
     setSelectedIds((prev) =>
       prev.includes(userId)
@@ -83,13 +88,13 @@ export default function AdminMeetingParticipantsPage() {
             Daftar peserta
           </h1>
           <p className="mt-1 text-[14px] text-[#4a5d7a]">
-            Kelola peserta {meeting.title} sebelum pertemuan dimulai.
+            {meeting.title} · {locked ? "Daftar peserta terkunci." : "Peserta dengan catatan izin atau kehadiran tetap disertakan."}
           </p>
         </div>
 
         <Button
           onClick={handleSave}
-          disabled={saving}
+          disabled={saving || locked || !selectedIds.length}
           className="self-start sm:self-auto"
         >
           {saving ? "Menyimpan..." : "Simpan peserta"}
@@ -147,7 +152,8 @@ export default function AdminMeetingParticipantsPage() {
                         type="button"
                         onClick={() => toggleMember(member.id)}
                         aria-pressed={included}
-                        className={`inline-flex h-[25px] min-w-[103px] items-center justify-center rounded-[5px] px-3 text-[11px] font-bold transition-colors cursor-pointer ${
+                        disabled={locked || saving || (included ? protectedIds.has(member.id) : member.accountStatus !== "active")}
+                        className={`inline-flex min-h-10 disabled:opacity-60 min-w-[103px] items-center justify-center rounded-[5px] px-3 text-[11px] font-bold transition-colors cursor-pointer ${
                           included
                             ? "bg-[#deebff] text-[#2052a0] hover:bg-[#cde0ff]"
                             : "bg-[#e8eff9] text-[#4a5d7a] hover:bg-[#dce7f7]"

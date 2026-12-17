@@ -409,7 +409,7 @@ function CreateMeetingContent() {
                 <FormField label="Batas keterlambatan" htmlFor="mtg-late" required error={errors.lateAfterTime} hint="Setelah jam ini, kehadiran dicatat terlambat.">
                   <TimePicker24 id="mtg-late" aria-label="Batas keterlambatan" value={lateAfterTime} onChange={setLateAfterTime} aria-invalid={Boolean(errors.lateAfterTime)} />
                 </FormField>
-                <FormField label="Tutup check-in" htmlFor="mtg-close" required error={errors.checkinCloseTime} hint="Peserta tidak bisa check-in lagi.">
+                <FormField label="Tutup check-in" htmlFor="mtg-close" required error={errors.checkinCloseTime} hint="Tutup otomatis, paling lambat saat rapat selesai.">
                   <TimePicker24 id="mtg-close" aria-label="Tutup check-in" value={checkinCloseTime} onChange={setCheckinCloseTime} aria-invalid={Boolean(errors.checkinCloseTime)} />
                 </FormField>
               </div>

@@ -51,12 +51,14 @@ function AdminAttendanceControlContent() {
     null
   );
 
+  // A live refresh must never retarget a pending confirmation to another session.
+  const [initialId] = useState(activeMeeting?.id ?? state.meetings[0]?.id);
   const meeting = useMemo(() => {
     if (meetingIdParam) {
       return state.meetings.find((m) => m.id === meetingIdParam) || null;
     }
-    return activeMeeting ?? state.meetings[0];
-  }, [meetingIdParam, state.meetings, activeMeeting]);
+    return state.meetings.find(m => m.id === initialId);
+  }, [meetingIdParam, state.meetings, initialId]);
 
   const session = useMemo(() => {
     if (!meeting) return null;
