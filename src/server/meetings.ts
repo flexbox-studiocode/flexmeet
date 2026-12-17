@@ -1,11 +1,12 @@
 import "server-only";
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import {
   attendanceSessions,
   meetingParticipants,
   meetingSeries,
   meetings,
+  memberProfiles,
   user,
 } from "@/lib/db/schema";
 import type { Meeting } from "@/lib/types";
@@ -28,16 +29,25 @@ export interface NewMeetingInput {
   createdBy: string;
 }
 
-/** Validate that every participant id maps to an existing user. */
+/** Validate that every participant id maps to an active/non-archived member. */
 export async function assertParticipantsExist(ids: string[]): Promise<void> {
   if (ids.length === 0) return;
   const db = getDb();
   const rows = await db
     .select({ id: user.id })
     .from(user)
-    .where(and(inArray(user.id, ids), ne(user.role, "admin")));
+    .leftJoin(memberProfiles, eq(memberProfiles.userId, user.id))
+    .where(
+      and(
+        inArray(user.id, ids),
+        ne(user.role, "admin"),
+        or(isNull(memberProfiles.accountStatus), ne(memberProfiles.accountStatus, "archived"))
+      )
+    );
   if (rows.length !== new Set(ids).size) {
-    throw Errors.validation("Salah satu peserta tidak ditemukan atau bukan anggota.");
+    throw Errors.validation(
+      "Salah satu peserta tidak ditemukan, sudah diarsipkan, atau bukan anggota."
+    );
   }
 }
 

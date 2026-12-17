@@ -6,6 +6,7 @@ import { leaveRequests } from "@/lib/db/schema";
 import { getActor, errorResponse, Errors } from "@/server/http";
 import { lockLeaveMeetings, resolvePending } from "@/server/leave-meetings";
 import { buildLeaves } from "@/server/serialize";
+import { recomputeStreaks } from "@/server/streak";
 
 export async function POST(
   request: Request,
@@ -33,6 +34,7 @@ export async function POST(
         .where(and(eq(leaveRequests.id, id), eq(leaveRequests.status, "pending"))).returning();
       if (!result) throw Errors.conflict("NOT_PENDING", "Pengajuan ini sudah ditinjau.");
       for (const event of events) await resolvePending(tx, actor.userId, event);
+      await recomputeStreaks([actor.userId], tx);
       return result;
     });
     return NextResponse.json(buildLeaves([updated], new Map())[0]);

@@ -30,7 +30,10 @@ export async function POST(
     if (!target) throw Errors.notFound("Catatan kehadiran tidak ditemukan.");
 
     const updated = await db.transaction(async tx => {
-      await lockMeeting(tx, target.meetingId);
+      const meeting = await lockMeeting(tx, target.meetingId);
+      if (meeting?.status === "cancelled") {
+        throw Errors.conflict("MEETING_CANCELLED", "Kehadiran pada pertemuan yang dibatalkan tidak dapat dikoreksi.");
+      }
       const [record] = await tx.select().from(attendanceRecords)
         .where(eq(attendanceRecords.id, id)).for("update");
       if (!record) throw Errors.notFound("Catatan kehadiran tidak ditemukan.");

@@ -8,6 +8,9 @@ import type { Transaction } from "@/server/meeting-lock";
 
 /** Fetch only countable history. One query + one upsert for the entire roster. */
 export async function recomputeStreaks(userIds: string[], db: Transaction | Database) {
+  const uniqueIds = [...new Set(userIds)].sort();
+  if (uniqueIds.length === 0) return [];
+
   const history = await db.select({
     meeting: meetings, participant: meetingParticipants, record: attendanceRecords,
   }).from(attendanceRecords)
@@ -16,7 +19,7 @@ export async function recomputeStreaks(userIds: string[], db: Transaction | Data
       eq(meetingParticipants.meetingId, attendanceRecords.meetingId),
       eq(meetingParticipants.userId, attendanceRecords.userId)
     ))
-    .where(and(inArray(attendanceRecords.userId, userIds), eq(meetings.countsForStreak, true)));
+    .where(and(inArray(attendanceRecords.userId, uniqueIds), eq(meetings.countsForStreak, true)));
 
   const byUser = new Map<string, typeof history>();
   for (const row of history) {
@@ -24,7 +27,8 @@ export async function recomputeStreaks(userIds: string[], db: Transaction | Data
     rows.push(row);
     byUser.set(row.record.userId, rows);
   }
-  const values = userIds.sort().map((userId) => {
+  const now = new Date();
+  const values = uniqueIds.map((userId) => {
     const rows = byUser.get(userId) ?? [];
     const streak = calculateMemberStreak(
       userId,
@@ -32,8 +36,11 @@ export async function recomputeStreaks(userIds: string[], db: Transaction | Data
       buildRecords(rows.map((r) => r.record))
     );
     return {
-      userId, currentStreak: streak.currentStreak,
-      longestStreak: streak.longestStreak, calculatedAt: new Date(),
+      userId,
+      currentStreak: streak.currentStreak,
+      longestStreak: streak.longestStreak,
+      lastCountedMeetingId: streak.recentMeetings[0]?.meetingId ?? null,
+      calculatedAt: now,
     };
   });
 
@@ -42,6 +49,7 @@ export async function recomputeStreaks(userIds: string[], db: Transaction | Data
     set: {
       currentStreak: sql`excluded.current_streak`,
       longestStreak: sql`excluded.longest_streak`,
+      lastCountedMeetingId: sql`excluded.last_counted_meeting_id`,
       calculatedAt: sql`excluded.calculated_at`,
     },
   });

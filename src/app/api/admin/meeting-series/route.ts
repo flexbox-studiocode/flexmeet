@@ -85,11 +85,32 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     const db = getDb();
+    const startMs = jakartaDateTime(dto.startDate, dto.startTime).getTime();
     const durationMinutes = Math.max(
       1,
       Math.round(
-        (jakartaDateTime(dto.startDate, dto.endTime).getTime() -
-          jakartaDateTime(dto.startDate, dto.startTime).getTime()) /
+        (jakartaDateTime(dto.startDate, dto.endTime).getTime() - startMs) /
+          60_000
+      )
+    );
+    const defaultCheckinLeadMinutes = Math.max(
+      0,
+      Math.round(
+        (startMs - jakartaDateTime(dto.startDate, dto.checkinOpenTime).getTime()) /
+          60_000
+      )
+    );
+    const defaultCheckinCloseMinutes = Math.max(
+      0,
+      Math.round(
+        (jakartaDateTime(dto.startDate, dto.checkinCloseTime).getTime() - startMs) /
+          60_000
+      )
+    );
+    const defaultLateAfterMinutes = Math.max(
+      0,
+      Math.round(
+        (jakartaDateTime(dto.startDate, dto.lateAfterTime).getTime() - startMs) /
           60_000
       )
     );
@@ -110,6 +131,9 @@ export async function POST(request: Request): Promise<Response> {
           },
           defaultStartTime: dto.startTime,
           durationMinutes,
+          defaultCheckinLeadMinutes,
+          defaultCheckinCloseMinutes,
+          defaultLateAfterMinutes,
           countsForStreak: dto.countsForStreak,
           status: "active",
           createdBy: actor.userId,

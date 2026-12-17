@@ -2,11 +2,13 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { user } from "@/lib/db/schema";
+import { memberProfiles, user } from "@/lib/db/schema";
 import { requireAdmin, errorResponse } from "@/server/http";
 import { logAudit } from "@/server/audit";
+import { deleteEvidence } from "@/server/evidence";
 import {
   assertNotSelf,
+  hasBusinessHistory,
   loadManageableMember,
   memberHistoryCounts,
 } from "@/server/members";
@@ -19,24 +21,40 @@ export async function DELETE(
     const actor = await requireAdmin(request);
     const { id } = await ctx.params;
 
-    const target = await loadManageableMember(getDb(), id);
+    const db = getDb();
     assertNotSelf(actor, id);
 
-    const db = getDb();
-    const counts = await memberHistoryCounts(db, id);
+    // Serialize history checks + deletion inside one transaction with row lock
+    // on the user row so concurrent check-in/leave/roster writes cannot race.
+    const outcome = await db.transaction(async (tx) => {
+      const target = await loadManageableMember(tx, id);
+      const [profile] = await tx
+        .select({ avatarPath: memberProfiles.avatarPath })
+        .from(memberProfiles)
+        .where(eq(memberProfiles.userId, id))
+        .for("update")
+        .limit(1);
 
-    // Aturan penghapusan: akun tanpa histori bisnis boleh di-hard delete.
-    // Akun yang sudah memiliki attendance, leave request, atau histori
-    // wajib hadir diarsipkan, bukan dihapus.
-    if (
-      counts.attendance > 0 ||
-      counts.leave > 0 ||
-      counts.participants > 0
-    ) {
+      const counts = await memberHistoryCounts(tx, id);
+      if (hasBusinessHistory(counts)) {
+        return { blocked: true as const, counts, target, avatarPath: null };
+      }
+
+      await tx.delete(user).where(eq(user.id, id));
+      return {
+        blocked: false as const,
+        counts,
+        target,
+        avatarPath: profile?.avatarPath ?? null,
+      };
+    });
+
+    if (outcome.blocked) {
       return NextResponse.json(
         {
           code: "MEMBER_HAS_HISTORY",
-          message: "Anggota sudah memiliki histori kehadiran, izin, atau keanggotaan pertemuan dan tidak dapat dihapus.",
+          message:
+            "Anggota sudah memiliki histori kehadiran, izin, atau keanggotaan pertemuan dan tidak dapat dihapus.",
           hardDeleteAllowed: false,
           suggestArchive: true,
         },
@@ -44,20 +62,17 @@ export async function DELETE(
       );
     }
 
-    // Sesi dan kredensial ikut dibersihkan secara transaksional.
-    await db.transaction(async (tx) => {
-      await tx.delete(user).where(eq(user.id, id));
-    });
+    if (outcome.avatarPath) {
+      await deleteEvidence(outcome.avatarPath).catch(() => {});
+    }
 
-    // Audit log selalu dipertahankan: referensi ke `user.id` berubah menjadi
-    // null (SET NULL), baris audit tetap ada.
     await logAudit({
       actorId: actor.userId,
       action: "member.deleted",
       entityType: "member",
       entityId: id,
-      targetUserName: target.name,
-      reason: `Admin telah menghapus anggota ${target.name} tanpa histori bisnis: ${JSON.stringify(counts)}.`, 
+      targetUserName: outcome.target.name,
+      reason: `Admin telah menghapus anggota ${outcome.target.name} tanpa histori bisnis: ${JSON.stringify(outcome.counts)}.`,
     });
 
     return NextResponse.json({ ok: true });

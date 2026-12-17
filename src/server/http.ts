@@ -66,11 +66,29 @@ export function forwardAuthHeaders(source: Headers, target: Response): void {
   if (token) target.headers.set("set-auth-token", token);
 }
 
+function pgErrorCode(err: unknown): string | null {
+  if (!err || typeof err !== "object") return null;
+  const direct = (err as { code?: unknown }).code;
+  if (typeof direct === "string") return direct;
+  const cause = (err as { cause?: unknown }).cause;
+  if (cause && typeof cause === "object") {
+    const nested = (cause as { code?: unknown }).code;
+    if (typeof nested === "string") return nested;
+  }
+  return null;
+}
+
 export function errorResponse(err: unknown): NextResponse {
   if (err instanceof AppError) {
     return NextResponse.json(
       { code: err.code, message: err.message },
       { status: err.status }
+    );
+  }
+  if (pgErrorCode(err) === "22P02") {
+    return NextResponse.json(
+      { code: "INVALID_ID", message: "Format ID tidak valid." },
+      { status: 400 }
     );
   }
   // Do not leak stack traces or internals to the client.
