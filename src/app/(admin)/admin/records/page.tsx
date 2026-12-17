@@ -280,13 +280,13 @@ function AdminRecordsContent({ initialMeeting }: { initialMeeting: string }) {
           </table>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-fb-border px-4 py-3 text-sm">
-          <span aria-live="polite">Halaman {safePage} dari {totalPages} · {total} baris</span>
+          <span aria-live="polite" className="text-fb-ink-secondary">Halaman {safePage} dari {totalPages} · {total} baris</span>
           <div className="flex gap-2">
-            <Button variant="secondary" aria-label="Sebelumnya" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>
-              <ChevronLeft size={18} />
+            <Button variant="secondary" size="sm" aria-label="Sebelumnya" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>
+              <ChevronLeft size={16} />
             </Button>
-            <Button variant="secondary" aria-label="Berikutnya" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)}>
-              <ChevronRight size={18} />
+            <Button variant="secondary" size="sm" aria-label="Berikutnya" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)}>
+              <ChevronRight size={16} />
             </Button>
           </div>
         </div>
@@ -301,5 +301,15 @@ function RecordsWithParams() {
 }
 
 export default function AdminRecordsPage() {
-  return <Suspense fallback={<p role="status">Memuat rekap…</p>}><RecordsWithParams /></Suspense>;
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-[40vh] items-center justify-center">
+          <div className="h-7 w-7 animate-spin rounded-full border-2 border-fb-border border-t-fb-navy" />
+        </div>
+      }
+    >
+      <RecordsWithParams />
+    </Suspense>
+  );
 }

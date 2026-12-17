@@ -101,7 +101,6 @@ function AdminCorrectionLogsContent() {
                     <tr
                       key={log.id}
                       tabIndex={0}
-                      aria-selected={selected}
                       onClick={() => setSelectedId(log.id)}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
@@ -110,7 +109,7 @@ function AdminCorrectionLogsContent() {
                         }
                       }}
                       className={`h-[60px] cursor-pointer transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-fb-blue ${
-                        selected ? "bg-[#f4f8ff]" : "bg-white hover:bg-slate-50"
+                        selected ? "bg-fb-blue-soft/60" : "bg-white hover:bg-fb-slate-muted"
                       }`}
                     >
                       <td className="px-6 font-bold text-fb-ink">

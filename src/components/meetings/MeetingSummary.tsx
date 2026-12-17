@@ -41,7 +41,7 @@ export function MeetingSummary({ data }: { data: MeetingSummaryData }) {
 
   return (
     <div data-testid="meeting-summary">
-      <dl className="divide-y divide-[#eef3fb]">
+      <dl className="divide-y divide-fb-border">
         <Row label="Nama" value={data.title} />
         <Row label="Tanggal" value={dateLabel} />
         <Row

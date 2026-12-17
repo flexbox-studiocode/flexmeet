@@ -65,8 +65,8 @@ export default function AdminReportsPage() {
             <p className="text-[13px] text-fb-ink-secondary">Tingkat kehadiran</p>
             <BarChart2 className="h-[17px] w-[17px] text-fb-blue" strokeWidth={1.9} />
           </div>
-          <p className="mt-2.5 text-[28px] font-bold leading-none text-fb-ink">
-            {summary.rate}%
+          <p className="mt-2.5 text-[28px] font-bold leading-none text-fb-ink tabular-nums">
+            {summary.rate.toFixed(2)}%
           </p>
           <p className="mt-2.5 text-[12px] text-fb-ink-secondary">Izin dan tinjauan dikecualikan</p>
         </Card>
@@ -135,19 +135,19 @@ export default function AdminReportsPage() {
 
                   {/* Bars aligned strictly to bottom=0px baseline */}
                   <div className="relative z-10 flex h-[185px] w-full items-end justify-around gap-2 px-1 sm:gap-3 sm:px-2">
-                    {bars.map((bar) => (
+                    {bars.map((bar, idx) => (
                       <div
-                        key={bar.label}
+                        key={`${bar.label}-${idx}`}
                         className="flex flex-1 max-w-[74px] flex-col items-center justify-end"
                       >
-                        <span className="mb-1.5 text-[11px] font-bold leading-none text-fb-blue sm:text-xs">
+                        <span className="mb-1.5 text-[11px] font-bold leading-none text-fb-blue sm:text-xs tabular-nums">
                           {bar.pct}%
                         </span>
                         <div
                           className={`w-full shrink-0 rounded-t-[6px] transition-all duration-300 ${
                             bar.highlight ? "bg-fb-navy" : "bg-fb-blue"
                           }`}
-                          style={{ height: `${Math.round((bar.pct / 100) * 185)}px` }}
+                          style={{ height: `${Math.max(4, Math.round((bar.pct / 100) * 185))}px` }}
                           role="img"
                           aria-label={`${bar.label}: ${bar.pct}%`}
                         />
@@ -158,9 +158,9 @@ export default function AdminReportsPage() {
 
                 {/* X-Axis Labels */}
                 <div className="mt-3 flex w-full items-center justify-around gap-2 px-1 sm:gap-3 sm:px-2">
-                  {bars.map((bar) => (
+                  {bars.map((bar, idx) => (
                     <span
-                      key={bar.label}
+                      key={`${bar.label}-${idx}`}
                       className="flex-1 max-w-[74px] truncate text-center text-[11px] text-fb-ink-secondary sm:text-[11.5px]"
                     >
                       {bar.label}
@@ -178,25 +178,31 @@ export default function AdminReportsPage() {
           </h2>
 
           <div className="mt-4 divide-y divide-fb-border">
-            <div className="flex items-center justify-between py-4">
+            <div className="flex items-center justify-between py-3.5">
               <span className="text-[14px] text-fb-ink">Hadir</span>
-              <StatusBadge tone="blue" minWidth={false} className="min-w-[46px]">
+              <StatusBadge tone="success" minWidth={false} className="min-w-[46px]">
                 {summary.present}
               </StatusBadge>
             </div>
-            <div className="flex items-center justify-between py-4">
+            <div className="flex items-center justify-between py-3.5">
               <span className="text-[14px] text-fb-ink">Terlambat</span>
               <StatusBadge tone="mid" minWidth={false} className="min-w-[46px]">
                 {summary.late}
               </StatusBadge>
             </div>
-            <div className="flex items-center justify-between py-4">
+            <div className="flex items-center justify-between py-3.5">
               <span className="text-[14px] text-fb-ink">Izin disetujui</span>
               <StatusBadge tone="neutral" minWidth={false} className="min-w-[46px]">
                 {summary.excused}
               </StatusBadge>
             </div>
-            <div className="flex items-center justify-between py-4">
+            <div className="flex items-center justify-between py-3.5">
+              <span className="text-[14px] text-fb-ink">Menunggu tinjauan</span>
+              <StatusBadge tone="mid" minWidth={false} className="min-w-[46px]">
+                {summary.pendingReview}
+              </StatusBadge>
+            </div>
+            <div className="flex items-center justify-between py-3.5">
               <span className="text-[14px] text-fb-ink">Tidak hadir</span>
               <StatusBadge tone="muted" minWidth={false} className="min-w-[46px]">
                 {summary.absent}

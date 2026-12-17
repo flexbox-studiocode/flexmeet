@@ -1,15 +1,18 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Card } from "@/components/ui/Card";
 import { StatusBadge, leaveBadgeTone } from "@/components/ui/StatusBadge";
 import { useFlexMeet } from "@/context/FlexMeetContext";
 import { formatCompactTimestamp, leaveStatusLabel } from "@/lib/format";
 
-export default function AdminPermissionsPage() {
+function AdminPermissionsContent() {
+  const searchParams = useSearchParams();
+  const initialFilter = searchParams.get("status") === "pending" ? "pending" : "all";
   const { state } = useFlexMeet();
-  const [filter, setFilter] = useState<"pending" | "all">("all");
+  const [filter, setFilter] = useState<"pending" | "all">(initialFilter);
 
   const pendingCount = useMemo(
     () => state.leaveRequests.filter((lr) => lr.status === "pending").length,
@@ -56,15 +59,16 @@ export default function AdminPermissionsPage() {
         </p>
       </div>
 
-      {/* Filter Tabs — Figma 1:2856 */}
+      {/* Filter Tabs */}
       <div className="flex flex-wrap items-center gap-2.5">
         <button
           type="button"
+          aria-pressed={filter === "pending"}
           onClick={() => setFilter("pending")}
           className={`inline-flex h-[40px] items-center justify-center rounded-[8px] px-4 text-[13px] font-bold transition-colors cursor-pointer ${
             filter === "pending"
               ? "bg-fb-navy text-white"
-              : "border border-fb-border bg-white text-fb-ink hover:bg-slate-50"
+              : "border border-fb-border bg-white text-fb-ink hover:bg-fb-slate-muted"
           }`}
         >
           Menunggu · {pendingCount}
@@ -72,11 +76,12 @@ export default function AdminPermissionsPage() {
 
         <button
           type="button"
+          aria-pressed={filter === "all"}
           onClick={() => setFilter("all")}
           className={`inline-flex h-[40px] items-center justify-center rounded-[8px] px-4 text-[13px] font-bold transition-colors cursor-pointer ${
             filter === "all"
               ? "bg-fb-navy text-white"
-              : "border border-fb-border bg-white text-fb-ink hover:bg-slate-50"
+              : "border border-fb-border bg-white text-fb-ink hover:bg-fb-slate-muted"
           }`}
         >
           Semua pengajuan
@@ -170,5 +175,19 @@ export default function AdminPermissionsPage() {
         </div>
       </Card>
     </div>
+  );
+}
+
+export default function AdminPermissionsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-[40vh] items-center justify-center">
+          <div className="h-7 w-7 animate-spin rounded-full border-2 border-fb-border border-t-fb-navy" />
+        </div>
+      }
+    >
+      <AdminPermissionsContent />
+    </Suspense>
   );
 }

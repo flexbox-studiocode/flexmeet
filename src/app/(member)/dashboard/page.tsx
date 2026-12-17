@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   BarChart2,
   Calendar,
+  ChevronRight,
   Clock,
   FileText,
   KeyRound,
@@ -138,7 +139,7 @@ export default function MemberDashboardPage() {
             {activeMeeting ? (
               <section
                 aria-label="Pertemuan aktif"
-                className="mt-5 rounded-[12px] bg-fb-navy p-[18px] text-white lg:p-7"
+                className="hero-surface mt-5 rounded-2xl p-5 text-white shadow-sm lg:p-7"
               >
                 <StatusBadge tone="blueLight" minWidth={false} className="px-3.5">
                   {heroBadgeLabel}
@@ -148,10 +149,10 @@ export default function MemberDashboardPage() {
                   {activeMeeting.title}
                 </h2>
 
-                <div className="mt-3 space-y-2 text-[13px] text-fb-blue-soft">
+                <div className="mt-3 space-y-2 text-[13px] text-slate-200">
                   <p className="flex items-center gap-2.5">
                     <Clock
-                      className="h-[15px] w-[15px] shrink-0 text-fb-blue-light"
+                      className="h-[15px] w-[15px] shrink-0 text-sky-300"
                       strokeWidth={1.8}
                     />
                     <span>
@@ -163,20 +164,22 @@ export default function MemberDashboardPage() {
                       {formatTimeWib(activeMeeting.checkinClosesAt, false)}
                     </span>
                   </p>
-                  <p className="flex items-center gap-2.5">
-                    <MapPin
-                      className="h-[15px] w-[15px] shrink-0 text-fb-blue-light"
-                      strokeWidth={1.8}
-                    />
-                    <span>{activeMeeting.location}</span>
-                  </p>
+                  {activeMeeting.location && (
+                    <p className="flex items-center gap-2.5">
+                      <MapPin
+                        className="h-[15px] w-[15px] shrink-0 text-sky-300"
+                        strokeWidth={1.8}
+                      />
+                      <span>{activeMeeting.location}</span>
+                    </p>
+                  )}
                 </div>
 
                 {alreadyCheckedIn ? (
                   <div className="mt-5 flex flex-wrap items-center gap-2.5">
                     <Link
                       href="/attendance"
-                      className="inline-flex h-[45px] items-center justify-center gap-2 rounded-[8px] bg-fb-blue-light px-5 text-[14px] font-bold text-fb-ink transition-colors hover:bg-blue-200"
+                      className="inline-flex h-[45px] items-center justify-center gap-2 rounded-[8px] bg-white px-5 text-[14px] font-bold text-fb-navy transition-colors hover:bg-fb-blue-soft"
                     >
                       <BarChart2 className="h-[15px] w-[15px]" strokeWidth={2} />
                       <span>Lihat rekap absensi</span>
@@ -186,14 +189,14 @@ export default function MemberDashboardPage() {
                   <div className="mt-5 grid grid-cols-2 gap-2.5 lg:max-w-[420px]">
                     <Link
                       href="/scan"
-                      className="inline-flex h-[45px] items-center justify-center gap-2 rounded-[8px] bg-fb-blue-light px-3 text-[14px] font-bold text-fb-ink transition-colors hover:bg-blue-200"
+                      className="inline-flex h-[45px] items-center justify-center gap-2 rounded-[8px] bg-white px-3 text-[14px] font-bold text-fb-navy transition-colors hover:bg-fb-blue-soft"
                     >
                       <ScanLine className="h-[15px] w-[15px]" strokeWidth={2} />
                       <span>Scan QR</span>
                     </Link>
                     <Link
                       href="/token"
-                      className="inline-flex h-[45px] items-center justify-center gap-2 rounded-[8px] bg-white px-3 text-[14px] font-bold text-fb-ink transition-colors hover:bg-fb-bg"
+                      className="inline-flex h-[45px] items-center justify-center gap-2 rounded-[8px] bg-white/15 px-3 text-[14px] font-bold text-white ring-1 ring-inset ring-white/25 transition-colors hover:bg-white/25"
                     >
                       <KeyRound className="h-[15px] w-[15px]" strokeWidth={2} />
                       <span>Input token</span>
@@ -219,9 +222,9 @@ export default function MemberDashboardPage() {
               className="mt-4 grid grid-cols-2 gap-3"
             >
               <Link href="/streak" className="block group">
-                <Card className="flex h-[110px] flex-col justify-between p-4 transition-colors group-hover:border-fb-blue/40 lg:h-[124px] lg:p-5">
+                <Card className="flex h-[112px] flex-col justify-between p-4 transition-all group-hover:-translate-y-0.5 group-hover:border-fb-blue/40 group-hover:shadow-md lg:h-[124px] lg:p-5">
                   <div className="flex items-start justify-between">
-                    <span className="text-[34px] font-bold leading-none tracking-[-0.02em] text-fb-ink">
+                    <span className="text-[34px] font-bold leading-none tracking-[-0.02em] text-fb-ink tabular-nums">
                       {memberStreak?.currentStreak ?? 0}
                     </span>
                     <TrendingUp
@@ -229,14 +232,17 @@ export default function MemberDashboardPage() {
                       strokeWidth={2}
                     />
                   </div>
-                  <p className="text-[13px] text-fb-ink-secondary">Streak saat ini</p>
+                  <p className="flex items-center justify-between text-[13px] text-fb-ink-secondary">
+                    <span>Streak saat ini</span>
+                    <ChevronRight className="h-3.5 w-3.5 text-fb-ink-muted transition-transform group-hover:translate-x-0.5" aria-hidden />
+                  </p>
                 </Card>
               </Link>
 
               <Link href="/attendance" className="block group">
-                <Card className="flex h-[110px] flex-col justify-between p-4 transition-colors group-hover:border-fb-blue/40 lg:h-[124px] lg:p-5">
+                <Card className="flex h-[112px] flex-col justify-between p-4 transition-all group-hover:-translate-y-0.5 group-hover:border-fb-blue/40 group-hover:shadow-md lg:h-[124px] lg:p-5">
                   <div className="flex items-start justify-between">
-                    <span className="text-[34px] font-bold leading-none tracking-[-0.02em] text-fb-ink">
+                    <span className="text-[34px] font-bold leading-none tracking-[-0.02em] text-fb-ink tabular-nums">
                       {attendancePct}%
                     </span>
                     <BarChart2
@@ -244,8 +250,9 @@ export default function MemberDashboardPage() {
                       strokeWidth={2}
                     />
                   </div>
-                  <p className="text-[13px] text-fb-ink-secondary">
-                    Kehadiran bulan ini
+                  <p className="flex items-center justify-between text-[13px] text-fb-ink-secondary">
+                    <span>Kehadiran bulan ini</span>
+                    <ChevronRight className="h-3.5 w-3.5 text-fb-ink-muted transition-transform group-hover:translate-x-0.5" aria-hidden />
                   </p>
                 </Card>
               </Link>

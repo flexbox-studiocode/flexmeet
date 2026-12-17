@@ -91,7 +91,12 @@ function OpenAttendanceContent() {
   const handleOpenSession = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
-    if (!openTime || !closeTime || !lateTime || !qrExpiryTime) {
+    if (
+      !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(openTime) ||
+      !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(closeTime) ||
+      !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(lateTime) ||
+      !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(qrExpiryTime)
+    ) {
       setError("Lengkapi seluruh waktu check-in dengan format 24 jam (HH:mm).");
       return;
     }
@@ -157,7 +162,7 @@ function OpenAttendanceContent() {
           {error && (
             <div
               role="alert"
-              className="mt-4 rounded-[8px] border border-fb-border bg-fb-slate-muted px-4 py-3 text-[13px] text-fb-ink"
+              className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] font-medium text-rose-800"
             >
               {error}
             </div>

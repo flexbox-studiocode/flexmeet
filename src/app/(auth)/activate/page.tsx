@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -63,7 +64,7 @@ function ActivateFormContent() {
           {serverError && (
             <div
               role="alert"
-              className="mt-5 rounded-[8px] border border-fb-border bg-fb-slate-muted px-4 py-3 text-[13px] text-fb-ink"
+              className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] font-medium text-rose-800"
             >
               {serverError}
             </div>
@@ -124,7 +125,11 @@ function ActivateFormContent() {
           </form>
 
           <p className="mt-5 text-[12px] text-fb-ink-secondary">
-            Tautan aktivasi hanya berlaku satu kali.
+            Tautan aktivasi hanya berlaku satu kali. Sudah punya akun aktif?{" "}
+            <Link href="/login" className="font-bold text-fb-blue hover:underline">
+              Masuk di sini
+            </Link>
+            .
           </p>
     </AuthLayout>
   );

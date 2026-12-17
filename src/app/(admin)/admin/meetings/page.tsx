@@ -128,7 +128,7 @@ export default function AdminMeetingsPage() {
           placeholder="Cari judul, lokasi, atau tanggal"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          className="w-full rounded-xl border border-fb-border bg-white px-4 py-3 text-sm sm:ml-auto sm:w-72"
+          className="h-[40px] w-full rounded-[8px] border border-fb-border bg-white px-3.5 text-sm text-fb-ink placeholder:text-fb-ink-secondary sm:ml-auto sm:w-72"
         />
       </div>
       <Card className="overflow-hidden">
@@ -261,7 +261,7 @@ export default function AdminMeetingsPage() {
                               onClick={() =>
                                 setPendingAction({ kind: "cancel", meeting })
                               }
-                              className="inline-flex items-center gap-1 text-[#a15a00] hover:underline disabled:opacity-50 cursor-pointer"
+                              className="inline-flex items-center gap-1 text-amber-700 hover:underline disabled:opacity-50 cursor-pointer"
                             >
                               <Ban className="h-3.5 w-3.5" />
                               Batalkan

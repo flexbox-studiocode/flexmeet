@@ -166,9 +166,9 @@ export default function NewPermissionPage() {
       <MemberHeader title="Ajukan izin" backHref="/permissions" />
 
       <main className="px-5 pt-6">
-        <h2 className="text-[29px] font-bold leading-tight tracking-[-0.02em] text-fb-ink lg:text-[26px]">
+        <h1 className="text-[29px] font-bold leading-tight tracking-[-0.02em] text-fb-ink lg:text-[28px]">
           Buat pengajuan
-        </h2>
+        </h1>
         <p className="mt-1.5 text-[14px] text-fb-ink-secondary">
           Admin akan meninjau alasan dan bukti kamu.
         </p>
@@ -176,7 +176,7 @@ export default function NewPermissionPage() {
         {serverError && (
           <div
             role="alert"
-            className="mt-4 rounded-[8px] border border-fb-border bg-fb-slate-muted px-4 py-3 text-[13px] text-fb-ink"
+            className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] font-medium text-rose-800"
           >
             {serverError}
           </div>
@@ -320,27 +320,37 @@ export default function NewPermissionPage() {
             />
 
             {evidenceName ? (
-              <div className="flex items-center justify-between rounded-[8px] border border-fb-border bg-white px-3.5 py-3">
-                <div className="min-w-0">
-                  <p className="truncate text-[13px] font-bold text-fb-ink">
-                    {evidenceName}
-                  </p>
-                  <p className="text-[11.5px] text-fb-ink-secondary">
-                    Lampiran siap dikirim secara privat
-                  </p>
+              <div className="overflow-hidden rounded-xl border border-fb-border bg-white">
+                {evidencePreviewUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={evidencePreviewUrl}
+                    alt={`Pratinjau ${evidenceName}`}
+                    className="max-h-[180px] w-full bg-fb-slate-soft object-contain"
+                  />
+                )}
+                <div className="flex items-center justify-between gap-2 border-t border-fb-border px-3.5 py-2.5">
+                  <div className="min-w-0">
+                    <p className="truncate text-[13px] font-bold text-fb-ink">
+                      {evidenceName}
+                    </p>
+                    <p className="text-[11.5px] text-fb-ink-secondary">
+                      Lampiran siap dikirim secara privat
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEvidenceName(null);
+                      setEvidencePreviewUrl(null);
+                      if (fileInputRef.current) fileInputRef.current.value = "";
+                    }}
+                    aria-label="Hapus foto bukti"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-fb-slate-soft text-fb-ink hover:bg-slate-200 cursor-pointer"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEvidenceName(null);
-                    setEvidencePreviewUrl(null);
-                    if (fileInputRef.current) fileInputRef.current.value = "";
-                  }}
-                  aria-label="Hapus foto bukti"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-fb-slate-soft text-fb-ink hover:bg-slate-200 cursor-pointer"
-                >
-                  <X className="h-4 w-4" />
-                </button>
               </div>
             ) : (
               <button

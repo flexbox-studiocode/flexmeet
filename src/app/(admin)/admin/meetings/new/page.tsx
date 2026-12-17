@@ -3,7 +3,7 @@
 import React, { Suspense, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Calendar, Check, Clock, Info, MapPin, Users } from "lucide-react";
+import { Clock, Info, MapPin, Users } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { FormField, SelectInput, TextArea, TextInput } from "@/components/ui/FormControls";
@@ -372,7 +372,7 @@ function CreateMeetingContent() {
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <FormField label={mode === "recurring" ? "Mulai pada" : "Tanggal"} htmlFor="mtg-date" required error={errors.date}>
-                  <TextInput id="mtg-date" type="date" value={date} min={today} onChange={(e) => setDate(e.target.value)} rightIcon={<Calendar className="h-4 w-4" />} />
+                  <TextInput id="mtg-date" type="date" value={date} min={today} onChange={(e) => setDate(e.target.value)} />
                 </FormField>
                 <FormField label="Waktu mulai" htmlFor="mtg-start" required error={errors.startTime} hint="Waktu mulai adalah waktu ketika rapat dimulai.">
                   <TimePicker24 id="mtg-start" aria-label="Waktu mulai" value={startTime} onChange={setStartTime} aria-invalid={Boolean(errors.startTime)} />
@@ -391,7 +391,7 @@ function CreateMeetingContent() {
                     </SelectInput>
                   </FormField>
                   <FormField label="Tanggal akhir (opsional)" htmlFor="mtg-end-date" error={errors.endDate} hint="Kosongkan untuk 8 jadwal pertama.">
-                    <TextInput id="mtg-end-date" type="date" value={endDate} min={date || today} onChange={(e) => setEndDate(e.target.value)} rightIcon={<Calendar className="h-4 w-4" />} />
+                    <TextInput id="mtg-end-date" type="date" value={endDate} min={date || today} onChange={(e) => setEndDate(e.target.value)} />
                   </FormField>
                 </div>
               )}
@@ -465,14 +465,19 @@ function CreateMeetingContent() {
                           <span className="block text-[11.5px] text-fb-ink-secondary">{member.memberCode || "—"}</span>
                         </span>
                       </span>
-                      <span className={`text-[11px] font-bold ${included ? "text-fb-blue" : "text-[#8aa2c4]"}`}>{included ? "Dipilih" : "Tidak"}</span>
+                      <span className={`text-[11px] font-bold ${included ? "text-fb-blue" : "text-fb-ink-secondary"}`}>{included ? "Dipilih" : "Tidak"}</span>
                     </label>
                   );
                 })}
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
-                <Link href="/admin/meetings"><Button variant="secondary" size="sm">Batal</Button></Link>
+                <Link
+                  href="/admin/meetings"
+                  className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-fb-border bg-white px-4 text-[13px] font-bold text-fb-ink transition-colors hover:bg-fb-slate-muted"
+                >
+                  Batal
+                </Link>
                 <Button type="submit" disabled={saving}>
                   {mode === "recurring" ? "Tinjau jadwal" : saving ? "Menyimpan..." : "Simpan pertemuan"}
                 </Button>
@@ -492,7 +497,7 @@ function CreateMeetingContent() {
             <label className="flex cursor-pointer items-start gap-3">
               <input type="checkbox" checked={countsForStreak} onChange={(e) => setCountsForStreak(e.target.checked)} className="mt-0.5 h-[18px] w-[18px] shrink-0 accent-fb-navy" />
               <span>
-                <span className="flex items-center gap-1.5 text-[13px] font-bold text-fb-ink"><Check className="h-3.5 w-3.5" strokeWidth={2.8} />Hitung pertemuan dalam streak</span>
+                <span className="block text-[13px] font-bold text-fb-ink">Hitung pertemuan dalam streak</span>
                 <span className="mt-0.5 block text-[12px] text-fb-ink-secondary">Matikan untuk pertemuan opsional.</span>
               </span>
             </label>

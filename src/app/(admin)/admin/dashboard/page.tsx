@@ -74,7 +74,7 @@ export default function AdminDashboardPage() {
         className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
       >
         <Link href="/admin/members" className="block h-full group">
-          <Card className="flex h-full flex-col justify-between p-5 transition-colors group-hover:border-fb-blue/40">
+          <Card className="flex h-full flex-col justify-between p-5 transition-all group-hover:-translate-y-0.5 group-hover:border-fb-blue/40 group-hover:shadow-md">
             <div className="flex items-center justify-between gap-2">
               <p className="text-[13px] text-fb-ink-secondary">Anggota aktif</p>
               <Users className="h-[17px] w-[17px] shrink-0 text-fb-blue" strokeWidth={1.9} />
@@ -89,7 +89,7 @@ export default function AdminDashboardPage() {
         </Link>
 
         <Link href="/admin/attendance" className="block h-full group">
-          <Card className="flex h-full flex-col justify-between p-5 transition-colors group-hover:border-fb-blue/40">
+          <Card className="flex h-full flex-col justify-between p-5 transition-all group-hover:-translate-y-0.5 group-hover:border-fb-blue/40 group-hover:shadow-md">
             <div className="flex items-center justify-between gap-2">
               <p className="text-[13px] text-fb-ink-secondary">Check-in hari ini</p>
               <ScanLine className="h-[17px] w-[17px] shrink-0 text-fb-blue" strokeWidth={1.9} />
@@ -107,8 +107,8 @@ export default function AdminDashboardPage() {
           </Card>
         </Link>
 
-        <Link href="/admin/permissions" className="block h-full group">
-          <Card className="flex h-full flex-col justify-between p-5 transition-colors group-hover:border-fb-blue/40">
+        <Link href="/admin/permissions?status=pending" className="block h-full group">
+          <Card className="flex h-full flex-col justify-between p-5 transition-all group-hover:-translate-y-0.5 group-hover:border-fb-blue/40 group-hover:shadow-md">
             <div className="flex items-center justify-between gap-2">
               <p className="text-[13px] text-fb-ink-secondary">Izin menunggu</p>
               <FileText className="h-[17px] w-[17px] shrink-0 text-fb-blue" strokeWidth={1.9} />
@@ -123,7 +123,7 @@ export default function AdminDashboardPage() {
         </Link>
 
         <Link href="/admin/reports" className="block h-full group">
-          <Card className="flex h-full flex-col justify-between p-5 transition-colors group-hover:border-fb-blue/40">
+          <Card className="flex h-full flex-col justify-between p-5 transition-all group-hover:-translate-y-0.5 group-hover:border-fb-blue/40 group-hover:shadow-md">
             <div className="flex items-center justify-between gap-2">
               <p className="text-[13px] text-fb-ink-secondary">Kehadiran bulan ini</p>
               <BarChart2 className="h-[17px] w-[17px] shrink-0 text-fb-blue" strokeWidth={1.9} />
@@ -142,7 +142,7 @@ export default function AdminDashboardPage() {
       {activeMeeting && (
         <section
           aria-label="Sesi absensi aktif"
-          className="flex flex-col justify-between gap-4 rounded-[12px] bg-fb-navy p-6 text-white sm:flex-row sm:items-center"
+          className="hero-surface flex flex-col justify-between gap-4 rounded-2xl p-6 text-white shadow-sm sm:flex-row sm:items-center"
         >
           <div>
             <StatusBadge tone="blueLight" minWidth={false} className="px-3.5">
@@ -153,7 +153,7 @@ export default function AdminDashboardPage() {
             <h2 className="mt-3 text-[23px] font-bold leading-snug text-white">
               {activeMeeting.title}
             </h2>
-            <p className="mt-1.5 text-[13px] text-fb-blue-soft">
+            <p className="mt-1.5 text-[13px] text-slate-200">
               {formatTimeRangeWib(activeMeeting.startsAt, activeMeeting.endsAt)}{" "}
               · check-in sampai pukul{" "}
               {formatTimeWib(activeMeeting.checkinClosesAt, false)}
@@ -162,7 +162,7 @@ export default function AdminDashboardPage() {
 
           <Link
             href={`/admin/attendance?meetingId=${activeMeeting.id}`}
-            className="inline-flex h-[44px] shrink-0 items-center justify-center gap-2.5 rounded-[8px] bg-fb-blue-light px-5 text-[14px] font-bold text-fb-ink transition-colors hover:bg-teal-200 self-start sm:self-auto"
+            className="inline-flex h-[44px] shrink-0 items-center justify-center gap-2.5 rounded-[8px] bg-white px-5 text-[14px] font-bold text-fb-navy transition-colors hover:bg-fb-blue-soft self-start sm:self-auto"
           >
             <ScanLine className="h-[16px] w-[16px]" strokeWidth={2} />
             <span className="hidden xl:inline">Buka kontrol absensi</span>

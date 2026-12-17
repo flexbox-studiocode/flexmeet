@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { FormField, PasswordInput, TextInput } from "@/components/ui/FormControls";
 import { Modal } from "@/components/ui/Modal";
 import { StatusBadge, accountBadgeTone } from "@/components/ui/StatusBadge";
@@ -44,6 +45,7 @@ export default function AdminManageMemberPage() {
   const member = state.users.find((u) => u.id === params.id);
 
   const [justSuspended, setJustSuspended] = useState(false);
+  const [confirmSuspend, setConfirmSuspend] = useState(false);
   const [statusBusy, setStatusBusy] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -250,10 +252,11 @@ export default function AdminManageMemberPage() {
           </p>
 
           <div className="mt-6 flex flex-wrap items-center gap-3">
-            <Link href="/admin/members">
-              <Button variant="secondary" size="sm">
-                Kembali
-              </Button>
+            <Link
+              href="/admin/members"
+              className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-fb-border bg-white px-4 text-[13px] font-bold text-fb-ink transition-colors hover:bg-fb-slate-muted"
+            >
+              Kembali
             </Link>
             <Button
               size="sm"
@@ -262,6 +265,8 @@ export default function AdminManageMemberPage() {
             >
               {statusBusy ? "Mengaktifkan..." : "Aktifkan kembali"}
             </Button>
+          </div>
+          <div className="mt-4 border-t border-fb-border pt-4">
             <MemberIdentityCardDialog memberId={member.id} />
           </div>
         </Card>
@@ -288,7 +293,7 @@ export default function AdminManageMemberPage() {
           {serverError && (
             <div
               role="alert"
-              className="mt-4 rounded-[8px] border border-fb-border bg-fb-slate-muted px-4 py-3 text-[13px] text-fb-ink"
+              className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] font-medium text-rose-800"
             >
               {serverError}
             </div>
@@ -331,10 +336,11 @@ export default function AdminManageMemberPage() {
             </FormField>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-3">
-              <Link href="/admin/members">
-                <Button variant="secondary" size="sm">
-                  Batal
-                </Button>
+              <Link
+                href="/admin/members"
+                className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-fb-border bg-white px-4 text-[13px] font-bold text-fb-ink transition-colors hover:bg-fb-slate-muted"
+              >
+                Batal
               </Link>
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting ? "Menyimpan..." : "Simpan perubahan"}
@@ -392,16 +398,44 @@ export default function AdminManageMemberPage() {
                 fullWidth
                 size="sm"
                 disabled={statusBusy}
-                onClick={handleSuspend}
+                onClick={() => setConfirmSuspend(true)}
               >
                 Tangguhkan akun
               </Button>
             </div>
           </Card>
+
+          <Card className="p-6">
+            <h2 className="text-[18px] font-bold text-fb-ink">Kartu identitas</h2>
+            <p className="mt-1 mb-4 text-[13px] text-fb-ink-secondary">
+              Lihat dan unduh kartu anggota dalam format siap cetak.
+            </p>
+            <MemberIdentityCardDialog memberId={member.id} />
+          </Card>
         </div>
       </div>
       {resetPasswordDialog}
-      <MemberIdentityCardDialog memberId={member.id} />
+      <ConfirmDialog
+        open={confirmSuspend}
+        action="cancel"
+        title="Tangguhkan akun anggota?"
+        description="Akses masuk dan seluruh sesi aktif anggota ini akan langsung dihentikan."
+        detail={
+          <>
+            <strong>{member.name}</strong>
+            <br />
+            {member.email}
+          </>
+        }
+        consequence="Akun tetap dapat diaktifkan kembali kapan saja oleh admin. Riwayat kehadiran tetap terjaga."
+        confirmLabel="Ya, tangguhkan"
+        loading={statusBusy}
+        onClose={() => !statusBusy && setConfirmSuspend(false)}
+        onConfirm={async () => {
+          await handleSuspend();
+          setConfirmSuspend(false);
+        }}
+      />
     </div>
   );
 }

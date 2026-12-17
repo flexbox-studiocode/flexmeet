@@ -136,7 +136,7 @@ export default function AdminCreateMemberPage() {
           {serverError && (
             <div
               role="alert"
-              className="mt-4 rounded-[8px] border border-fb-border bg-fb-slate-muted px-4 py-3 text-[13px] text-fb-ink"
+              className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] font-medium text-rose-800"
             >
               {serverError}
             </div>
@@ -182,7 +182,7 @@ export default function AdminCreateMemberPage() {
                 placeholder="FB-025"
                 {...register("memberCode", { setValueAs: emptyToUndefined })}
               />
-              <p className="text-[11px] text-[#6b7280]">Opsional</p>
+              <p className="text-[11.5px] text-fb-ink-secondary">Opsional</p>
             </FormField>
 
             <fieldset className="pt-3">
@@ -228,17 +228,18 @@ export default function AdminCreateMemberPage() {
                     setValueAs: (val: string) => (val ? val : undefined),
                   })}
                 />
-                <p className="text-[11px] text-[#6b7280]">
+                <p className="text-[11.5px] text-fb-ink-secondary">
                   Minimal 8 karakter.
                 </p>
               </FormField>
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-3">
-              <Link href="/admin/members">
-                <Button variant="secondary" size="sm">
-                  Batal
-                </Button>
+              <Link
+                href="/admin/members"
+                className="inline-flex h-[40px] items-center justify-center rounded-[8px] border border-fb-border bg-white px-4 text-[13px] font-bold text-fb-ink transition-colors hover:bg-fb-slate-muted"
+              >
+                Batal
               </Link>
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting ? "Mengirim..." : "Simpan anggota"}
@@ -269,7 +270,7 @@ export default function AdminCreateMemberPage() {
               mengaktifkan akun melalui tautan.
             </p>
             <p className="mt-3 text-[12.5px] text-fb-ink-secondary">
-              Minimal 8 karakter, sesuai aturan validation.
+              Kata sandi minimal 8 karakter sesuai ketentuan keamanan akun.
             </p>
           </Card>
         )}

@@ -42,13 +42,13 @@ export function CheckinTimeline({
   const markers = [
     { label: "Buka check-in", value: checkinOpenTime, tone: "bg-fb-blue" },
     { label: "Rapat mulai", value: startTime, tone: "bg-fb-ink" },
-    { label: "Batas keterlambatan", value: lateAfterTime, tone: "bg-[#a15a00]" },
+    { label: "Batas keterlambatan", value: lateAfterTime, tone: "bg-amber-600" },
     { label: "Tutup check-in", value: checkinCloseTime, tone: "bg-fb-blue" },
     { label: "Rapat berakhir", value: endTime, tone: "bg-fb-ink" },
   ];
 
   return (
-    <div data-testid="checkin-timeline" className="rounded-[10px] border border-fb-border bg-slate-50 px-4 pb-12 pt-6">
+    <div data-testid="checkin-timeline" className="rounded-[10px] border border-fb-border bg-slate-50 px-4 pb-5 pt-6">
       <div className="relative h-[6px] w-full rounded-full bg-fb-border">
         <div
           className="absolute inset-y-0 rounded-full bg-fb-blue/70"

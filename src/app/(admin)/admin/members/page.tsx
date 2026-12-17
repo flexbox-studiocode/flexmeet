@@ -60,12 +60,12 @@ export default function AdminMembersPage() {
       </div>
 
       <Card className="overflow-hidden">
-        <div className="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 border-b border-fb-border px-6 py-4 lg:flex-row lg:items-center lg:justify-between">
           <h2 className="text-[18px] font-bold text-fb-ink">
             Daftar anggota
           </h2>
 
-          <div className="flex flex-wrap gap-2 mb-3">
+          <div className="flex flex-wrap items-center gap-2">
             {(
               [
                 ["all", "Semua"],
@@ -77,14 +77,15 @@ export default function AdminMembersPage() {
               <button
                 key={value}
                 type="button"
+                aria-pressed={statusFilter === value}
                 onClick={() => {
                   setStatusFilter(value);
                   setShowAll(false);
                 }}
                 className={
                   statusFilter === value
-                    ? "px-4 py-2 rounded-[8px] text-[13px] transition-colors bg-fb-navy text-white cursor-pointer"
-                    : "px-4 py-2 rounded-[8px] text-[13px] transition-colors text-fb-ink border border-fb-border hover:bg-slate-50 cursor-pointer"
+                    ? "h-[38px] rounded-[8px] bg-fb-navy px-3.5 text-[13px] font-semibold text-white transition-colors cursor-pointer"
+                    : "h-[38px] rounded-[8px] border border-fb-border bg-white px-3.5 text-[13px] font-medium text-fb-ink transition-colors hover:bg-fb-slate-muted cursor-pointer"
                 }
               >
                 {label}
@@ -92,7 +93,7 @@ export default function AdminMembersPage() {
             ))}
           </div>
 
-          <div className="relative w-full sm:w-[240px]">
+          <div className="relative w-full lg:w-[240px]">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fb-ink-secondary"
               strokeWidth={1.9}

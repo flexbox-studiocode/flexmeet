@@ -65,7 +65,7 @@ function LoginFormContent() {
               <div
                 role="alert"
                 aria-live="polite"
-                className="mt-5 rounded-[8px] border border-fb-border bg-fb-slate-muted px-4 py-3 text-[13px] text-fb-ink"
+                className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] font-medium text-rose-800"
               >
                 {serverError}
               </div>

@@ -1,9 +1,9 @@
 "use client";
 
-import React, { Suspense, useMemo } from "react";
+import React, { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { rangeStart, REPORT_RANGE_LABELS } from "@/lib/reports";
+import { rangeStart, REPORT_RANGE_LABELS, type ReportRange } from "@/lib/reports";
 import { ArrowLeft } from "lucide-react";
 import { buildAttendanceReport } from "@/lib/attendance-report";
 import { Card } from "@/components/ui/Card";
@@ -11,7 +11,9 @@ import { useFlexMeet } from "@/context/FlexMeetContext";
 
 function MemberReport() {
   const query = useSearchParams().get("range");
-  const range = query === "4weeks" || query === "8weeks" ? query : "all";
+  const initialRange: ReportRange =
+    query === "4weeks" || query === "8weeks" ? query : "all";
+  const [range, setRange] = useState<ReportRange>(initialRange);
   const { state } = useFlexMeet();
 
   const now = useMemo(() => state.serverNow ? new Date(state.serverNow) : new Date(), [state.serverNow]);
@@ -33,17 +35,35 @@ function MemberReport() {
         </p>
       </div>
 
-      <div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/admin/reports"
-          className="inline-flex h-[40px] items-center gap-2 rounded-[8px] border border-fb-border bg-white px-4 text-[13px] font-bold text-fb-ink transition-colors hover:bg-slate-50"
+          className="inline-flex h-[40px] items-center gap-2 rounded-[8px] border border-fb-border bg-white px-4 text-[13px] font-bold text-fb-ink transition-colors hover:bg-fb-slate-muted"
         >
           <ArrowLeft className="h-[15px] w-[15px]" strokeWidth={2} />
           <span>Ringkasan pertemuan</span>
         </Link>
+
+        <div className="flex flex-wrap gap-1 rounded-xl border border-fb-border bg-white p-1" role="group" aria-label="Rentang laporan">
+          {(Object.keys(REPORT_RANGE_LABELS) as ReportRange[]).map((key) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setRange(key)}
+              aria-pressed={key === range}
+              className={`min-h-9 rounded-lg px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                key === range
+                  ? "bg-fb-navy text-white"
+                  : "text-fb-ink-secondary hover:bg-fb-bg"
+              }`}
+            >
+              {REPORT_RANGE_LABELS[key]}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Per Member Table — Figma 1:3306 */}
+      {/* Per Member Table */}
       <Card className="overflow-hidden">
         <div className="px-6 py-4">
           <h2 className="text-[18px] font-bold text-fb-ink">
@@ -78,18 +98,23 @@ function MemberReport() {
                 memberStats.map((row) => (
                   <tr
                     key={row.userId}
-                    className="h-[60px] bg-white transition-colors hover:bg-slate-50"
+                    className="h-[60px] bg-white transition-colors hover:bg-fb-slate-muted"
                   >
                     <td className="px-6 font-bold text-fb-ink">
                       {row.name}
+                      {row.memberCode && (
+                        <span className="block text-[11.5px] font-normal text-fb-ink-secondary">
+                          {row.memberCode}
+                        </span>
+                      )}
                     </td>
-                    <td className="px-4 text-fb-ink">{row.present}</td>
-                    <td className="px-4 text-fb-ink">{row.late}</td>
-                    <td className="px-4 text-fb-ink">{row.excused}</td>
-                    <td className="px-4 text-fb-ink">{row.absent}</td>
-                    <td className="px-4 text-fb-ink">{row.pendingReview}</td>
-                    <td className="px-6 font-bold text-fb-blue">
-                      {row.attendanceRate}%
+                    <td className="px-4 text-fb-ink tabular-nums">{row.present}</td>
+                    <td className="px-4 text-fb-ink tabular-nums">{row.late}</td>
+                    <td className="px-4 text-fb-ink tabular-nums">{row.excused}</td>
+                    <td className="px-4 text-fb-ink tabular-nums">{row.absent}</td>
+                    <td className="px-4 text-fb-ink tabular-nums">{row.pendingReview}</td>
+                    <td className="px-6 font-bold text-fb-blue tabular-nums">
+                      {row.attendanceRate.toFixed(2)}%
                     </td>
                   </tr>
                 ))
@@ -103,5 +128,15 @@ function MemberReport() {
 }
 
 export default function AdminReportsPerMemberPage() {
-  return <Suspense fallback={<p role="status">Memuat laporan...</p>}><MemberReport /></Suspense>;
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-[40vh] items-center justify-center">
+          <div className="h-7 w-7 animate-spin rounded-full border-2 border-fb-border border-t-fb-navy" />
+        </div>
+      }
+    >
+      <MemberReport />
+    </Suspense>
+  );
 }

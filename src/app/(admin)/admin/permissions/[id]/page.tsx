@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Check, Image as ImageIcon, X } from "lucide-react";
+import { ArrowLeft, Check, Image as ImageIcon, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -97,16 +97,25 @@ export default function AdminReviewPermissionPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-fb-ink">
-          Tinjau pengajuan izin
-        </h1>
-        <p className="mt-1 text-[14px] text-fb-ink-secondary">
-          {user.name} ·{" "}
-          {isPeriod
-            ? periodLabel
-            : `${meeting?.title ?? "Pertemuan FlexBox"} · ${meeting ? formatLongDate(meeting.startsAt) : "-"}`}
-        </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-[31px] font-bold leading-tight tracking-[-0.02em] text-fb-ink">
+            Tinjau pengajuan izin
+          </h1>
+          <p className="mt-1 text-[14px] text-fb-ink-secondary">
+            {user.name} ·{" "}
+            {isPeriod
+              ? periodLabel
+              : `${meeting?.title ?? "Pertemuan FlexBox"} · ${meeting ? formatLongDate(meeting.startsAt) : "-"}`}
+          </p>
+        </div>
+        <Link
+          href="/admin/permissions"
+          className="inline-flex h-[40px] items-center gap-2 self-start rounded-[8px] border border-fb-border bg-white px-4 text-[13px] font-bold text-fb-ink transition-colors hover:bg-fb-slate-muted sm:self-auto"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>Kembali</span>
+        </Link>
       </div>
 
       {/* Two-Column Review Layout — Figma 1:2944, 1:3012, 1:3077, 1:3138 */}
@@ -263,10 +272,11 @@ export default function AdminReviewPermissionPage() {
               )}
 
               <div className="mt-6">
-                <Link href="/admin/permissions" className="block">
-                  <Button variant="secondary" fullWidth size="sm">
-                    Kembali ke pengajuan
-                  </Button>
+                <Link
+                  href="/admin/permissions"
+                  className="inline-flex h-[40px] w-full items-center justify-center rounded-[8px] border border-fb-border bg-white px-4 text-[13px] font-bold text-fb-ink transition-colors hover:bg-fb-slate-muted"
+                >
+                  Kembali ke pengajuan
                 </Link>
               </div>
             </>
@@ -299,7 +309,7 @@ export default function AdminReviewPermissionPage() {
           title="Bukti foto"
           description={`${user.name} · ${subjectLabel}`}
         >
-          <div className="overflow-hidden rounded-[10px] border border-fb-border bg-[#0b1730]">
+          <div className="overflow-hidden rounded-[10px] border border-fb-border bg-slate-950">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={evidenceSrc!}
