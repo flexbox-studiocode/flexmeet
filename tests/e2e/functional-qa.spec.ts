@@ -336,19 +336,19 @@ test.describe("FlexMeet — Comprehensive Functional QA & Regression Suite", () 
     expect(bars4w).toHaveLength(4);
     await expect(page.getByText("4", { exact: true }).first()).toBeVisible();
 
-    await page.getByRole("button", { name: /Ubah rentang laporan/i }).click();
+    await page.getByRole("button", { name: "8 minggu terakhir" }).click();
     await expect(
       page.getByRole("button", { name: /8 minggu terakhir/i })
-    ).toBeVisible();
+    ).toHaveAttribute("aria-pressed", "true");
     const bars8w = await page
       .locator("[role='img']")
       .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
     expect(bars8w).toHaveLength(6);
 
-    await page.getByRole("button", { name: /Ubah rentang laporan/i }).click();
+    await page.getByRole("button", { name: "Semua periode" }).click();
     await expect(
       page.getByRole("button", { name: /Semua periode/i })
-    ).toBeVisible();
+    ).toHaveAttribute("aria-pressed", "true");
     const barsAll = await page
       .locator("[role='img']")
       .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));

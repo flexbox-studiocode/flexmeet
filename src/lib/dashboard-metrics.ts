@@ -23,7 +23,7 @@ function isPresentOrLate(status: AttendanceRecord["status"]): boolean {
  * database or a meeting with no participants yields honest zeros.
  */
 export function computeDashboardMetrics(
-  state: FlexMeetStateSnapshot & { serverNow?: string },
+  state: FlexMeetStateSnapshot,
   activeMeeting: Meeting | null
 ): DashboardMetrics {
   const membersOnly = state.users.filter((u) => u.role === "member");

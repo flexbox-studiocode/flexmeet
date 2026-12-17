@@ -17,21 +17,16 @@ export default function AdminReportsPage() {
   const { state } = useFlexMeet();
   const [range, setRange] = useState<ReportRange>("4weeks");
 
+  const now = useMemo(() => state.serverNow ? new Date(state.serverNow) : new Date(), [state.serverNow]);
   const summary = useMemo(
-    () => computeReportSummary(state.meetings, state.attendanceRecords, range),
-    [state.meetings, state.attendanceRecords, range]
+    () => computeReportSummary(state.meetings, state.attendanceRecords, range, now),
+    [state.meetings, state.attendanceRecords, range, now]
   );
 
   const bars = useMemo(
-    () => computeReportTrend(state.meetings, state.attendanceRecords, range),
-    [state.meetings, state.attendanceRecords, range]
+    () => computeReportTrend(state.meetings, state.attendanceRecords, range, now),
+    [state.meetings, state.attendanceRecords, range, now]
   );
-
-  const cycleRange = () => {
-    setRange((prev) =>
-      prev === "4weeks" ? "8weeks" : prev === "8weeks" ? "all" : "4weeks"
-    );
-  };
 
   return (
     <div className="space-y-6">
@@ -44,20 +39,18 @@ export default function AdminReportsPage() {
         </p>
       </div>
 
-      {/* Controls — Figma 1:3199 */}
-      <div className="flex flex-wrap items-center gap-2.5">
-        <button
-          type="button"
-          onClick={cycleRange}
-          aria-label={`Ubah rentang laporan (${REPORT_RANGE_LABELS[range]})`}
-          className="inline-flex h-[40px] items-center gap-2 rounded-[8px] border border-[#d8e2f2] bg-white px-4 text-[13px] font-bold text-[#162644] transition-colors hover:bg-[#f7faff] cursor-pointer"
-        >
-          <Calendar className="h-[15px] w-[15px]" strokeWidth={1.9} />
-          <span>{REPORT_RANGE_LABELS[range]}</span>
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-1 rounded-xl border border-fb-border bg-white p-1" role="group" aria-label="Rentang laporan">
+          {(Object.keys(REPORT_RANGE_LABELS) as ReportRange[]).map(key => (
+            <button key={key} type="button" onClick={() => setRange(key)} aria-pressed={key === range}
+              className={`min-h-10 rounded-lg px-3 text-sm font-semibold ${key === range ? "bg-fb-navy text-white" : "text-fb-ink-secondary hover:bg-fb-bg"}`}>
+              {REPORT_RANGE_LABELS[key]}
+            </button>
+          ))}
+        </div>
 
         <Link
-          href="/admin/reports/members"
+          href={range === "all" ? "/admin/reports/members" : `/admin/reports/members?range=${range}`}
           className="inline-flex h-[40px] items-center gap-2 rounded-[8px] border border-[#d8e2f2] bg-white px-4 text-[13px] font-bold text-[#162644] transition-colors hover:bg-[#f7faff]"
         >
           <Users className="h-[15px] w-[15px]" strokeWidth={1.9} />
@@ -75,7 +68,7 @@ export default function AdminReportsPage() {
           <p className="mt-2.5 text-[28px] font-bold leading-none text-[#162644]">
             {summary.rate}%
           </p>
-          <p className="mt-2.5 text-[12px] text-[#4a5d7a]">Hadir + terlambat</p>
+          <p className="mt-2.5 text-[12px] text-[#4a5d7a]">Izin dan tinjauan dikecualikan</p>
         </Card>
 
         <Card className="p-5">
@@ -100,13 +93,13 @@ export default function AdminReportsPage() {
             {summary.finishedMeetings}
           </p>
           <p className="mt-2.5 text-[12px] text-[#4a5d7a]">
-            Pertemuan batal dikecualikan
+            Hanya pertemuan wajib
           </p>
         </Card>
       </div>
 
       {/* Bottom 2-Column Section: Trend Bar Chart + Status Breakdown */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_320px]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
         <Card className="p-6">
           <h2 className="text-[18px] font-bold text-[#162644]">
             Tren kehadiran
@@ -122,8 +115,8 @@ export default function AdminReportsPage() {
               Belum ada data pertemuan selesai untuk rentang ini.
             </div>
           ) : (
-            <div className="mt-6">
-              <div className="relative pl-10">
+            <div className="mt-6 overflow-x-auto" tabIndex={0} role="region" aria-label="Grafik tren kehadiran">
+              <div className="relative pl-10" style={{ minWidth: 40 + bars.length * 78 }}>
                 {/* Plot area (185px exact scale for 0%-100%) */}
                 <div className="relative h-[212px] pt-[27px]">
                   {/* Horizontal Y-Axis Gridlines */}
@@ -147,12 +140,12 @@ export default function AdminReportsPage() {
                         key={bar.label}
                         className="flex flex-1 max-w-[74px] flex-col items-center justify-end"
                       >
-                        <span className="mb-1.5 text-[11px] font-bold leading-none text-[#2052a0] sm:text-[11.5px]">
+                        <span className="mb-1.5 text-[11px] font-bold leading-none text-fb-blue sm:text-xs">
                           {bar.pct}%
                         </span>
                         <div
                           className={`w-full shrink-0 rounded-t-[6px] transition-all duration-300 ${
-                            bar.highlight ? "bg-[#183a71]" : "bg-[#deebff]"
+                            bar.highlight ? "bg-fb-navy" : "bg-fb-blue"
                           }`}
                           style={{ height: `${Math.round((bar.pct / 100) * 185)}px` }}
                           role="img"

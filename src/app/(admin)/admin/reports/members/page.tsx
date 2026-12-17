@@ -1,48 +1,26 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { Suspense, useMemo } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { rangeStart, REPORT_RANGE_LABELS } from "@/lib/reports";
 import { ArrowLeft } from "lucide-react";
+import { buildAttendanceReport } from "@/lib/attendance-report";
 import { Card } from "@/components/ui/Card";
 import { useFlexMeet } from "@/context/FlexMeetContext";
 
-export default function AdminReportsPerMemberPage() {
+function MemberReport() {
+  const query = useSearchParams().get("range");
+  const range = query === "4weeks" || query === "8weeks" ? query : "all";
   const { state } = useFlexMeet();
 
-  const memberStats = useMemo(() => {
-    const featuredIds = ["usr-nara", "usr-bayu", "usr-ayu", "usr-dimas", "usr-intan"];
-    const members = state.users
-      .filter((u) => u.role === "member")
-      .sort((a, b) => {
-        const ia = featuredIds.indexOf(a.id);
-        const ib = featuredIds.indexOf(b.id);
-        if (ia !== -1 && ib !== -1) return ia - ib;
-        if (ia !== -1) return -1;
-        if (ib !== -1) return 1;
-        return a.name.localeCompare(b.name);
-      });
-
-    return members.map((member) => {
-      const recs = state.attendanceRecords.filter((r) => r.userId === member.id);
-      const present = recs.filter((r) => r.status === "present").length;
-      const late = recs.filter((r) => r.status === "late").length;
-      const excused = recs.filter((r) => r.status === "excused").length;
-      const absent = recs.filter(
-        (r) => r.status === "absent" || r.status === "pending_review"
-      ).length;
-      const total = present + late + excused + absent;
-      const rate = total > 0 ? Math.round(((present + late) / total) * 100) : 0;
-
-      return {
-        member,
-        present,
-        late,
-        excused,
-        absent,
-        rate,
-      };
-    });
-  }, [state.users, state.attendanceRecords]);
+  const now = useMemo(() => state.serverNow ? new Date(state.serverNow) : new Date(), [state.serverNow]);
+  const memberStats = useMemo(() => buildAttendanceReport({
+    members: state.users,
+    meetings: state.meetings,
+    records: state.attendanceRecords,
+  }, { start: rangeStart(range, now) }, now).members,
+  [state.users, state.meetings, state.attendanceRecords, range, now]);
 
   return (
     <div className="space-y-6">
@@ -51,7 +29,7 @@ export default function AdminReportsPerMemberPage() {
           Laporan per anggota
         </h1>
         <p className="mt-1 text-[14px] text-[#4a5d7a]">
-          Berapa kali tiap anggota hadir, terlambat, atau izin.
+          {REPORT_RANGE_LABELS[range]}. Izin dan tinjauan tidak mengurangi persentase kehadiran.
         </p>
       </div>
 
@@ -82,6 +60,7 @@ export default function AdminReportsPerMemberPage() {
                 <th className="px-4 font-bold">Terlambat</th>
                 <th className="px-4 font-bold">Izin</th>
                 <th className="px-4 font-bold">Tidak hadir</th>
+                <th className="px-4 font-bold">Tinjauan</th>
                 <th className="px-6 font-bold">Kehadiran</th>
               </tr>
             </thead>
@@ -89,27 +68,28 @@ export default function AdminReportsPerMemberPage() {
               {memberStats.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={7}
                     className="px-6 py-8 text-center text-[#4a5d7a]"
                   >
-                    Belum ada data anggota.
+                    Belum ada anggota dalam periode ini.
                   </td>
                 </tr>
               ) : (
                 memberStats.map((row) => (
                   <tr
-                    key={row.member.id}
+                    key={row.userId}
                     className="h-[60px] bg-white transition-colors hover:bg-[#f8fbff]"
                   >
                     <td className="px-6 font-bold text-[#162644]">
-                      {row.member.name}
+                      {row.name}
                     </td>
                     <td className="px-4 text-[#162644]">{row.present}</td>
                     <td className="px-4 text-[#162644]">{row.late}</td>
                     <td className="px-4 text-[#162644]">{row.excused}</td>
                     <td className="px-4 text-[#162644]">{row.absent}</td>
+                    <td className="px-4 text-fb-ink">{row.pendingReview}</td>
                     <td className="px-6 font-bold text-[#2052a0]">
-                      {row.rate}%
+                      {row.attendanceRate}%
                     </td>
                   </tr>
                 ))
@@ -120,4 +100,8 @@ export default function AdminReportsPerMemberPage() {
       </Card>
     </div>
   );
+}
+
+export default function AdminReportsPerMemberPage() {
+  return <Suspense fallback={<p role="status">Memuat laporan...</p>}><MemberReport /></Suspense>;
 }

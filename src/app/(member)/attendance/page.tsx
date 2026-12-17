@@ -1,187 +1,100 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Calendar, Clock } from "lucide-react";
+import { CalendarDays } from "lucide-react";
 import { MemberHeader } from "@/components/layout/MemberShell";
 import { Card } from "@/components/ui/Card";
 import { StatusBadge, attendanceBadgeTone } from "@/components/ui/StatusBadge";
 import { useFlexMeet } from "@/context/FlexMeetContext";
+import { rangeStart } from "@/lib/reports";
+import { wibDate } from "@/lib/attendance-report";
 import {
-  attendanceStatusLabel,
-  checkinMethodLabel,
-  formatShortDate,
-  formatTimeWib,
+  attendanceStatusLabel, checkinMethodLabel, formatShortDateYear, formatTimeWib,
 } from "@/lib/format";
 
-type PeriodFilter = "4weeks" | "all" | "attended";
-
-const PERIOD_LABELS: Record<PeriodFilter, string> = {
-  "4weeks": "4 minggu terakhir",
+const periods = {
   all: "Semua pertemuan",
+  "4weeks": "4 minggu terakhir",
+  "8weeks": "8 minggu terakhir",
   attended: "Hanya yang dihadiri",
 };
+type Period = keyof typeof periods;
 
 export default function MemberAttendancePage() {
   const { state, currentUser } = useFlexMeet();
-  const [period, setPeriod] = useState<PeriodFilter>("4weeks");
-
+  const [period, setPeriod] = useState<Period>("all");
   const member = currentUser?.role === "member" ? currentUser : null;
 
   const rows = useMemo(() => {
     if (!member) return [];
-    const meetingMap = new Map(state.meetings.map((m) => [m.id, m]));
-    const memberRecords = state.attendanceRecords
-      .filter((r) => r.userId === member.id)
-      .map((r) => ({ record: r, meeting: meetingMap.get(r.meetingId) }))
-      .filter(
-        (item): item is { record: typeof item.record; meeting: NonNullable<typeof item.meeting> } =>
-          Boolean(item.meeting)
-      )
-      .sort(
-        (a, b) =>
-          new Date(b.meeting.startsAt).getTime() -
-          new Date(a.meeting.startsAt).getTime()
-      );
-
-    if (period === "attended") {
-      return memberRecords.filter(
-        (x) => x.record.status === "present" || x.record.status === "late"
-      );
-    }
-    if (period === "4weeks") {
-      return memberRecords.slice(0, 6);
-    }
-    return memberRecords;
-  }, [state.attendanceRecords, state.meetings, member, period]);
+    const now = state.serverNow ? new Date(state.serverNow) : new Date();
+    const start = rangeStart(period === "attended" ? "all" : period, now);
+    const records = new Map(state.attendanceRecords
+      .filter(record => record.userId === member.id)
+      .map(record => [record.meetingId, record]));
+    return state.meetings
+      .filter(meeting => meeting.participantIds.includes(member.id))
+      .filter(meeting => meeting.status === "completed" ||
+        (meeting.status === "ongoing" && records.has(meeting.id)))
+      .filter(meeting => !start || wibDate(meeting.startsAt) >= start)
+      .map(meeting => ({ meeting, record: records.get(meeting.id) }))
+      .filter(({ record }) => period !== "attended" ||
+        record?.status === "present" || record?.status === "late")
+      .sort((a, b) => Date.parse(b.meeting.startsAt) - Date.parse(a.meeting.startsAt));
+  }, [state.attendanceRecords, state.meetings, state.serverNow, member, period]);
 
   if (!member) return null;
-
-  const cyclePeriod = () => {
-    setPeriod((prev) =>
-      prev === "4weeks" ? "all" : prev === "all" ? "attended" : "4weeks"
-    );
-  };
 
   return (
     <div>
       <MemberHeader title="Rekap absensi" backHref="/dashboard" />
-
       <main className="px-5 pt-6">
-        <h2 className="text-[29px] font-bold leading-tight tracking-[-0.02em] text-[#162644] lg:text-[26px]">
-          Riwayat kehadiran
-        </h2>
-        <p className="mt-1.5 text-[14px] text-[#4a5d7a]">
-          Pantau status dan metode check-in.
-        </p>
-
-        <div className="mt-5 flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={cyclePeriod}
-            aria-label="Ubah filter periode kehadiran"
-            className="inline-flex h-[40px] items-center gap-2.5 rounded-[8px] border border-[#d8e2f2] bg-white px-3.5 text-[13px] font-bold text-[#162644] transition-colors hover:bg-[#f7faff] cursor-pointer"
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-[28px] font-bold leading-tight tracking-tight text-fb-ink">Riwayat kehadiran</h1>
+            <p aria-live="polite" className="mt-1 text-sm text-fb-ink-secondary">{rows.length} pertemuan · Terbaru lebih dulu</p>
+          </div>
+          <select
+            aria-label="Ubah filter periode kehadiran" value={period}
+            onChange={e => setPeriod(e.target.value as Period)}
+            className="h-11 w-full rounded-lg border border-fb-border bg-white px-3 text-sm font-semibold text-fb-ink sm:w-auto"
           >
-            <Calendar className="h-[15px] w-[15px] text-[#162644]" strokeWidth={1.9} />
-            <span>{PERIOD_LABELS[period]}</span>
-          </button>
-          <span className="text-[13px] text-[#4a5d7a]">
-            {rows.length} pertemuan
-          </span>
+            {Object.entries(periods).map(([key, value]) => <option key={key} value={key}>{value}</option>)}
+          </select>
         </div>
 
-        {/* Mobile: card list */}
-        <div className="mt-4 space-y-3 lg:hidden">
+        <Card className="mt-5 overflow-hidden">
           {rows.length === 0 ? (
-            <Card className="p-6 text-center text-[13.5px] text-[#4a5d7a]">
-              Belum ada riwayat kehadiran pada periode ini.
-            </Card>
+            <p className="px-4 py-10 text-center text-sm text-fb-ink-secondary">Belum ada riwayat kehadiran pada periode ini.</p>
           ) : (
-            rows.map(({ record, meeting }) => {
-              const subtitle =
-                record.checkedInAt && record.checkinMethod
-                  ? `${formatShortDate(meeting.startsAt)} · ${formatTimeWib(record.checkedInAt)} · ${checkinMethodLabel(record.checkinMethod)}`
-                  : `${formatShortDate(meeting.startsAt)} · tanpa check-in`;
-
-              return (
-                <Card
-                  key={record.id}
-                  className="flex items-center justify-between gap-3 px-3.5 py-3.5"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex h-[39px] w-[39px] shrink-0 items-center justify-center rounded-[8px] bg-[#e8eff9] text-[#4a5d7a]">
-                      <Clock className="h-[16px] w-[16px]" strokeWidth={1.9} />
+            <ul className="divide-y divide-fb-border">
+              {rows.map(({ record, meeting }) => (
+                <li key={meeting.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-4 sm:px-5">
+                  <div className="flex min-w-0 flex-1 basis-48 items-center gap-3">
+                    <div className="hidden size-10 shrink-0 items-center justify-center rounded-xl bg-fb-slate-soft text-fb-blue sm:flex">
+                      <CalendarDays size={19} />
                     </div>
-                    <div className="min-w-0">
-                      <p className="truncate text-[14px] font-bold text-[#162644]">
-                        {meeting.title}
-                      </p>
-                      <p className="mt-0.5 truncate text-[12px] text-[#4a5d7a]">
-                        {subtitle}
+                    <div className="min-w-0 break-words">
+                      <p className="text-sm font-semibold text-fb-ink">{meeting.title}</p>
+                      <p className="mt-1 text-xs text-fb-ink-secondary">
+                        {formatShortDateYear(meeting.startsAt)} · {formatTimeWib(meeting.startsAt)}
+                        {meeting.isRequired === false && " · Opsional"}
+                        {meeting.status === "ongoing" && " · Berlangsung"}
                       </p>
                     </div>
                   </div>
-                  <StatusBadge tone={attendanceBadgeTone(record.status)}>
-                    {attendanceStatusLabel(record.status, "member")}
-                  </StatusBadge>
-                </Card>
-              );
-            })
+                  <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:gap-6">
+                    <span className="text-xs text-fb-ink-secondary sm:text-sm">
+                      {record?.checkedInAt ? `${checkinMethodLabel(record.checkinMethod)} · ${formatTimeWib(record.checkedInAt)}` : "Tanpa check-in"}
+                    </span>
+                    <StatusBadge tone={record ? attendanceBadgeTone(record.status) : "neutral"} minWidth={false}>
+                      {record ? attendanceStatusLabel(record.status, "member") : "Belum difinalisasi"}
+                    </StatusBadge>
+                  </div>
+                </li>
+              ))}
+            </ul>
           )}
-        </div>
-
-        {/* Desktop: table */}
-        <Card className="mt-4 hidden overflow-hidden lg:block">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] border-collapse text-left">
-              <thead>
-                <tr className="h-[44px] bg-[#e8eff9] text-[12px] font-bold text-[#4a5d7a]">
-                  <th className="px-6 font-bold">Pertemuan</th>
-                  <th className="px-4 font-bold">Tanggal</th>
-                  <th className="px-4 font-bold">Waktu check-in</th>
-                  <th className="px-4 font-bold">Metode</th>
-                  <th className="px-6 font-bold">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#d8e2f2] text-[13px]">
-                {rows.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={5}
-                      className="px-6 py-10 text-center text-[#4a5d7a]"
-                    >
-                      Belum ada riwayat kehadiran pada periode ini.
-                    </td>
-                  </tr>
-                ) : (
-                  rows.map(({ record, meeting }) => (
-                    <tr key={record.id} className="h-[54px] bg-white">
-                      <td className="px-6 font-bold text-[#162644]">
-                        {meeting.title}
-                      </td>
-                      <td className="px-4 text-[#4a5d7a]">
-                        {formatShortDate(meeting.startsAt)}
-                      </td>
-                      <td className="px-4 text-[#4a5d7a]">
-                        {record.checkedInAt
-                          ? formatTimeWib(record.checkedInAt)
-                          : "—"}
-                      </td>
-                      <td className="px-4 text-[#4a5d7a]">
-                        {record.checkinMethod
-                          ? checkinMethodLabel(record.checkinMethod)
-                          : "—"}
-                      </td>
-                      <td className="px-6">
-                        <StatusBadge tone={attendanceBadgeTone(record.status)}>
-                          {attendanceStatusLabel(record.status, "member")}
-                        </StatusBadge>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
         </Card>
       </main>
     </div>
