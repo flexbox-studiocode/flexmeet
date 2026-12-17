@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
@@ -14,6 +14,7 @@ import {
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { QrCodeBox } from "@/components/ui/QrCodeBox";
+import { useSessionWindow } from "@/components/attendance/useSessionWindow";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useFlexMeet } from "@/context/FlexMeetContext";
 import { apiErrorMessage } from "@/lib/api/client";
@@ -24,15 +25,12 @@ import {
   meetingStatusLabel,
 } from "@/lib/format";
 
-const POLL_MS = 15_000;
-
 export default function MeetingPresentationPage() {
   const params = useParams<{ id: string }>();
   const {
     state,
     hydrated,
     currentUser,
-    refresh,
     regenerateSessionQr,
     generateBackupToken,
     showToast,
@@ -42,7 +40,6 @@ export default function MeetingPresentationPage() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [pendingAction, setPendingAction] = useState<"qr" | "token" | null>(null);
-  const pollRef = useRef<number | null>(null);
 
   const meeting = useMemo(
     () => state.meetings.find((item) => item.id === meetingId) ?? null,
@@ -52,36 +49,25 @@ export default function MeetingPresentationPage() {
     () => state.attendanceSessions.find((item) => item.meetingId === meetingId) ?? null,
     [state.attendanceSessions, meetingId]
   );
-  const records = useMemo(
-    () => state.attendanceRecords.filter((item) => item.meetingId === meetingId),
-    [state.attendanceRecords, meetingId]
-  );
+  const records = useMemo(() => {
+    const roster = new Set(meeting?.participantIds);
+    return state.attendanceRecords.filter((item) => item.meetingId === meetingId && roster.has(item.userId));
+  }, [state.attendanceRecords, meetingId, meeting]);
 
   const isAdmin = currentUser?.role === "admin";
-  const isOpen = session?.status === "open";
+  const { open: isOpen, closed: isFinished, early, qrValue } = useSessionWindow(meeting, session);
   const isCancelled = meeting?.status === "cancelled";
-  const isFinished = meeting?.status === "completed" || session?.status === "closed";
-  const statusLabel =
-    meeting ? meetingStatusLabel(meeting.status, session?.status) : "";
+  const statusLabel = early && session
+    ? `Buka pukul ${formatTimeWib(session.checkinOpensAt)}`
+    : isFinished && !isCancelled
+      ? "Absensi ditutup"
+      : meeting ? meetingStatusLabel(meeting.status, session?.status) : "";
 
   const present = records.filter((item) => item.status === "present").length;
   const late = records.filter((item) => item.status === "late").length;
   const checkedIn = present + late;
-  const notCheckedIn = Math.max(0, (meeting?.participantIds.length ?? 0) - checkedIn);
-
-  // Live statistics only while a session is open. Polling stops as soon as
-  // the session closes, the meeting finishes, or the page unmounts.
-  useEffect(() => {
-    if (!hydrated || !isAdmin || !isOpen) return;
-    pollRef.current = window.setInterval(() => {
-      if (document.visibilityState === "hidden") return;
-      void refresh();
-    }, POLL_MS);
-    return () => {
-      if (pollRef.current !== null) window.clearInterval(pollRef.current);
-      pollRef.current = null;
-    };
-  }, [hydrated, isAdmin, isOpen, refresh]);
+  const excused = records.filter((item) => item.status === "excused").length;
+  const notCheckedIn = Math.max(0, (meeting?.participantIds.length ?? 0) - checkedIn - excused);
 
   useEffect(() => {
     const onFullscreenChange = () =>
@@ -96,12 +82,12 @@ export default function MeetingPresentationPage() {
       if (document.fullscreenElement) {
         await document.exitFullscreen?.();
       } else {
-        await document.documentElement.requestFullscreen?.();
+        await document.documentElement.requestFullscreen();
       }
     } catch {
-      // Fullscreen API unavailable/denied: stay in the normal view.
+      showToast("Layar penuh tidak tersedia", "Periksa izin browser atau gunakan tampilan biasa.");
     }
-  }, []);
+  }, [showToast]);
 
   const runPendingAction = async () => {
     if (!pendingAction || busy) return;
@@ -153,13 +139,13 @@ export default function MeetingPresentationPage() {
   const canOpenSession = isAdmin && !isOpen && !isFinished && !isCancelled;
 
   return (
-    <div className="min-h-screen w-full bg-white">
-      <div className="mx-auto flex min-h-screen w-full max-w-[1500px] flex-col gap-6 p-5 sm:p-8 lg:p-12">
+    <div className="min-h-screen w-full bg-fb-bg">
+      <div className="mx-auto flex min-h-screen w-full max-w-[1500px] flex-col gap-5 p-4 sm:p-6">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <BrandLogo size="sm" />
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Link
-              href="/admin/meetings"
+              href={`/admin/attendance?meetingId=${meeting.id}`}
               className="inline-flex h-[40px] items-center gap-2 rounded-[8px] border border-[#d8e2f2] bg-white px-4 text-[13px] font-bold text-[#162644] transition-colors hover:bg-[#f7faff]"
             >
               <ArrowLeft className="h-4 w-4" /> Kembali
@@ -181,8 +167,8 @@ export default function MeetingPresentationPage() {
 
         <section className="grid flex-1 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
           {/* Primary QR presentation area */}
-          <div className="flex flex-col items-center justify-center rounded-[16px] border border-[#d8e2f2] bg-white p-6 text-center sm:p-10">
-            <h1 className="text-[28px] font-bold leading-tight text-[#162644] sm:text-[38px]">
+          <div className="flex min-w-0 flex-col items-center justify-center rounded-2xl border border-fb-border bg-white p-4 text-center sm:p-6">
+            <h1 className="w-full break-words text-[26px] font-bold leading-tight text-fb-ink sm:text-[34px]">
               {meeting.title}
             </h1>
             <p className="mt-2 text-[15px] text-[#4a5d7a]">
@@ -197,11 +183,9 @@ export default function MeetingPresentationPage() {
               </StatusBadge>
             </div>
 
-            <div className="mt-8 flex min-h-[300px] w-full items-center justify-center">
-              {canManage && session?.qrCodeValue ? (
-                <QrCodeBox value={session.qrCodeValue} size={340} />
-              ) : isOpen && session?.qrCodeValue ? (
-                <QrCodeBox value={session.qrCodeValue} size={340} />
+            <div className="mt-4 flex w-full max-w-[max(250px,46svh)] items-center justify-center">
+              {canManage && qrValue ? (
+                <QrCodeBox value={qrValue} size={480} />
               ) : (
                 <div className="flex max-w-[420px] flex-col items-center gap-3 text-center">
                   <ScanLine className="h-12 w-12 text-[#8aa2c4]" strokeWidth={1.6} />
@@ -209,8 +193,10 @@ export default function MeetingPresentationPage() {
                     {isCancelled
                       ? "Pertemuan dibatalkan — QR tidak tersedia."
                       : isFinished
-                        ? "Sesi absensi telah ditutup. Presentasi bersifat read-only."
-                        : "QR belum tersedia. Buka kontrol absensi untuk memulai."}
+                        ? "Sesi absensi telah ditutup."
+                        : isOpen
+                          ? "QR tidak tersedia. Perbarui QR untuk melanjutkan."
+                          : "QR belum tersedia. Buka absensi untuk memulai."}
                   </p>
                   {canOpenSession && (
                     <Link
@@ -224,7 +210,7 @@ export default function MeetingPresentationPage() {
               )}
             </div>
 
-            {isOpen && session?.qrExpiresAt && (
+            {qrValue && session?.qrExpiresAt && (
               <p className="mt-3 text-[13px] font-bold text-[#4a5d7a]">
                 QR berlaku sampai {formatTimeWib(session.qrExpiresAt)}
               </p>
@@ -253,7 +239,7 @@ export default function MeetingPresentationPage() {
           </div>
 
           {/* Statistics panel */}
-          <aside className="flex flex-col gap-4 rounded-[16px] border border-[#d8e2f2] bg-[#f8fbff] p-6">
+          <aside className="flex min-w-0 flex-col justify-center gap-4 rounded-2xl border border-fb-border bg-fb-slate-soft p-4 sm:p-6">
             <div>
               <p className="text-[12px] font-bold uppercase tracking-[0.08em] text-[#4a5d7a]">
                 Status check-in
@@ -266,7 +252,8 @@ export default function MeetingPresentationPage() {
               <StatCard label="Sudah check-in" value={checkedIn} />
               <StatCard label="Hadir" value={present} />
               <StatCard label="Terlambat" value={late} />
-              <StatCard label="Belum check-in" value={notCheckedIn} />
+              <StatCard label="Izin" value={excused} />
+              <StatCard label={isFinished ? "Tanpa check-in atau izin" : "Belum check-in"} value={notCheckedIn} />
             </div>
 
             {session?.backupTokenVisible && session?.backupToken && canManage && (
@@ -274,7 +261,7 @@ export default function MeetingPresentationPage() {
                 <p className="text-[12px] font-bold text-[#4a5d7a]">
                   Token cadangan
                 </p>
-                <p className="mt-1 text-[22px] font-bold tracking-[0.15em] text-[#162644]">
+                <p className="mt-1 break-all text-[22px] font-bold tracking-[0.12em] text-fb-ink">
                   {session.backupToken}
                 </p>
               </div>
@@ -282,21 +269,21 @@ export default function MeetingPresentationPage() {
 
             {(isFinished || isCancelled) && (
               <p className="rounded-[10px] border border-[#d8e2f2] bg-white p-4 text-[12.5px] text-[#4a5d7a]">
-                Presentasi bersifat read-only. QR dan token tidak dapat dibuat
-                atau diperbarui setelah sesi ditutup.
+                QR dan token tidak dapat digunakan lagi.
+                {!isCancelled && <Link href={`/admin/records?meetingId=${meeting.id}`} className="mt-2 block font-bold text-fb-blue underline">Lihat rekap</Link>}
               </p>
             )}
 
             {isOpen && (
               <p className="text-[12px] text-[#4a5d7a]">
-                Statistik diperbarui otomatis setiap {POLL_MS / 1000} detik.
+                Statistik diperbarui otomatis selama sesi terbuka.
               </p>
             )}
           </aside>
         </section>
       </div>
 
-      {pendingAction && (
+      {canManage && pendingAction && (
         <ConfirmDialog
           open
           action={pendingAction === "qr" ? "regenerate-qr" : "regenerate-token"}

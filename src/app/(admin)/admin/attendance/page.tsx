@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import {
   FileText,
   KeyRound,
+  Presentation,
   RefreshCw,
   ScanLine,
 } from "lucide-react";
@@ -13,6 +14,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { QrCodeBox } from "@/components/ui/QrCodeBox";
+import { useSessionWindow } from "@/components/attendance/useSessionWindow";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useFlexMeet } from "@/context/FlexMeetContext";
 import { apiErrorMessage } from "@/lib/api/client";
@@ -53,11 +55,7 @@ function AdminAttendanceControlContent() {
     if (meetingIdParam) {
       return state.meetings.find((m) => m.id === meetingIdParam) || null;
     }
-    return (
-      activeMeeting ||
-      state.meetings.find((m) => m.id === "mtg-dec05") ||
-      state.meetings[0]
-    );
+    return activeMeeting ?? state.meetings[0];
   }, [meetingIdParam, state.meetings, activeMeeting]);
 
   const session = useMemo(() => {
@@ -67,19 +65,12 @@ function AdminAttendanceControlContent() {
     );
   }, [meeting, state.attendanceSessions]);
 
+  const { open: isOpen, closed: isClosed, early, qrValue } = useSessionWindow(meeting, session);
   const stats = useMemo(() => {
-    if (!meeting) {
-      return {
-        total: 24,
-        present: 15,
-        late: 3,
-        excused: 2,
-        remaining: 4,
-        checkedIn: 18,
-      };
-    }
+    if (!meeting) return null;
+    const participants = new Set(meeting.participantIds);
     const recs = state.attendanceRecords.filter(
-      (r) => r.meetingId === meeting.id
+      (r) => r.meetingId === meeting.id && participants.has(r.userId)
     );
     const present = recs.filter((r) => r.status === "present").length;
     const late = recs.filter((r) => r.status === "late").length;
@@ -90,7 +81,7 @@ function AdminAttendanceControlContent() {
     return { total, present, late, excused, remaining, checkedIn };
   }, [meeting, state.attendanceRecords]);
 
-  if (!meeting) {
+  if (!meeting || !stats) {
     return (
       <Card className="space-y-4 p-6 text-center text-[14px] text-[#4a5d7a]">
         <p>{meetingIdParam ? "Pertemuan tidak ditemukan." : "Belum ada pertemuan yang dipilih."}</p>
@@ -106,8 +97,6 @@ function AdminAttendanceControlContent() {
     );
   }
 
-  const isOpen = session?.status === "open";
-  const isClosed = session?.status === "closed";
   const isCancelled = meeting.status === "cancelled";
   const isCompleted = meeting.status === "completed";
   const sessionLabel = isCancelled
@@ -115,7 +104,7 @@ function AdminAttendanceControlContent() {
     : isCompleted || isClosed
       ? "Absensi ditutup"
       : isOpen
-        ? "Absensi dibuka"
+        ? early ? "Menunggu waktu check-in" : "Absensi dibuka"
         : "Belum dibuka";
   const pct =
     stats.total > 0 ? Math.min(100, Math.round((stats.checkedIn / stats.total) * 100)) : 0;
@@ -158,7 +147,6 @@ function AdminAttendanceControlContent() {
     }
   };
 
-  const qrValue = session?.qrCodeValue ?? null;
   const safeFileBase = `flexmeet-qr-${meeting.title
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
@@ -278,29 +266,32 @@ function AdminAttendanceControlContent() {
       </div>
 
       {/* Two-Column Operational Cards — Figma 1:1402 / 1:1992 / 1:1909 */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[400px_1fr] lg:items-start">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
         {/* Left Card: QR check-in + Token cadangan */}
-        <Card className="p-6">
-          <div className="flex items-center justify-between gap-2">
+        <Card className="min-w-0 p-4 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-[18px] font-bold text-[#162644]">
               QR check-in
             </h2>
-            <StatusBadge tone={isOpen ? "blue" : "neutral"}>
-              {isOpen
-                ? `Berlaku ${formatTimeWib(session?.qrExpiresAt || meeting.checkinClosesAt)}`
-                : "Tidak aktif"}
+            <StatusBadge tone={qrValue ? "blue" : "neutral"}>
+              {qrValue
+                ? `Hingga ${formatTimeWib(session?.qrExpiresAt || meeting.checkinClosesAt)}`
+                : isOpen ? "QR tidak tersedia" : "Tidak aktif"}
             </StatusBadge>
           </div>
 
-          {isOpen && session?.qrCodeValue ? (
+          {qrValue ? (
             <>
               <div className="mt-6 flex flex-col items-center">
-                <QrCodeBox value={session.qrCodeValue} size={184} />
+                <QrCodeBox value={qrValue} size={224} />
                 <p className="mt-3.5 text-[12.5px] text-[#4a5d7a]">
                   {isMockMode
                     ? "QR demo · tampilkan kepada peserta"
                     : "Tampilkan kode QR kepada peserta"}
                 </p>
+                <Link href={`/admin/meetings/${meeting.id}/presentation`} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-fb-navy px-3 text-sm font-bold text-white">
+                  <Presentation size={17} aria-hidden /> Tampilkan QR besar
+                </Link>
               </div>
 
               <div className="mt-4">
@@ -338,6 +329,22 @@ function AdminAttendanceControlContent() {
                 </div>
               </div>
 
+            </>
+          ) : (
+            <div className="mt-6 flex flex-col items-center rounded-xl bg-fb-slate-soft px-4 py-8 text-center text-fb-ink-secondary">
+              <ScanLine className="size-9" aria-hidden />
+              <p className="mt-4 text-sm">
+                {isCancelled
+                  ? "Pertemuan dibatalkan. QR tidak tersedia."
+                  : isClosed || isCompleted
+                    ? "Check-in telah berakhir"
+                    : isOpen
+                      ? "QR kedaluwarsa atau tidak tersedia. Perbarui untuk melanjutkan."
+                      : "Sesi belum dibuka untuk check-in"}
+              </p>
+            </div>
+          )}
+          {isOpen && (
               <div className="mt-5">
                 <Button
                   variant="secondary"
@@ -357,20 +364,6 @@ function AdminAttendanceControlContent() {
                   Perbarui QR juga mengganti token cadangan.
                 </p>
               </div>
-            </>
-          ) : (
-            <div className="mt-6 flex flex-col items-center">
-              <div className="flex h-[200px] w-[200px] items-center justify-center rounded-[12px] bg-[#e8eff9] text-[#4a5d7a]">
-                <ScanLine className="h-[34px] w-[34px]" strokeWidth={1.8} />
-              </div>
-              <p className="mt-4 text-[13px] text-[#4a5d7a]">
-                {isCancelled
-                  ? "Pertemuan dibatalkan — QR tidak tersedia."
-                  : isClosed || isCompleted
-                    ? "Check-in telah berakhir"
-                    : "Sesi belum dibuka untuk check-in"}
-              </p>
-            </div>
           )}
 
           <hr className="my-6 border-[#d8e2f2]" />
@@ -390,7 +383,7 @@ function AdminAttendanceControlContent() {
                     : "Buka absensi untuk membuat token cadangan."}
               </p>
             ) : session?.backupTokenVisible && session.backupToken ? (
-              <div className="mt-2.5 flex items-center justify-between gap-3">
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3">
                 <p
                   data-testid="admin-backup-token"
                   className="text-[24px] font-bold tracking-[0.06em] text-[#162644]"
@@ -407,7 +400,7 @@ function AdminAttendanceControlContent() {
                 </Button>
               </div>
             ) : (
-              <div className="mt-2 flex items-center justify-between gap-3">
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
                 <p className="text-[12.5px] text-[#4a5d7a]">
                   Kode ditampilkan saat dibuat.
                 </p>
@@ -492,7 +485,7 @@ function AdminAttendanceControlContent() {
         </Card>
       </div>
 
-      {confirmAction && (
+      {isOpen && confirmAction && (
         <ConfirmDialog
           open
           action={
