@@ -208,4 +208,17 @@ suite("Period leave requests (integrasi PostgreSQL)", () => {
     expect(audit.meeting_id).toBeNull();
     expect(audit.metadata.requestType).toBe("period");
   });
+  it("serializes reviewers and records a timed manual correction and audit", async () => {
+    const [leave] = await sql`
+      INSERT INTO leave_requests (user_id, meeting_id, request_type, reason, status)
+      VALUES (${hoisted.memberId}, ${meetingIds[2]}, 'meeting', 'Koreksi', 'pending') RETURNING id`;
+    const decision = { decision: "approved", attendanceAction: "late", correctionReason: "Verifikasi admin" };
+    const results = await Promise.all([review(leave.id, decision), review(leave.id, decision)]);
+    expect(results.map(r => r.status).sort()).toEqual([200, 409]);
+    const [record] = await sql`SELECT * FROM attendance_records WHERE user_id = ${hoisted.memberId} AND meeting_id = ${meetingIds[2]}`;
+    expect(record.status).toBe("late");
+    expect(record.checkin_method).toBe("manual");
+    expect(record.checked_in_at).toBeTruthy();
+    expect(await sql`SELECT id FROM audit_logs WHERE action = 'attendance.corrected' AND entity_id = ${record.id}`).toHaveLength(1);
+  });
 });
